@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "asset-inventory.schema.json",
+  "title": "Asset inventory of base/",
+  "description": "Read-only inventory of every skill, skill support file, agent, command and Claude rule under base/. Field meanings are documented in asset-inventory.md, section 'Schema'.",
+  "type": "object",
+  "required": ["schemaVersion", "source", "excludedPaths", "missingPaths", "assets"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "schemaVersion": { "const": 1 },
+    "source": {
+      "type": "object",
+      "required": ["root", "commit", "lineEndings"],
+      "additionalProperties": false,
+      "properties": {
+        "root": { "const": "base/" },
+        "commit": { "type": ["string", "null"], "description": "Short hash of the main commit the inventory was taken from." },
+        "lineEndings": { "type": "string", "description": "Line endings that sizeBytes is measured with." }
+      }
+    },
+    "excludedPaths": {
+      "type": "array",
+      "description": "Paths under base/ deliberately not analysed (hooks).",
+      "items": { "type": "string", "pattern": "^base/" }
+    },
+    "missingPaths": {
+      "type": "array",
+      "description": "Paths that project docs mention but that are not on disk, or that could not be read.",
+      "items": {
+        "type": "object",
+        "required": ["path", "referencedBy", "status"],
+        "additionalProperties": false,
+        "properties": {
+          "path": { "type": "string", "pattern": "^base/" },
+          "referencedBy": { "type": "array", "items": { "type": "string" } },
+          "status": { "enum": ["missing", "unreadable"] }
+        }
+      }
+    },
+    "assets": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/asset" }
+    }
+  },
+  "$defs": {
+    "stringList": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "flag": {
+      "type": "object",
+      "required": ["category", "line", "excerpt"],
+      "additionalProperties": false,
+      "properties": {
+        "category": { "enum": ["path", "username", "org-or-project", "secret", "stack-assumption", "machine-command"] },
+        "line": { "type": "integer", "minimum": 1, "description": "1-based line number in the file." },
+        "excerpt": { "type": "string", "minLength": 1, "maxLength": 100, "description": "Trimmed line text. Secret values are replaced with [REDACTED]." },
+        "note": { "type": "string", "description": "Why the line is flagged; says how many lines matched when only the first is listed." }
+      }
+    },
+    "asset": {
+      "type": "object",
+      "required": [
+        "type", "name", "path", "description", "triggers", "tools", "dependencies",
+        "sizeBytes", "sizeLines", "flags", "rating", "ratingReason", "proposedName"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "enum": ["skill", "skill-support", "agent", "rule", "command"] },
+        "name": { "type": "string", "minLength": 1, "description": "Frontmatter name, or the invocation name taken from the file or folder name when there is no name key." },
+        "nameSource": { "enum": ["frontmatter", "filename"] },
+        "path": { "type": "string", "pattern": "^base/(skills/.+|agents/[^/]+\\.md|commands/[^/]+\\.md|rules/claude/[^/]+\\.md)$" },
+        "description": { "type": ["string", "null"], "description": "Frontmatter description with whitespace collapsed; null when the file has no description key." },
+        "triggers": {
+          "oneOf": [{ "$ref": "#/$defs/stringList" }, { "type": "null" }],
+          "description": "Quoted phrases after 'Triggers on:' in the description; for rules, the paths: globs. null when the file states none."
+        },
+        "tools": {
+          "oneOf": [{ "$ref": "#/$defs/stringList" }, { "type": "null" }],
+          "description": "Frontmatter tools (agents) or allowed-tools (skills, commands); null when absent."
+        },
+        "dependencies": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^base/" },
+          "description": "Other assets and hooks this file names in its body (agents by name, skills as forgekit:<name>, commands as /<name>, support files by link) and hooks by path anywhere in the file."
+        },
+        "sizeBytes": { "type": "integer", "minimum": 0, "description": "UTF-8 byte length with LF line endings (the git blob size)." },
+        "sizeLines": { "type": "integer", "minimum": 0 },
+        "flags": { "type": "array", "items": { "$ref": "#/$defs/flag" } },
+        "danglingReferences": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Names the file points to that match no asset on disk."
+        },
+        "rating": { "enum": ["keep", "generalize", "merge", "drop"] },
+        "ratingReason": { "type": "string", "minLength": 1 },
+        "proposedName": { "type": "string", "pattern": "^forgekit:[a-z0-9]+(-[a-z0-9]+)*$" },
+        "notes": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}

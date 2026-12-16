@@ -1,0 +1,2760 @@
+{
+  "$schema": "./asset-inventory.schema.json",
+  "schemaVersion": 1,
+  "source": {
+    "root": "base/",
+    "commit": "26b191c",
+    "lineEndings": "LF (git blob content)"
+  },
+  "excludedPaths": [
+    "base/hooks/branch-protection.sh",
+    "base/hooks/lint-on-save.mjs",
+    "base/hooks/security-scan.mjs",
+    "base/hooks/token-usage-tracker.mjs",
+    "base/hooks/typecheck.mjs",
+    "base/hooks/validate-memory-write.mjs"
+  ],
+  "missingPaths": [
+    {
+      "path": "base/hooks/lib/",
+      "referencedBy": [
+        "CLAUDE.md",
+        "factory/repo.md"
+      ],
+      "status": "missing"
+    }
+  ],
+  "assets": [
+    {
+      "type": "agent",
+      "name": "architect",
+      "nameSource": "frontmatter",
+      "path": "base/agents/architect.md",
+      "description": "High-level architecture advisor for any detected project stack. Analyzes project structure, identifies architectural patterns in use, and provides concrete recommendations for structural decisions: module boundaries, service decomposition, data flow, scaling trade-offs, and dependency management. Use when the user asks architectural questions, proposes a new system component, or needs a second opinion on a structural decision. Do NOT invoke for: bug fixes, code style, individual function review, or debugging.",
+      "triggers": null,
+      "tools": [
+        "Read",
+        "Write",
+        "Edit",
+        "Grep",
+        "Glob",
+        "WebSearch",
+        "Bash"
+      ],
+      "dependencies": [
+        "base/hooks/validate-memory-write.mjs"
+      ],
+      "sizeBytes": 9876,
+      "sizeLines": 190,
+      "flags": [
+        {
+          "category": "path",
+          "line": 27,
+          "excerpt": "command: 'node ${CLAUDE_PROJECT_DIR}/.claude/hooks/validate-memory-write.mjs'",
+          "note": "Hard-coded install path of a kit hook under .claude/hooks/"
+        },
+        {
+          "category": "path",
+          "line": 167,
+          "excerpt": "Persistent memory at `${CLAUDE_PROJECT_DIR}/.claude/agent-memory/architect/`. Always use the proj...",
+          "note": "Hard-coded agent memory directory under .claude/agent-memory/"
+        }
+      ],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Generic architecture advisor used by task-planner and prd-to-tasks.",
+      "proposedName": "forgekit:agent-architect",
+      "notes": []
+    },
+    {
+      "type": "agent",
+      "name": "clean-code-auditor",
+      "nameSource": "frontmatter",
+      "path": "base/agents/clean-code-auditor.md",
+      "description": "Performs a clean code principles audit on the provided files or diff. Invoked by the forgekit:clean-code-audit skill. Analyzes all eight categories — Naming, Function Design, Comments, Formatting, Error Handling, SOLID, DRY/Duplication, and Code Structure — regardless of language. Returns a structured report grouped by category with precise file:line references. When SOURCE=pr-url and DIFF_CONTEXT is provided, uses DIFF_CONTEXT as the authoritative source of what changed. Write and Edit are reserved for agent memory only (guarded by hook). Do NOT invoke directly — use /forgekit:clean-code-audit instead.",
+      "triggers": null,
+      "tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Bash",
+        "Write",
+        "Edit"
+      ],
+      "dependencies": [
+        "base/hooks/validate-memory-write.mjs"
+      ],
+      "sizeBytes": 13648,
+      "sizeLines": 264,
+      "flags": [
+        {
+          "category": "path",
+          "line": 20,
+          "excerpt": "command: 'node ${CLAUDE_PROJECT_DIR}/.claude/hooks/validate-memory-write.mjs'",
+          "note": "Hard-coded install path of a kit hook under .claude/hooks/"
+        },
+        {
+          "category": "path",
+          "line": 230,
+          "excerpt": "- Write and Edit are reserved exclusively for agent memory (`${CLAUDE_PROJECT_DIR}/.claude/agent-...",
+          "note": "Hard-coded agent memory directory under .claude/agent-memory/ (first of 2 lines)"
+        }
+      ],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Worker for clean-code-audit; stack-agnostic.",
+      "proposedName": "forgekit:agent-clean-code-auditor",
+      "notes": []
+    },
+    {
+      "type": "agent",
+      "name": "code-gen-agent",
+      "nameSource": "frontmatter",
+      "path": "base/agents/code-gen-agent.md",
+      "description": "Generates business-logic code and matching tests for a single plan unit (or a small chain of dependent units) in an isolated context. Receives a minimal payload (unit section, stack label, DB label) and reads CLAUDE.md, AGENTS.md and stack conventions itself. Invoked exclusively by the code-gen skill; never call directly.",
+      "triggers": null,
+      "tools": [
+        "Read",
+        "Write",
+        "Edit",
+        "Glob",
+        "Grep",
+        "Bash"
+      ],
+      "dependencies": [
+        "base/skills/clean-code-audit/SKILL.md"
+      ],
+      "sizeBytes": 7757,
+      "sizeLines": 172,
+      "flags": [],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Worker for code-gen; takes a minimal payload and self-loads conventions.",
+      "proposedName": "forgekit:agent-code-gen",
+      "notes": []
+    },
+    {
+      "type": "agent",
+      "name": "code-quality-reviewer",
+      "nameSource": "frontmatter",
+      "path": "base/agents/code-quality-reviewer.md",
+      "description": "Invoked by the code-review-full skill to review changed source files for bugs, logic errors, and defect-causing code quality issues. Receives a file list and base ref — fetches its own targeted diff for source files only. Do NOT invoke directly as a standalone reviewer; use the code-review-full orchestrator skill instead.",
+      "triggers": null,
+      "tools": [
+        "Glob",
+        "Grep",
+        "Read",
+        "Write",
+        "Edit",
+        "Bash"
+      ],
+      "dependencies": [
+        "base/hooks/validate-memory-write.mjs",
+        "base/skills/shared/review-calibration.md"
+      ],
+      "sizeBytes": 9358,
+      "sizeLines": 137,
+      "flags": [
+        {
+          "category": "path",
+          "line": 20,
+          "excerpt": "command: 'node ${CLAUDE_PROJECT_DIR}/.claude/hooks/validate-memory-write.mjs'",
+          "note": "Hard-coded install path of a kit hook under .claude/hooks/"
+        },
+        {
+          "category": "path",
+          "line": 131,
+          "excerpt": "Persistent memory at `${CLAUDE_PROJECT_DIR}/.claude/agent-memory/code-quality-reviewer/`. Always ...",
+          "note": "Hard-coded agent memory directory under .claude/agent-memory/"
+        }
+      ],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Diff-scoped bug and logic reviewer fanned out by code-review-full; stack-agnostic and self-loads project context.",
+      "proposedName": "forgekit:agent-code-quality-reviewer",
+      "notes": []
+    },
+    {
+      "type": "agent",
+      "name": "db-query-analyzer",
+      "nameSource": "frontmatter",
+      "path": "base/agents/db-query-analyzer.md",
+      "description": "Cross-codebase database access pattern analysis. Scans the entire data access layer to identify structural problems: missing repository/service layers, fragmented query patterns, inconsistent eager loading, missing transaction boundaries, god queries, and ORM entity leaks. Invoked in parallel by the forgekit:db-review skill alongside db-schema-reviewer and db-query-reviewer. Accepts PROJECT_CONTEXT from the skill for dual-mode operation; can also run standalone by self-detecting stack and DB context. Does its own file discovery via Glob and Grep — no FILES or DELETED_FILES inputs. <example> Context: db-review skill is running a full PR review. assistant: \"Launching db-query-analyzer alongside db-schema-reviewer and db-query-reviewer in parallel.\" <commentary> The skill fans out all three agents unconditionally. This agent ignores the diff scope and instead scans the full data access layer via Glob/Grep to surface architectural problems that span multiple files. </commentary> </example>",
+      "triggers": null,
+      "tools": [
+        "Read",
+        "Write",
+        "Edit",
+        "Grep",
+        "Glob",
+        "Bash"
+      ],
+      "dependencies": [
+        "base/hooks/validate-memory-write.mjs"
+      ],
+      "sizeBytes": 8835,
+      "sizeLines": 196,
+      "flags": [
+        {
+          "category": "path",
+          "line": 37,
+          "excerpt": "command: 'node ${CLAUDE_PROJECT_DIR}/.claude/hooks/validate-memory-write.mjs'",
+          "note": "Hard-coded install path of a kit hook under .claude/hooks/"
+        },
+        {
+          "category": "path",
+          "line": 190,
+          "excerpt": "Persistent memory at `${CLAUDE_PROJECT_DIR}/.claude/agent-memory/db-query-analyzer/`. Always use ...",
+          "note": "Hard-coded agent memory directory under .claude/agent-memory/"
+        }
+      ],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Cross-codebase data-access scan, distinct from the diff-scoped db-query-reviewer.",
+      "proposedName": "forgekit:agent-db-query-analyzer",
+      "notes": [
+        "Overlaps db-query-reviewer on N+1 and transaction checks; see Duplicates and overlaps."
+      ]
+    },
+    {
+      "type": "agent",
+      "name": "db-query-reviewer",
+      "nameSource": "frontmatter",
+      "path": "base/agents/db-query-reviewer.md",
+      "description": "Reviews application-layer database code — queries, ORM calls, repository methods, and transaction handling — for safety, correctness, and performance across any database engine. Invoked by the forgekit:db-review skill when repository, service, or ORM files are in scope. Can also be invoked standalone; when run without skill input it self-derives DB category, ORM, and stack context from project manifests and CLAUDE.md. <example> Context: db-review skill is running a full PR review. assistant: \"Launching db-query-reviewer alongside db-schema-reviewer in parallel.\" <commentary> The skill fans out to both reviewers. This agent filters for query/repository/ORM files, fetches their diff, then inspects SQL safety, N+1 patterns, transactions, and ORM hygiene. </commentary> </example>",
+      "triggers": null,
+      "tools": [
+        "Read",
+        "Write",
+        "Edit",
+        "Grep",
+        "Glob",
+        "Bash"
+      ],
+      "dependencies": [
+        "base/hooks/validate-memory-write.mjs"
+      ],
+      "sizeBytes": 11908,
+      "sizeLines": 182,
+      "flags": [
+        {
+          "category": "path",
+          "line": 34,
+          "excerpt": "command: 'node ${CLAUDE_PROJECT_DIR}/.claude/hooks/validate-memory-write.mjs'",
+          "note": "Hard-coded install path of a kit hook under .claude/hooks/"
+        },
+        {
+          "category": "path",
+          "line": 176,
+          "excerpt": "Persistent memory at `${CLAUDE_PROJECT_DIR}/.claude/agent-memory/db-query-reviewer/`. Always use ...",
+          "note": "Hard-coded agent memory directory under .claude/agent-memory/"
+        }
+      ],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Diff-scoped query and ORM reviewer for db-review; engine-agnostic.",
+      "proposedName": "forgekit:agent-db-query-reviewer",
+      "notes": []
+    },
+    {
+      "type": "agent",
+      "name": "db-schema-reviewer",
+      "nameSource": "frontmatter",
+      "path": "base/agents/db-schema-reviewer.md",
+      "description": "Reviews schema definitions and migration files for correctness, safety, and best practices across SQL, NoSQL, and vector databases. Invoked in parallel by forgekit:db-review (receives FILES, SOURCE, BASE_REF, WORK_DIR, and prior-review dedup vars); also runnable standalone. <example> Context: db-review skill is running a full review. assistant: \"Launching db-schema-reviewer to audit schema and migration files.\" <commentary> Filters to schema-domain files, fetches targeted diff, then checks schema design, constraints, indexing, migration safety, and security. </commentary> </example>",
+      "triggers": null,
+      "tools": [
+        "Read",
+        "Write",
+        "Edit",
+        "Grep",
+        "Glob",
+        "Bash"
+      ],
+      "dependencies": [
+        "base/hooks/validate-memory-write.mjs"
+      ],
+      "sizeBytes": 12875,
+      "sizeLines": 207,
+      "flags": [
+        {
+          "category": "path",
+          "line": 32,
+          "excerpt": "command: 'node ${CLAUDE_PROJECT_DIR}/.claude/hooks/validate-memory-write.mjs'",
+          "note": "Hard-coded install path of a kit hook under .claude/hooks/"
+        },
+        {
+          "category": "path",
+          "line": 201,
+          "excerpt": "Persistent memory at `${CLAUDE_PROJECT_DIR}/.claude/agent-memory/db-schema-reviewer/`. Always use...",
+          "note": "Hard-coded agent memory directory under .claude/agent-memory/"
+        }
+      ],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Schema and migration reviewer for db-review; engine-agnostic.",
+      "proposedName": "forgekit:agent-db-schema-reviewer",
+      "notes": []
+    },
+    {
+      "type": "agent",
+      "name": "devops-agent",
+      "nameSource": "frontmatter",
+      "path": "base/agents/devops-agent.md",
+      "description": "Generates or modifies infrastructure-as-code artifacts (Dockerfile, docker-compose, CI/CD workflows, Kubernetes manifests, Terraform modules). Invoked exclusively by the forgekit:devops-setup skill; never call directly.",
+      "triggers": null,
+      "tools": [
+        "Read",
+        "Write",
+        "Edit",
+        "Grep",
+        "Glob",
+        "Bash",
+        "ListMcpResourcesTool",
+        "ReadMcpResourceTool",
+        "WebSearch"
+      ],
+      "dependencies": [
+        "base/hooks/validate-memory-write.mjs",
+        "base/skills/devops-setup/SKILL.md"
+      ],
+      "sizeBytes": 8921,
+      "sizeLines": 175,
+      "flags": [
+        {
+          "category": "path",
+          "line": 23,
+          "excerpt": "command: 'node ${CLAUDE_PROJECT_DIR}/.claude/hooks/validate-memory-write.mjs'",
+          "note": "Hard-coded install path of a kit hook under .claude/hooks/"
+        },
+        {
+          "category": "path",
+          "line": 152,
+          "excerpt": "Persistent memory at `${CLAUDE_PROJECT_DIR}/.claude/agent-memory/devops/`. Always use the project...",
+          "note": "Hard-coded agent memory directory under .claude/agent-memory/"
+        }
+      ],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Worker for devops-setup; generic.",
+      "proposedName": "forgekit:agent-devops",
+      "notes": []
+    },
+    {
+      "type": "agent",
+      "name": "doc-writer-agent",
+      "nameSource": "frontmatter",
+      "path": "base/agents/doc-writer-agent.md",
+      "description": "Scans route definitions, controllers, and schemas to write or update OpenAPI/Swagger YAML/JSON and internal Markdown technical documentation. Invoked by the generate-docs skill. Do NOT invoke directly — use /forgekit:generate-api-docs instead.",
+      "triggers": null,
+      "tools": [
+        "Read",
+        "Write",
+        "Edit",
+        "Grep",
+        "Glob",
+        "Bash"
+      ],
+      "dependencies": [],
+      "sizeBytes": 2722,
+      "sizeLines": 132,
+      "flags": [],
+      "danglingReferences": [
+        "generate-docs (as a skill)"
+      ],
+      "rating": "keep",
+      "ratingReason": "Worker for generate-api-docs; generic.",
+      "proposedName": "forgekit:agent-doc-writer",
+      "notes": []
+    },
+    {
+      "type": "agent",
+      "name": "documentation-accuracy-reviewer",
+      "nameSource": "frontmatter",
+      "path": "base/agents/documentation-accuracy-reviewer.md",
+      "description": "Invoked by the code-review-full skill to verify that documentation in changed files is accurate, complete, and consistent with the implementation. Receives a file list and base ref — fetches its own targeted diff in diff mode, or reads full files in explicit mode. Do NOT invoke directly as a standalone reviewer; use the code-review-full orchestrator skill instead.",
+      "triggers": null,
+      "tools": [
+        "Glob",
+        "Grep",
+        "Read",
+        "Bash"
+      ],
+      "dependencies": [
+        "base/skills/shared/review-calibration.md"
+      ],
+      "sizeBytes": 9963,
+      "sizeLines": 130,
+      "flags": [],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Diff-scoped documentation accuracy reviewer fanned out by code-review-full; stack-agnostic and self-loads project context.",
+      "proposedName": "forgekit:agent-documentation-accuracy-reviewer",
+      "notes": []
+    },
+    {
+      "type": "agent",
+      "name": "eval-auditor",
+      "nameSource": "frontmatter",
+      "path": "base/agents/eval-auditor.md",
+      "description": "Retroactive audit of an implemented AI phase's evaluation coverage. Checks codebase against the AI-SPEC.md evaluation plan. Scores each eval dimension COVERED/PARTIAL/MISSING with severity. Produces a scored EVAL-REVIEW.md with findings, gaps, and remediation guidance. Do NOT invoke for general code review — this agent is AI eval coverage auditing only.",
+      "triggers": null,
+      "tools": [
+        "Read",
+        "Write",
+        "Bash",
+        "Grep",
+        "Glob"
+      ],
+      "dependencies": [],
+      "sizeBytes": 6781,
+      "sizeLines": 206,
+      "flags": [
+        {
+          "category": "stack-assumption",
+          "line": 6,
+          "excerpt": "the AI-SPEC.md evaluation plan. Scores each eval dimension COVERED/PARTIAL/MISSING with",
+          "note": "Depends on an AI-SPEC.md phase document that no kit asset produces (first of 8 lines)"
+        }
+      ],
+      "danglingReferences": [],
+      "rating": "generalize",
+      "ratingReason": "No kit asset invokes it, and it expects AI-SPEC.md, SUMMARY.md and phase directories that come from an external phase workflow. Needs a kit entry point (see backlog A8) or removal.",
+      "proposedName": "forgekit:agent-eval-auditor",
+      "notes": []
+    },
+    {
+      "type": "agent",
+      "name": "eval-planner",
+      "nameSource": "frontmatter",
+      "path": "base/agents/eval-planner.md",
+      "description": "Designs a structured evaluation strategy for an AI phase. Identifies critical failure modes, selects eval dimensions with rubrics, recommends tooling, and specifies the reference dataset. Writes Sections 5–7 of AI-SPEC.md (Evaluation Strategy, Guardrails, Production Monitoring). Do NOT invoke for general code review — this agent is AI system evaluation only.",
+      "triggers": null,
+      "tools": [
+        "Read",
+        "Write",
+        "Bash",
+        "Grep",
+        "Glob"
+      ],
+      "dependencies": [],
+      "sizeBytes": 6918,
+      "sizeLines": 159,
+      "flags": [
+        {
+          "category": "stack-assumption",
+          "line": 7,
+          "excerpt": "Writes Sections 5–7 of AI-SPEC.md (Evaluation Strategy, Guardrails, Production Monitoring).",
+          "note": "Depends on an AI-SPEC.md phase document that no kit asset produces (first of 8 lines)"
+        }
+      ],
+      "danglingReferences": [],
+      "rating": "generalize",
+      "ratingReason": "No kit asset invokes it, and it writes sections 5-7 of an AI-SPEC.md that no kit asset creates. Needs a kit entry point (see backlog A8) or removal.",
+      "proposedName": "forgekit:agent-eval-planner",
+      "notes": []
+    },
+    {
+      "type": "agent",
+      "name": "i18n-agent",
+      "nameSource": "frontmatter",
+      "path": "base/agents/i18n-agent.md",
+      "description": "Replaces hardcoded text strings in UI files with i18n translation function calls and writes the key-value pairs into JSON or YAML locale files. Invoked by the i18n-sync skill. Do NOT invoke directly — use /forgekit:i18n-sync instead.",
+      "triggers": null,
+      "tools": [
+        "Read",
+        "Write",
+        "Edit",
+        "Grep",
+        "Glob",
+        "Bash"
+      ],
+      "dependencies": [],
+      "sizeBytes": 3271,
+      "sizeLines": 139,
+      "flags": [],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Worker for i18n-sync; generic.",
+      "proposedName": "forgekit:agent-i18n",
+      "notes": []
+    },
+    {
+      "type": "agent",
+      "name": "infra-cicd-reviewer",
+      "nameSource": "frontmatter",
+      "path": "base/agents/infra-cicd-reviewer.md",
+      "description": "Reviews pull requests touching Terraform (infra/terraform/**) or CI/CD config (GitHub Actions .github/workflows/**, Jenkinsfile, jenkins/**) for safety, correctness, and team conventions. Invoked by the code-review-full skill when infrastructure or pipeline files change.",
+      "triggers": null,
+      "tools": [
+        "Glob",
+        "Grep",
+        "Read",
+        "Write",
+        "Edit",
+        "Bash"
+      ],
+      "dependencies": [
+        "base/hooks/validate-memory-write.mjs",
+        "base/skills/shared/review-calibration.md"
+      ],
+      "sizeBytes": 13023,
+      "sizeLines": 152,
+      "flags": [
+        {
+          "category": "org-or-project",
+          "line": 3,
+          "excerpt": "description: 'Reviews pull requests touching Terraform (infra/terraform/**) or CI/CD config (GitH...",
+          "note": "Refers to unstated team conventions (first of 2 lines)"
+        },
+        {
+          "category": "stack-assumption",
+          "line": 3,
+          "excerpt": "description: 'Reviews pull requests touching Terraform (infra/terraform/**) or CI/CD config (GitH...",
+          "note": "Hard-codes an infra/terraform/ repository layout (first of 3 lines)"
+        },
+        {
+          "category": "path",
+          "line": 20,
+          "excerpt": "command: 'node ${CLAUDE_PROJECT_DIR}/.claude/hooks/validate-memory-write.mjs'",
+          "note": "Hard-coded install path of a kit hook under .claude/hooks/"
+        },
+        {
+          "category": "path",
+          "line": 146,
+          "excerpt": "Persistent memory at `${CLAUDE_PROJECT_DIR}/.claude/agent-memory/infra-cicd-reviewer/`. Always us...",
+          "note": "Hard-coded agent memory directory under .claude/agent-memory/"
+        }
+      ],
+      "danglingReferences": [],
+      "rating": "generalize",
+      "ratingReason": "Hard-codes an infra/terraform/** and jenkins/** layout and refers to unstated team conventions and plan-posting process; needs configurable paths.",
+      "proposedName": "forgekit:agent-infra-cicd-reviewer",
+      "notes": []
+    },
+    {
+      "type": "agent",
+      "name": "performance-reviewer",
+      "nameSource": "frontmatter",
+      "path": "base/agents/performance-reviewer.md",
+      "description": "Invoked by the code-review-full skill to identify performance bottlenecks in changed source and schema files. Receives a file list and base ref — fetches its own targeted diff for performance-relevant files only. Do NOT invoke directly as a standalone reviewer; use the code-review-full orchestrator skill instead.",
+      "triggers": null,
+      "tools": [
+        "Glob",
+        "Grep",
+        "Read",
+        "Write",
+        "Edit",
+        "Bash"
+      ],
+      "dependencies": [
+        "base/hooks/validate-memory-write.mjs",
+        "base/skills/shared/review-calibration.md"
+      ],
+      "sizeBytes": 10792,
+      "sizeLines": 135,
+      "flags": [
+        {
+          "category": "path",
+          "line": 20,
+          "excerpt": "command: 'node ${CLAUDE_PROJECT_DIR}/.claude/hooks/validate-memory-write.mjs'",
+          "note": "Hard-coded install path of a kit hook under .claude/hooks/"
+        },
+        {
+          "category": "path",
+          "line": 129,
+          "excerpt": "Persistent memory at `${CLAUDE_PROJECT_DIR}/.claude/agent-memory/performance-reviewer/`. Always u...",
+          "note": "Hard-coded agent memory directory under .claude/agent-memory/"
+        }
+      ],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Diff-scoped performance reviewer fanned out by code-review-full; stack-agnostic and self-loads project context.",
+      "proposedName": "forgekit:agent-performance-reviewer",
+      "notes": []
+    },
+    {
+      "type": "agent",
+      "name": "refactor-agent",
+      "nameSource": "frontmatter",
+      "path": "base/agents/refactor-agent.md",
+      "description": "Performs AST-aware, multi-file code transformations (extract functions/components, rename symbols across the codebase, update imports, migrate legacy syntax) without changing business logic. Invoked only by the refactor-code skill; never call directly.",
+      "triggers": null,
+      "tools": [
+        "Glob",
+        "Grep",
+        "ListMcpResourcesTool",
+        "Read",
+        "ReadMcpResourceTool",
+        "TaskCreate",
+        "TaskGet",
+        "TaskList",
+        "TaskStop",
+        "TaskUpdate",
+        "Edit",
+        "NotebookEdit",
+        "Write",
+        "Bash"
+      ],
+      "dependencies": [
+        "base/skills/clean-code-audit/SKILL.md"
+      ],
+      "sizeBytes": 11127,
+      "sizeLines": 205,
+      "flags": [
+        {
+          "category": "path",
+          "line": 182,
+          "excerpt": "Persistent memory at `${CLAUDE_PROJECT_DIR}/.claude/agent-memory/refactor/`. Always use the proje...",
+          "note": "Hard-coded agent memory directory under .claude/agent-memory/"
+        }
+      ],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Worker for refactor-code; generic.",
+      "proposedName": "forgekit:agent-refactor",
+      "notes": [
+        "Uses a `skills:` frontmatter key and a long explicit tool list including Task* tools; confirm both are intended."
+      ]
+    },
+    {
+      "type": "agent",
+      "name": "scaffolder-agent",
+      "nameSource": "frontmatter",
+      "path": "base/agents/scaffolder-agent.md",
+      "description": "Creates initial file trees, writes skeleton classes/components, and wires up basic routing and dependency injection based on existing project conventions. Invoked by the scaffold-feature skill. Do NOT invoke directly — use /forgekit:scaffold-feature instead.",
+      "triggers": null,
+      "tools": [
+        "Read",
+        "Write",
+        "Edit",
+        "Grep",
+        "Glob",
+        "Bash"
+      ],
+      "dependencies": [],
+      "sizeBytes": 9329,
+      "sizeLines": 265,
+      "flags": [
+        {
+          "category": "path",
+          "line": 240,
+          "excerpt": "Persistent memory at `${CLAUDE_PROJECT_DIR}/.claude/agent-memory/scaffolder/`. Always use the pro...",
+          "note": "Hard-coded agent memory directory under .claude/agent-memory/"
+        }
+      ],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Worker for scaffold-feature; generic.",
+      "proposedName": "forgekit:agent-scaffolder",
+      "notes": []
+    },
+    {
+      "type": "agent",
+      "name": "sec-patch-agent",
+      "nameSource": "frontmatter",
+      "path": "base/agents/sec-patch-agent.md",
+      "description": "Bumps vulnerable package versions in manifest files, resolves dependency tree conflicts, and writes compatibility fixes for deprecated APIs introduced by the upgrades. Invoked by the patch-security skill. Do NOT invoke directly — use /forgekit:patch-security instead.",
+      "triggers": null,
+      "tools": [
+        "Read",
+        "Write",
+        "Edit",
+        "Grep",
+        "Glob",
+        "Bash"
+      ],
+      "dependencies": [],
+      "sizeBytes": 2493,
+      "sizeLines": 109,
+      "flags": [],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Worker for patch-security; generic.",
+      "proposedName": "forgekit:agent-sec-patch",
+      "notes": []
+    },
+    {
+      "type": "agent",
+      "name": "security-code-reviewer",
+      "nameSource": "frontmatter",
+      "path": "base/agents/security-code-reviewer.md",
+      "description": "Invoked by the code-review-full skill to identify security vulnerabilities in changed source and config files. Receives a file list — reads the diff by default (plus a bounded, non-recursive targeted trace of directly-referenced definitions) in diff/PR mode, or full file content in explicit mode. Do NOT invoke directly as a standalone reviewer; use the code-review-full orchestrator skill instead.",
+      "triggers": null,
+      "tools": [
+        "Glob",
+        "Grep",
+        "Read",
+        "WebFetch",
+        "WebSearch",
+        "Bash"
+      ],
+      "dependencies": [
+        "base/skills/shared/review-calibration.md"
+      ],
+      "sizeBytes": 12151,
+      "sizeLines": 137,
+      "flags": [],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Diff-scoped security reviewer fanned out by code-review-full; stack-agnostic and self-loads project context.",
+      "proposedName": "forgekit:agent-security-code-reviewer",
+      "notes": []
+    },
+    {
+      "type": "agent",
+      "name": "test-coverage-reviewer",
+      "nameSource": "frontmatter",
+      "path": "base/agents/test-coverage-reviewer.md",
+      "description": "Invoked by the code-review-full skill to check that changed business logic has corresponding test coverage. Receives a file list and base ref — fetches its own targeted diff for changed files in diff mode (still reading full counterpart test files via Glob/Read when needed), or reads full files in explicit mode. Do NOT invoke directly as a standalone reviewer; use the code-review-full orchestrator skill instead.",
+      "triggers": null,
+      "tools": [
+        "Glob",
+        "Grep",
+        "Read",
+        "Bash"
+      ],
+      "dependencies": [
+        "base/skills/shared/review-calibration.md"
+      ],
+      "sizeBytes": 10260,
+      "sizeLines": 137,
+      "flags": [],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Diff-scoped test-coverage reviewer fanned out by code-review-full; stack-agnostic and self-loads project context.",
+      "proposedName": "forgekit:agent-test-coverage-reviewer",
+      "notes": []
+    },
+    {
+      "type": "agent",
+      "name": "wiki-agent",
+      "nameSource": "frontmatter",
+      "path": "base/agents/wiki-agent.md",
+      "description": "Generates and updates project wiki documentation by reading the codebase and producing structured markdown files for features, domains, and project-level docs. Invoked by the project-wiki skill to create or refresh docs/wiki/ content. Never invoked directly by users.",
+      "triggers": null,
+      "tools": [
+        "Read",
+        "Write",
+        "Edit",
+        "Glob",
+        "Grep"
+      ],
+      "dependencies": [],
+      "sizeBytes": 7842,
+      "sizeLines": 202,
+      "flags": [],
+      "danglingReferences": [
+        "project-wiki (as a skill)"
+      ],
+      "rating": "keep",
+      "ratingReason": "Worker for the project-wiki command; generic.",
+      "proposedName": "forgekit:agent-wiki",
+      "notes": []
+    },
+    {
+      "type": "command",
+      "name": "address-pr-comments",
+      "nameSource": "filename",
+      "path": "base/commands/address-pr-comments.md",
+      "description": "Fetches review comments on a GitHub PR, triages them by impact, addresses the actionable ones file-by-file, runs auto-detected linters, and presents a ready-to-commit summary. Triggers on: \"address PR comments\", \"fix review feedback\", \"respond to review\", \"apply reviewer suggestions\", \"resolve PR comments\". Do NOT invoke for: automated/CI pipelines or non-interactive agent contexts; general code review without existing comments (use /forgekit:code-review); creating or updating a PR (use /pull-request).",
+      "triggers": [
+        "address PR comments",
+        "fix review feedback",
+        "respond to review",
+        "apply reviewer suggestions",
+        "resolve PR comments"
+      ],
+      "tools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Agent",
+        "AskUserQuestion"
+      ],
+      "dependencies": [
+        "base/commands/pull-request.md",
+        "base/skills/code-gen/SKILL.md"
+      ],
+      "sizeBytes": 8500,
+      "sizeLines": 255,
+      "flags": [
+        {
+          "category": "stack-assumption",
+          "line": 39,
+          "excerpt": "gh pr view --json number,url,title,headRefName 2>/dev/null",
+          "note": "Requires the GitHub CLI (gh); GitHub-only (first of 5 lines)"
+        }
+      ],
+      "danglingReferences": [
+        "code-review",
+        "forgekit:code-review"
+      ],
+      "rating": "keep",
+      "ratingReason": "Generic PR-feedback loop; GitHub-only through the gh CLI, which the kit already requires.",
+      "proposedName": "forgekit:command-address-pr-comments",
+      "notes": []
+    },
+    {
+      "type": "command",
+      "name": "generate-rca",
+      "nameSource": "filename",
+      "path": "base/commands/generate-rca.md",
+      "description": "Generate a structured Root Cause Analysis (RCA) document from an error log, stack trace, bug report, ticket, or developer description. Analyzes git history, detects root cause, and saves a complete RCA to docs/rca/. Triggers on: \"write an RCA\", \"root cause analysis\", \"post-mortem\", \"document this incident\", \"what caused this bug\", \"incident report\".",
+      "triggers": [
+        "write an RCA",
+        "root cause analysis",
+        "post-mortem",
+        "document this incident",
+        "what caused this bug",
+        "incident report"
+      ],
+      "tools": [
+        "Read",
+        "Write",
+        "Edit",
+        "Glob",
+        "Grep",
+        "Bash",
+        "AskUserQuestion"
+      ],
+      "dependencies": [],
+      "sizeBytes": 8504,
+      "sizeLines": 218,
+      "flags": [],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Generic RCA document generator.",
+      "proposedName": "forgekit:command-generate-rca",
+      "notes": []
+    },
+    {
+      "type": "command",
+      "name": "git-hygiene-sweep",
+      "nameSource": "filename",
+      "path": "base/commands/git-hygiene-sweep.md",
+      "description": "One-time-but-repeatable sweep of stale PRs and orphan branches across any GitHub repo. Collects tunable parameters interactively, produces a per-engineer report in docs/, and embeds a paste-and-run cleanup prompt for each engineer. Triggers on: \"git hygiene\", \"clean up stale branches\", \"sweep stale PRs\", \"branch cleanup report\", \"orphan branch audit\". Do NOT invoke for: automated/CI pipelines or non-interactive agent contexts; single-branch deletion (use git push origin --delete); dependency bumps (use /forgekit:dependency-audit).",
+      "triggers": [
+        "git hygiene",
+        "clean up stale branches",
+        "sweep stale PRs",
+        "branch cleanup report",
+        "orphan branch audit"
+      ],
+      "tools": [
+        "Bash",
+        "Write",
+        "AskUserQuestion"
+      ],
+      "dependencies": [],
+      "sizeBytes": 9931,
+      "sizeLines": 221,
+      "flags": [
+        {
+          "category": "stack-assumption",
+          "line": 64,
+          "excerpt": "Option 2 : label=\"GitHub Issues\" description=\"Add a 'gh issue create' block per engineer section\"",
+          "note": "Requires the GitHub CLI (gh); GitHub-only (first of 11 lines)"
+        }
+      ],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Generic stale-branch sweep with tunable thresholds; GitHub-only through the gh CLI.",
+      "proposedName": "forgekit:command-git-hygiene-sweep",
+      "notes": []
+    },
+    {
+      "type": "command",
+      "name": "project-wiki",
+      "nameSource": "filename",
+      "path": "base/commands/project-wiki.md",
+      "description": "Creates and maintains a project-scoped wiki in docs/wiki/. Invoke with 'init' to bootstrap the full wiki structure, 'update <feature-name>' to refresh a specific feature, 'update domain:<name>' for a domain area, 'update runbooks' for operational docs, or without arguments for interactive mode. Triggers on: \"create a wiki\", \"set up project docs\", \"document this feature\", \"update the wiki\", \"add wiki entry\", \"project documentation\".",
+      "triggers": [
+        "create a wiki",
+        "set up project docs",
+        "document this feature",
+        "update the wiki",
+        "add wiki entry",
+        "project documentation"
+      ],
+      "tools": [
+        "Read",
+        "Write",
+        "Edit",
+        "Glob",
+        "Grep",
+        "Bash",
+        "Agent",
+        "AskUserQuestion"
+      ],
+      "dependencies": [
+        "base/agents/wiki-agent.md"
+      ],
+      "sizeBytes": 8518,
+      "sizeLines": 199,
+      "flags": [
+        {
+          "category": "machine-command",
+          "line": 49,
+          "excerpt": "!`[ -d docs/wiki ] && echo \"exists\" || echo \"missing\"`",
+          "note": "Dynamic-context shell line that assumes a POSIX shell (first of 3 lines)"
+        }
+      ],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Generic wiki bootstrapper delegating to wiki-agent.",
+      "proposedName": "forgekit:command-project-wiki",
+      "notes": []
+    },
+    {
+      "type": "command",
+      "name": "pull-request",
+      "nameSource": "filename",
+      "path": "base/commands/pull-request.md",
+      "description": "Send the current branch up as a pull request — requires a JIRA/issue ID in the subject line (asks if missing), stages uncommitted changes, commits with a conventional message informed by the CHANGELOG and the diff, pushes with --force-with-lease, then creates or updates the PR on GitHub. Detects commits already pushed and never amends them. Never rebases, never squashes, never resets. Stops on any error and asks the user before proceeding. Triggers on: \"create a PR\", \"open a pull request\", \"send up my changes\", \"push this branch\", \"update the PR\", \"squash and push\". Do NOT invoke for: automated/CI pipelines or non-interactive agent contexts; code review of an existing PR (use /forgekit:code-review); addressing PR comments (use /address-pr-comments).",
+      "triggers": [
+        "create a PR",
+        "open a pull request",
+        "send up my changes",
+        "push this branch",
+        "update the PR",
+        "squash and push"
+      ],
+      "tools": [
+        "Bash",
+        "Read",
+        "AskUserQuestion"
+      ],
+      "dependencies": [],
+      "sizeBytes": 8735,
+      "sizeLines": 201,
+      "flags": [
+        {
+          "category": "stack-assumption",
+          "line": 3,
+          "excerpt": "Send the current branch up as a pull request — requires a JIRA/issue ID in the",
+          "note": "Requires a Jira key or GitHub issue number (first of 3 lines)"
+        },
+        {
+          "category": "stack-assumption",
+          "line": 30,
+          "excerpt": "- `gh pr list --head $(git branch --show-current) --json number,url,title,state,baseRefName` — do...",
+          "note": "Requires the GitHub CLI (gh); GitHub-only (first of 4 lines)"
+        },
+        {
+          "category": "org-or-project",
+          "line": 70,
+          "excerpt": "Write a conventional commit subject with the ID: `<type>: <ID> <summary>` (e.g. `feat: PROJ-123 a...",
+          "note": "Team commit policy: ticket ID first in the subject, unlike the repo convention (ticket last in parentheses) (first of 2 lines)"
+        }
+      ],
+      "danglingReferences": [
+        "code-review",
+        "forgekit:code-review"
+      ],
+      "rating": "generalize",
+      "ratingReason": "Enforces a team commit policy (Jira/issue ID first in the subject: `<type>: <ID> <summary>`) that conflicts with this repo's Conventional Commits rule (ticket last in parentheses). The ID position and requirement should be configurable.",
+      "proposedName": "forgekit:command-pull-request",
+      "notes": []
+    },
+    {
+      "type": "command",
+      "name": "token-usage",
+      "nameSource": "filename",
+      "path": "base/commands/token-usage.md",
+      "description": "Show estimated token usage ranked by skill for this session",
+      "triggers": null,
+      "tools": null,
+      "dependencies": [
+        "base/hooks/token-usage-tracker.mjs"
+      ],
+      "sizeBytes": 1521,
+      "sizeLines": 49,
+      "flags": [
+        {
+          "category": "path",
+          "line": 6,
+          "excerpt": "Read `.claude/logs/token-usage.jsonl` in the current project directory.",
+          "note": "Hard-coded log path under .claude/logs/"
+        },
+        {
+          "category": "path",
+          "line": 45,
+          "excerpt": "If the hook file `.claude/hooks/token-usage-tracker.mjs` does not exist in the project, also append:",
+          "note": "Hard-coded install path of a kit hook under .claude/hooks/"
+        },
+        {
+          "category": "org-or-project",
+          "line": 48,
+          "excerpt": "> Token tracker hook not installed. Run the devkit installer to enable tracking.",
+          "note": "References the source kit (ai-devkit) by name"
+        }
+      ],
+      "danglingReferences": [],
+      "rating": "generalize",
+      "ratingReason": "Reads the chars/4 estimate log and tells users to run \"the devkit installer\", which this repo does not have. Backlog C1 replaces the estimate with real token accounting.",
+      "proposedName": "forgekit:command-token-usage",
+      "notes": []
+    },
+    {
+      "type": "rule",
+      "name": "angular",
+      "nameSource": "filename",
+      "path": "base/rules/claude/angular.md",
+      "description": null,
+      "triggers": [
+        "**/*.component.ts",
+        "**/*.component.html",
+        "**/*.service.ts",
+        "**/*.pipe.ts",
+        "**/*.directive.ts",
+        "**/*.guard.ts",
+        "**/*.resolver.ts",
+        "**/*.interceptor.ts"
+      ],
+      "tools": null,
+      "dependencies": [],
+      "sizeBytes": 4704,
+      "sizeLines": 80,
+      "flags": [],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Path-scoped Angular conventions with no personal or org-specific content.",
+      "proposedName": "forgekit:rule-angular",
+      "notes": []
+    },
+    {
+      "type": "rule",
+      "name": "api-conventions",
+      "nameSource": "filename",
+      "path": "base/rules/claude/api-conventions.md",
+      "description": null,
+      "triggers": [
+        "**/api/**",
+        "**/routes/**",
+        "**/controllers/**",
+        "**/handlers/**",
+        "**/endpoints/**",
+        "**/*.controller.ts",
+        "**/*.router.ts",
+        "**/*.handler.ts",
+        "**/*.controller.js",
+        "**/*.router.js"
+      ],
+      "tools": null,
+      "dependencies": [],
+      "sizeBytes": 7142,
+      "sizeLines": 126,
+      "flags": [],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Path-scoped HTTP API conventions with no personal or org-specific content.",
+      "proposedName": "forgekit:rule-api-conventions",
+      "notes": []
+    },
+    {
+      "type": "rule",
+      "name": "clean-code",
+      "nameSource": "filename",
+      "path": "base/rules/claude/clean-code.md",
+      "description": null,
+      "triggers": [
+        "**/*.ts",
+        "**/*.tsx",
+        "**/*.js",
+        "**/*.jsx",
+        "**/*.java",
+        "**/*.php",
+        "**/*.py",
+        "**/*.rs",
+        "**/*.go"
+      ],
+      "tools": null,
+      "dependencies": [
+        "base/skills/clean-code-audit/SKILL.md"
+      ],
+      "sizeBytes": 3065,
+      "sizeLines": 68,
+      "flags": [],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Path-scoped universal clean-code conventions with no personal or org-specific content.",
+      "proposedName": "forgekit:rule-clean-code",
+      "notes": []
+    },
+    {
+      "type": "rule",
+      "name": "csharp",
+      "nameSource": "filename",
+      "path": "base/rules/claude/csharp.md",
+      "description": null,
+      "triggers": [
+        "**/*.cs",
+        "**/*.csx"
+      ],
+      "tools": null,
+      "dependencies": [],
+      "sizeBytes": 4866,
+      "sizeLines": 86,
+      "flags": [],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Path-scoped C# conventions with no personal or org-specific content.",
+      "proposedName": "forgekit:rule-csharp",
+      "notes": []
+    },
+    {
+      "type": "rule",
+      "name": "data-integrity",
+      "nameSource": "filename",
+      "path": "base/rules/claude/data-integrity.md",
+      "description": null,
+      "triggers": [
+        "**/services/**",
+        "**/*service*.py",
+        "**/*service*.ts",
+        "**/*service*.js",
+        "**/*Service*.java",
+        "**/*_service.go",
+        "**/*Service*.cs",
+        "**/jobs/**",
+        "**/tasks/**",
+        "**/workers/**"
+      ],
+      "tools": null,
+      "dependencies": [],
+      "sizeBytes": 3889,
+      "sizeLines": 45,
+      "flags": [],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Path-scoped data-integrity conventions with no personal or org-specific content.",
+      "proposedName": "forgekit:rule-data-integrity",
+      "notes": []
+    },
+    {
+      "type": "rule",
+      "name": "documentation",
+      "nameSource": "filename",
+      "path": "base/rules/claude/documentation.md",
+      "description": null,
+      "triggers": [
+        "**/*.ts",
+        "**/*.tsx",
+        "**/*.js",
+        "**/*.jsx",
+        "**/*.vue",
+        "**/*.svelte",
+        "**/*.py",
+        "**/*.go",
+        "**/*.rs",
+        "**/*.java",
+        "**/*.cs",
+        "**/*.rb",
+        "README*",
+        "CLAUDE.md",
+        "AGENTS.md",
+        "**/openapi*.yaml",
+        "**/openapi*.json",
+        "**/swagger*.yaml",
+        "**/swagger*.json"
+      ],
+      "tools": null,
+      "dependencies": [],
+      "sizeBytes": 2916,
+      "sizeLines": 69,
+      "flags": [],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Path-scoped documentation conventions with no personal or org-specific content.",
+      "proposedName": "forgekit:rule-documentation",
+      "notes": []
+    },
+    {
+      "type": "rule",
+      "name": "express",
+      "nameSource": "filename",
+      "path": "base/rules/claude/express.md",
+      "description": null,
+      "triggers": [
+        "**/routes/**/*.ts",
+        "**/routes/**/*.js",
+        "**/controllers/**/*.ts",
+        "**/controllers/**/*.js",
+        "**/middleware/**/*.ts",
+        "**/middleware/**/*.js",
+        "**/app.ts",
+        "**/app.js"
+      ],
+      "tools": null,
+      "dependencies": [],
+      "sizeBytes": 5794,
+      "sizeLines": 93,
+      "flags": [],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Path-scoped Express conventions with no personal or org-specific content.",
+      "proposedName": "forgekit:rule-express",
+      "notes": []
+    },
+    {
+      "type": "rule",
+      "name": "go",
+      "nameSource": "filename",
+      "path": "base/rules/claude/go.md",
+      "description": null,
+      "triggers": [
+        "**/*.go"
+      ],
+      "tools": null,
+      "dependencies": [],
+      "sizeBytes": 3892,
+      "sizeLines": 74,
+      "flags": [],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Path-scoped Go conventions with no personal or org-specific content.",
+      "proposedName": "forgekit:rule-go",
+      "notes": []
+    },
+    {
+      "type": "rule",
+      "name": "infra-cicd",
+      "nameSource": "filename",
+      "path": "base/rules/claude/infra-cicd.md",
+      "description": null,
+      "triggers": [
+        "infra/terraform/**",
+        "**/*.tf",
+        "**/*.tfvars",
+        ".github/workflows/**",
+        "**/Jenkinsfile",
+        "**/jenkins/**",
+        ".gitlab-ci.yml",
+        "k8s/**",
+        "helm/**"
+      ],
+      "tools": null,
+      "dependencies": [],
+      "sizeBytes": 3699,
+      "sizeLines": 60,
+      "flags": [
+        {
+          "category": "stack-assumption",
+          "line": 3,
+          "excerpt": "- 'infra/terraform/**'",
+          "note": "Hard-codes an infra/terraform/ repository layout"
+        }
+      ],
+      "danglingReferences": [],
+      "rating": "generalize",
+      "ratingReason": "Its `paths:` hard-code an infra/terraform/** and jenkins/** layout (same assumption as infra-cicd-reviewer); needs configurable globs.",
+      "proposedName": "forgekit:rule-infra-cicd",
+      "notes": []
+    },
+    {
+      "type": "rule",
+      "name": "java",
+      "nameSource": "filename",
+      "path": "base/rules/claude/java.md",
+      "description": null,
+      "triggers": [
+        "**/*.java"
+      ],
+      "tools": null,
+      "dependencies": [],
+      "sizeBytes": 3570,
+      "sizeLines": 68,
+      "flags": [],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Path-scoped Java conventions with no personal or org-specific content.",
+      "proposedName": "forgekit:rule-java",
+      "notes": []
+    },
+    {
+      "type": "rule",
+      "name": "javascript",
+      "nameSource": "filename",
+      "path": "base/rules/claude/javascript.md",
+      "description": null,
+      "triggers": [
+        "**/*.js",
+        "**/*.mjs",
+        "**/*.cjs"
+      ],
+      "tools": null,
+      "dependencies": [],
+      "sizeBytes": 2951,
+      "sizeLines": 65,
+      "flags": [],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Path-scoped JavaScript conventions with no personal or org-specific content.",
+      "proposedName": "forgekit:rule-javascript",
+      "notes": []
+    },
+    {
+      "type": "rule",
+      "name": "nextjs",
+      "nameSource": "filename",
+      "path": "base/rules/claude/nextjs.md",
+      "description": null,
+      "triggers": [
+        "**/app/**/*.tsx",
+        "**/app/**/*.ts",
+        "**/pages/**/*.tsx",
+        "**/pages/**/*.ts",
+        "**/middleware.ts",
+        "**/next.config.*",
+        "**/next-env.d.ts"
+      ],
+      "tools": null,
+      "dependencies": [],
+      "sizeBytes": 5527,
+      "sizeLines": 87,
+      "flags": [],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Path-scoped Next.js conventions with no personal or org-specific content.",
+      "proposedName": "forgekit:rule-nextjs",
+      "notes": []
+    },
+    {
+      "type": "rule",
+      "name": "node",
+      "nameSource": "filename",
+      "path": "base/rules/claude/node.md",
+      "description": null,
+      "triggers": [
+        "**/server.ts",
+        "**/server.js",
+        "**/app.ts",
+        "**/app.js",
+        "**/workers/**/*.ts",
+        "**/workers/**/*.js",
+        "**/scripts/**/*.ts",
+        "**/scripts/**/*.js"
+      ],
+      "tools": null,
+      "dependencies": [],
+      "sizeBytes": 6181,
+      "sizeLines": 109,
+      "flags": [],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Path-scoped Node.js conventions with no personal or org-specific content.",
+      "proposedName": "forgekit:rule-node",
+      "notes": []
+    },
+    {
+      "type": "rule",
+      "name": "performance",
+      "nameSource": "filename",
+      "path": "base/rules/claude/performance.md",
+      "description": null,
+      "triggers": [
+        "**/*.ts",
+        "**/*.tsx",
+        "**/*.js",
+        "**/*.jsx",
+        "**/*.py",
+        "**/*.go",
+        "**/*.rs",
+        "**/*.java",
+        "**/*.cs",
+        "**/*.prisma",
+        "**/*.sql",
+        "**/*.graphql"
+      ],
+      "tools": null,
+      "dependencies": [],
+      "sizeBytes": 3040,
+      "sizeLines": 59,
+      "flags": [],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Path-scoped performance conventions with no personal or org-specific content.",
+      "proposedName": "forgekit:rule-performance",
+      "notes": []
+    },
+    {
+      "type": "rule",
+      "name": "php",
+      "nameSource": "filename",
+      "path": "base/rules/claude/php.md",
+      "description": null,
+      "triggers": [
+        "**/*.php"
+      ],
+      "tools": null,
+      "dependencies": [],
+      "sizeBytes": 3674,
+      "sizeLines": 80,
+      "flags": [],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Path-scoped PHP conventions with no personal or org-specific content.",
+      "proposedName": "forgekit:rule-php",
+      "notes": []
+    },
+    {
+      "type": "rule",
+      "name": "prisma",
+      "nameSource": "filename",
+      "path": "base/rules/claude/prisma.md",
+      "description": null,
+      "triggers": [
+        "**/prisma/schema.prisma",
+        "**/prisma/migrations/**",
+        "**/prisma/seed.ts",
+        "**/prisma/seed.js",
+        "**/*.repository.ts",
+        "**/*.repository.js"
+      ],
+      "tools": null,
+      "dependencies": [],
+      "sizeBytes": 5785,
+      "sizeLines": 73,
+      "flags": [],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Path-scoped Prisma conventions with no personal or org-specific content.",
+      "proposedName": "forgekit:rule-prisma",
+      "notes": []
+    },
+    {
+      "type": "rule",
+      "name": "python",
+      "nameSource": "filename",
+      "path": "base/rules/claude/python.md",
+      "description": null,
+      "triggers": [
+        "**/*.py"
+      ],
+      "tools": null,
+      "dependencies": [],
+      "sizeBytes": 4097,
+      "sizeLines": 81,
+      "flags": [],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Path-scoped Python conventions with no personal or org-specific content.",
+      "proposedName": "forgekit:rule-python",
+      "notes": []
+    },
+    {
+      "type": "rule",
+      "name": "react",
+      "nameSource": "filename",
+      "path": "base/rules/claude/react.md",
+      "description": null,
+      "triggers": [
+        "**/*.tsx",
+        "**/*.jsx",
+        "**/components/**/*.ts",
+        "**/hooks/**/*.ts"
+      ],
+      "tools": null,
+      "dependencies": [],
+      "sizeBytes": 5647,
+      "sizeLines": 82,
+      "flags": [],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Path-scoped React conventions with no personal or org-specific content.",
+      "proposedName": "forgekit:rule-react",
+      "notes": []
+    },
+    {
+      "type": "rule",
+      "name": "rust",
+      "nameSource": "filename",
+      "path": "base/rules/claude/rust.md",
+      "description": null,
+      "triggers": [
+        "**/*.rs"
+      ],
+      "tools": null,
+      "dependencies": [],
+      "sizeBytes": 3898,
+      "sizeLines": 77,
+      "flags": [],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Path-scoped Rust conventions with no personal or org-specific content.",
+      "proposedName": "forgekit:rule-rust",
+      "notes": []
+    },
+    {
+      "type": "rule",
+      "name": "security",
+      "nameSource": "filename",
+      "path": "base/rules/claude/security.md",
+      "description": null,
+      "triggers": [
+        "**/*.ts",
+        "**/*.tsx",
+        "**/*.js",
+        "**/*.jsx",
+        "**/*.java",
+        "**/*.php",
+        "**/*.py",
+        "**/*.rs",
+        "**/*.go"
+      ],
+      "tools": null,
+      "dependencies": [],
+      "sizeBytes": 5099,
+      "sizeLines": 88,
+      "flags": [],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Path-scoped security conventions with no personal or org-specific content.",
+      "proposedName": "forgekit:rule-security",
+      "notes": []
+    },
+    {
+      "type": "rule",
+      "name": "svelte",
+      "nameSource": "filename",
+      "path": "base/rules/claude/svelte.md",
+      "description": null,
+      "triggers": [
+        "**/*.svelte",
+        "**/*.svelte.ts",
+        "**/*.svelte.js"
+      ],
+      "tools": null,
+      "dependencies": [],
+      "sizeBytes": 3528,
+      "sizeLines": 67,
+      "flags": [],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Path-scoped Svelte conventions with no personal or org-specific content.",
+      "proposedName": "forgekit:rule-svelte",
+      "notes": []
+    },
+    {
+      "type": "rule",
+      "name": "terraform",
+      "nameSource": "filename",
+      "path": "base/rules/claude/terraform.md",
+      "description": null,
+      "triggers": [
+        "**/*.tf",
+        "**/*.tfvars"
+      ],
+      "tools": null,
+      "dependencies": [],
+      "sizeBytes": 4590,
+      "sizeLines": 100,
+      "flags": [],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Path-scoped Terraform conventions with no personal or org-specific content.",
+      "proposedName": "forgekit:rule-terraform",
+      "notes": []
+    },
+    {
+      "type": "rule",
+      "name": "testing",
+      "nameSource": "filename",
+      "path": "base/rules/claude/testing.md",
+      "description": null,
+      "triggers": [
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "**/*.spec.ts",
+        "**/*.spec.tsx",
+        "**/*.test.js",
+        "**/*.spec.js",
+        "**/*.test.py",
+        "**/*_test.go",
+        "**/tests/**",
+        "**/test/**",
+        "**/__tests__/**"
+      ],
+      "tools": null,
+      "dependencies": [],
+      "sizeBytes": 3138,
+      "sizeLines": 64,
+      "flags": [],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Path-scoped testing conventions with no personal or org-specific content.",
+      "proposedName": "forgekit:rule-testing",
+      "notes": []
+    },
+    {
+      "type": "rule",
+      "name": "typescript",
+      "nameSource": "filename",
+      "path": "base/rules/claude/typescript.md",
+      "description": null,
+      "triggers": [
+        "**/*.ts",
+        "**/*.tsx"
+      ],
+      "tools": null,
+      "dependencies": [],
+      "sizeBytes": 4182,
+      "sizeLines": 80,
+      "flags": [],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Path-scoped TypeScript conventions with no personal or org-specific content.",
+      "proposedName": "forgekit:rule-typescript",
+      "notes": []
+    },
+    {
+      "type": "rule",
+      "name": "vue",
+      "nameSource": "filename",
+      "path": "base/rules/claude/vue.md",
+      "description": null,
+      "triggers": [
+        "**/*.vue",
+        "**/composables/**/*.ts"
+      ],
+      "tools": null,
+      "dependencies": [],
+      "sizeBytes": 4206,
+      "sizeLines": 79,
+      "flags": [],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Path-scoped Vue conventions with no personal or org-specific content.",
+      "proposedName": "forgekit:rule-vue",
+      "notes": []
+    },
+    {
+      "type": "skill",
+      "name": "forgekit:analyze-codebase",
+      "nameSource": "frontmatter",
+      "path": "base/skills/analyze-codebase/SKILL.md",
+      "description": "Run a comprehensive codebase health analysis covering three dimensions: dependency security and staleness, test coverage percentage and gaps, and code quality metrics (complexity, duplication, lint violations, lines of code). Produces a weighted health score (0–100) and prioritised action items. Delegates each dimension to a parallel inline Agent call so that verbose CLI output never pollutes the main context — interactive follow-up works after the report. Triggers on: \"analyze the codebase\", \"codebase health\", \"health check\", \"code quality report\", \"check test coverage\", \"dependency scan\", \"run analysis\", \"/forgekit:analyze-codebase\". Do NOT invoke for: reviewing a specific PR diff (use code-review), explaining individual files (use explain-code), debugging a failure (use debug-mode), or fixing a bug (use fix-issue).",
+      "triggers": [
+        "analyze the codebase",
+        "codebase health",
+        "health check",
+        "code quality report",
+        "check test coverage",
+        "dependency scan",
+        "run analysis",
+        "/forgekit:analyze-codebase"
+      ],
+      "tools": [
+        "Bash",
+        "Read",
+        "Glob",
+        "Grep",
+        "Agent",
+        "AskUserQuestion"
+      ],
+      "dependencies": [],
+      "sizeBytes": 16145,
+      "sizeLines": 402,
+      "flags": [
+        {
+          "category": "machine-command",
+          "line": 236,
+          "excerpt": "(fallback) python -m radon cc \"$SCOPE\" -s -a -n C 2>/dev/null | tail -15",
+          "note": "Assumes `python` (not `python3`) on PATH"
+        }
+      ],
+      "danglingReferences": [
+        "code-review"
+      ],
+      "rating": "keep",
+      "ratingReason": "Distinct health-score report across dependencies, coverage and complexity; stack-agnostic.",
+      "proposedName": "forgekit:skill-analyze-codebase",
+      "notes": [
+        "Its dependency dimension overlaps dependency-audit; see Duplicates and overlaps."
+      ]
+    },
+    {
+      "type": "skill",
+      "name": "forgekit:brainstorm",
+      "nameSource": "frontmatter",
+      "path": "base/skills/brainstorm/SKILL.md",
+      "description": "Interactive requirements-gathering session before planning. Asks targeted clarifying questions, captures scope, actors, and acceptance criteria with structured IDs, and writes a requirements doc that feeds directly into /forgekit:task-planner. Triggers on: \"brainstorm\", \"define requirements\", \"think through this\", \"help me scope\", \"what should we build\", \"requirements for\", or any request to define a feature before implementation. Do NOT invoke for: implementing code (use code-gen or fix-issue), reviewing code (use code-review), or planning when requirements are already clear (use plan directly).",
+      "triggers": [
+        "brainstorm",
+        "define requirements",
+        "think through this",
+        "help me scope",
+        "what should we build",
+        "requirements for"
+      ],
+      "tools": [
+        "Read",
+        "Write",
+        "Glob",
+        "Agent",
+        "AskUserQuestion",
+        "WebFetch",
+        "WebSearch"
+      ],
+      "dependencies": [
+        "base/skills/task-planner/SKILL.md"
+      ],
+      "sizeBytes": 5409,
+      "sizeLines": 139,
+      "flags": [],
+      "danglingReferences": [
+        "code-review",
+        "plan"
+      ],
+      "rating": "keep",
+      "ratingReason": "Requirements-gathering front end of the planning chain; generic. Candidate for the specify/clarify step of backlog A2.",
+      "proposedName": "forgekit:skill-brainstorm",
+      "notes": []
+    },
+    {
+      "type": "skill",
+      "name": "forgekit:claude-md-management",
+      "nameSource": "frontmatter",
+      "path": "base/skills/claude-md-management/SKILL.md",
+      "description": "Audits every CLAUDE.md and CLAUDE.local.md file in the project for size, structure, specificity, cross-file consistency, and correct placement, then offers to fix findings and compress for token efficiency.",
+      "triggers": null,
+      "tools": [
+        "Read",
+        "Grep",
+        "Glob",
+        "Bash",
+        "Edit"
+      ],
+      "dependencies": [],
+      "sizeBytes": 6232,
+      "sizeLines": 102,
+      "flags": [],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Generic CLAUDE.md audit; no environment-specific content.",
+      "proposedName": "forgekit:skill-claude-md-management",
+      "notes": [
+        "Description has no \"Triggers on:\" list, so triggers is null."
+      ]
+    },
+    {
+      "type": "skill",
+      "name": "forgekit:clean-code-audit",
+      "nameSource": "frontmatter",
+      "path": "base/skills/clean-code-audit/SKILL.md",
+      "description": "Audits and optionally applies clean code principles across any scope: PR URL, file(s), glob pattern, or git diff. Tech-stack agnostic — covers Naming, Function Design, Comments, Formatting, Error Handling, SOLID, DRY/Duplication, and Code Structure regardless of language. Reads CLAUDE.md for project-specific conventions, then delegates analysis to the clean-code-auditor subagent to keep verbose file output out of the main context. Always presents a structured findings report first, then waits for the user to confirm before applying any fix. Triggers on: \"clean up this code\", \"audit clean code\", \"naming looks off\", \"this function is too long\", \"enforce style\", \"/forgekit:clean-code-audit\". Do NOT invoke for: correctness, security, or performance issues (use forgekit:code-review), general codebase health metrics like coverage or dependencies (use forgekit:analyze-codebase), multi-file structural refactoring (use forgekit:refactor-code), API documentation generation (use forgekit:generate-api-docs).",
+      "triggers": [
+        "clean up this code",
+        "audit clean code",
+        "naming looks off",
+        "this function is too long",
+        "enforce style",
+        "/forgekit:clean-code-audit"
+      ],
+      "tools": [
+        "Read",
+        "Grep",
+        "Glob",
+        "Bash",
+        "Edit",
+        "Agent",
+        "AskUserQuestion",
+        "ToolSearch"
+      ],
+      "dependencies": [
+        "base/agents/clean-code-auditor.md",
+        "base/skills/shared/pr-review-workflow.md"
+      ],
+      "sizeBytes": 7277,
+      "sizeLines": 150,
+      "flags": [
+        {
+          "category": "machine-command",
+          "line": 98,
+          "excerpt": "!if [ -f CLAUDE.md ]; then head -80 CLAUDE.md; elif [ -f .claude/CLAUDE.md ]; then head -80 .clau...",
+          "note": "Dynamic-context shell line that assumes a POSIX shell"
+        }
+      ],
+      "danglingReferences": [
+        "code-review",
+        "forgekit:code-review"
+      ],
+      "rating": "keep",
+      "ratingReason": "Stack-agnostic 8-category audit orchestrator for clean-code-auditor.",
+      "proposedName": "forgekit:skill-clean-code-audit",
+      "notes": []
+    },
+    {
+      "type": "skill",
+      "name": "forgekit:code-gen",
+      "nameSource": "frontmatter",
+      "path": "base/skills/code-gen/SKILL.md",
+      "description": "Invoke when writing or implementing new source code with business logic. Orchestrates one or more `code-gen-agent` instances to produce standards-compliant code with matching tests while keeping the main session context lean. When given a plan document, parses the dependency graph, groups units into topological execution waves, and dispatches parallel Agent calls per wave (sequential between waves). When more than 5 waves result from a long linear chain, contracts safe (fan-in=1/fan-out=1) runs into single batched agent calls to cut round-trips without losing parallelism or per-unit checkpoints. Each agent receives only its unit's (or batch's) context slice — never the full plan. Triggers on: \"write a function\", \"implement this\", \"write code for\", \"create a [component|service|handler|class|hook|endpoint|module]\", \"add a new\", \"build a\", or any request to produce new business-logic source code from scratch. Do NOT invoke for: reviewing existing code (use code-review), style-only cleanup (use clean-code), generating empty folder/file boilerplate without logic (use scaffold-feature), end-to-end issue resolution from a ticket (use fix-issue), or multi-file refactoring (use refactor-code).",
+      "triggers": [
+        "write a function",
+        "implement this",
+        "write code for",
+        "create a [component|service|handler|class|hook|endpoint|module]",
+        "add a new",
+        "build a"
+      ],
+      "tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Edit",
+        "Write",
+        "Bash",
+        "Agent",
+        "AskUserQuestion"
+      ],
+      "dependencies": [
+        "base/agents/code-gen-agent.md",
+        "base/commands/project-wiki.md",
+        "base/skills/clean-code-audit/SKILL.md",
+        "base/skills/code-gen/wave-batching.md",
+        "base/skills/shared/stack-detection.md"
+      ],
+      "sizeBytes": 10429,
+      "sizeLines": 249,
+      "flags": [],
+      "danglingReferences": [
+        "code-review"
+      ],
+      "rating": "keep",
+      "ratingReason": "Core implementation orchestrator (waves, minimal payloads); generic.",
+      "proposedName": "forgekit:skill-code-gen",
+      "notes": [
+        "Description also redirects to \"clean-code\" (no such asset; the line break inside \"(use clean-code)\" hides it from the dangling-reference scan)."
+      ]
+    },
+    {
+      "type": "skill-support",
+      "name": "wave-batching",
+      "nameSource": "filename",
+      "path": "base/skills/code-gen/wave-batching.md",
+      "description": null,
+      "triggers": null,
+      "tools": null,
+      "dependencies": [
+        "base/agents/code-gen-agent.md",
+        "base/skills/code-gen/SKILL.md"
+      ],
+      "sizeBytes": 6878,
+      "sizeLines": 141,
+      "flags": [],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Support file loaded by code-gen for chain batching; generic.",
+      "proposedName": "forgekit:skill-support-code-gen-wave-batching",
+      "notes": []
+    },
+    {
+      "type": "skill",
+      "name": "forgekit:code-review-full",
+      "nameSource": "frontmatter",
+      "path": "base/skills/code-review-full/SKILL.md",
+      "description": "Invoke when the user asks to review code, a pull request, a diff, or a set of files for correctness, security, performance, or maintainability. Triggers on: \"review this PR\", \"review my code\", \"check this for issues\", \"code review\", \"look at this diff\", or when the user pastes or points to a set of changed files. Do NOT invoke for: style-only reviews (use clean-code-audit), explaining what code does (use explain-code), debugging a specific failure (use debug-mode), or schema-only DB reviews (use db-review).",
+      "triggers": [
+        "review this PR",
+        "review my code",
+        "check this for issues",
+        "code review",
+        "look at this diff"
+      ],
+      "tools": [
+        "Bash",
+        "Read",
+        "Agent",
+        "Glob",
+        "AskUserQuestion",
+        "ToolSearch"
+      ],
+      "dependencies": [
+        "base/agents/code-quality-reviewer.md",
+        "base/agents/documentation-accuracy-reviewer.md",
+        "base/agents/infra-cicd-reviewer.md",
+        "base/agents/performance-reviewer.md",
+        "base/agents/security-code-reviewer.md",
+        "base/agents/test-coverage-reviewer.md",
+        "base/skills/shared/pr-review-workflow.md",
+        "base/skills/shared/review-calibration.md",
+        "base/skills/task-planner/SKILL.md"
+      ],
+      "sizeBytes": 13882,
+      "sizeLines": 247,
+      "flags": [
+        {
+          "category": "stack-assumption",
+          "line": 119,
+          "excerpt": "**Terraform check** (only `SOURCE=pr-url`): if `FILES` contains `*.tf`, `*.tfvars`, or `infra/ter...",
+          "note": "Hard-codes an infra/terraform/ repository layout"
+        }
+      ],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Main multi-agent review orchestrator; generic.",
+      "proposedName": "forgekit:skill-code-review-full",
+      "notes": [
+        "Overlapping triggers with code-review-lite; see Duplicates and overlaps."
+      ]
+    },
+    {
+      "type": "skill",
+      "name": "forgekit:code-review-lite",
+      "nameSource": "frontmatter",
+      "path": "base/skills/code-review-lite/SKILL.md",
+      "description": "Lightweight, token-efficient review of a diff, PR, or set of files that reports only real bugs, logic errors, security vulnerabilities, and comments that contradict the code. Runs in an isolated context using a diff-first two-pass pipeline (per-file, then cross-file). Triggers on: \"lite review\", \"quick review\", \"check this for bugs\". Do NOT invoke for: exhaustive multi-dimension review with performance/test/infra/docs agents (use code-review-full), style-only reviews (use clean-code-audit), explaining code (use explain-code), debugging a specific failure (use debug-mode), or schema-only DB reviews (use db-review).",
+      "triggers": [
+        "lite review",
+        "quick review",
+        "check this for bugs"
+      ],
+      "tools": [
+        "Bash",
+        "Read",
+        "Glob",
+        "Grep",
+        "ToolSearch"
+      ],
+      "dependencies": [
+        "base/skills/shared/pr-review-workflow.md",
+        "base/skills/task-planner/SKILL.md"
+      ],
+      "sizeBytes": 10236,
+      "sizeLines": 177,
+      "flags": [],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Cheap single-pass review mode with a distinct cost profile; generic.",
+      "proposedName": "forgekit:skill-code-review-lite",
+      "notes": [
+        "Overlapping triggers with code-review-full; see Duplicates and overlaps."
+      ]
+    },
+    {
+      "type": "skill",
+      "name": "forgekit:codebase-onboarding",
+      "nameSource": "frontmatter",
+      "path": "base/skills/codebase-onboarding/SKILL.md",
+      "description": "Invoke ONLY when the user explicitly requests a codebase overview, orientation guide, project map, or onboarding summary. Triggers on: \"explain this codebase\", \"onboard me\", \"give me an overview of the project\", \"map the project structure\", \"/forgekit:codebase-onboarding\". Do NOT invoke for: explaining individual files or functions (use explain-code), architecture advice for new features (use architect agent), general code questions, or bug fixes. Do NOT auto-trigger from incidental mentions of \"understand\" or \"overview\" in unrelated context.",
+      "triggers": [
+        "explain this codebase",
+        "onboard me",
+        "give me an overview of the project",
+        "map the project structure",
+        "/forgekit:codebase-onboarding"
+      ],
+      "tools": [
+        "Read",
+        "Grep",
+        "Glob"
+      ],
+      "dependencies": [],
+      "sizeBytes": 3338,
+      "sizeLines": 88,
+      "flags": [
+        {
+          "category": "machine-command",
+          "line": 28,
+          "excerpt": "!if [ -f package.json ]; then echo \"=== package.json ===\"; cat package.json | head -40; fi",
+          "note": "Dynamic-context shell line that assumes a POSIX shell (first of 10 lines)"
+        }
+      ],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Generic onboarding map; only needs the defects in its notes fixed.",
+      "proposedName": "forgekit:skill-codebase-onboarding",
+      "notes": [
+        "Line 42 has `**pycache**` and line 46 has `_.json _.toml ... docker-compose_`: a Markdown formatter appears to have mangled `__pycache__` and `*.json` globs. The commands do not do what they intend.",
+        "Uses `agent: Explore` in frontmatter; check that key is documented for skills."
+      ]
+    },
+    {
+      "type": "skill",
+      "name": "forgekit:db-review",
+      "nameSource": "frontmatter",
+      "path": "base/skills/db-review/SKILL.md",
+      "description": "Reviews database artifacts — schema definitions, SQL/NoSQL/vector queries, ORM calls, migrations, indexes, and transaction handling across any database engine or stack. Supports PR URL review (with prior-review deduplication), explicit file/directory review, and branch diff review. Fans out in parallel to all 3 DB reviewers (db-schema-reviewer, db-query-reviewer, db-query-analyzer). Triggers on: \"check this schema\", \"review this query\", \"is this query optimal\", \"review this migration\", \"ORM call looks wrong\", \"index strategy\", \"transaction handling\", \"review this PR for db issues\", \"/forgekit:db-review\". Do NOT invoke for: package/dependency scanning (use dependency-audit), general API design without database concerns, in-memory caching unrelated to a persistence layer, full code review across all domains (use code-review).",
+      "triggers": [
+        "check this schema",
+        "review this query",
+        "is this query optimal",
+        "review this migration",
+        "ORM call looks wrong",
+        "index strategy",
+        "transaction handling",
+        "review this PR for db issues",
+        "/forgekit:db-review"
+      ],
+      "tools": [
+        "Bash",
+        "Read",
+        "Agent",
+        "Glob",
+        "AskUserQuestion",
+        "ToolSearch"
+      ],
+      "dependencies": [
+        "base/agents/db-query-analyzer.md",
+        "base/agents/db-query-reviewer.md",
+        "base/agents/db-schema-reviewer.md",
+        "base/skills/shared/pr-review-workflow.md",
+        "base/skills/task-planner/SKILL.md"
+      ],
+      "sizeBytes": 7598,
+      "sizeLines": 192,
+      "flags": [],
+      "danglingReferences": [
+        "code-review"
+      ],
+      "rating": "keep",
+      "ratingReason": "Generic DB review orchestrator for the three DB agents.",
+      "proposedName": "forgekit:skill-db-review",
+      "notes": []
+    },
+    {
+      "type": "skill",
+      "name": "forgekit:debug-mode",
+      "nameSource": "frontmatter",
+      "path": "base/skills/debug-mode/SKILL.md",
+      "description": "Multi-phase interactive debugger. Phase 1: explores code, adds targeted debug logs, asks user to reproduce the bug. Phase 2: analyzes runtime log output, makes targeted fix, asks for confirmation. Phase 3: reverts ALL debug logs on \"mark as fixed\", keeps only the fix. Triggers on: \"debug this\", \"this is failing\", \"I'm getting an error\", \"why is X broken\", \"trace this exception\", \"help me figure out what's wrong\". Do NOT invoke for: code review of working code, explaining what code does, style improvements.",
+      "triggers": [
+        "debug this",
+        "this is failing",
+        "I'm getting an error",
+        "why is X broken",
+        "trace this exception",
+        "help me figure out what's wrong"
+      ],
+      "tools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Glob",
+        "Grep",
+        "Write"
+      ],
+      "dependencies": [],
+      "sizeBytes": 7959,
+      "sizeLines": 238,
+      "flags": [
+        {
+          "category": "path",
+          "line": 24,
+          "excerpt": "!cat .claude/debug-session.json 2>/dev/null || echo \"NO_SESSION\"",
+          "note": "Hard-coded session state file under .claude/ (first of 5 lines)"
+        },
+        {
+          "category": "machine-command",
+          "line": 24,
+          "excerpt": "!cat .claude/debug-session.json 2>/dev/null || echo \"NO_SESSION\"",
+          "note": "Dynamic-context shell line that assumes a POSIX shell (first of 2 lines)"
+        },
+        {
+          "category": "machine-command",
+          "line": 43,
+          "excerpt": "!echo \"claude\\_$(date +%s | cut -c4-11 2>/dev/null || powershell -Command 'Get-Date -UFormat %s' ...",
+          "note": "PowerShell command (Windows-specific branch) (first of 3 lines)"
+        }
+      ],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Generic debugger; already handles both POSIX shell and PowerShell.",
+      "proposedName": "forgekit:skill-debug-mode",
+      "notes": [
+        "Writes session state to `.claude/debug-session.json`; path is fixed."
+      ]
+    },
+    {
+      "type": "skill",
+      "name": "forgekit:dependency-audit",
+      "nameSource": "frontmatter",
+      "path": "base/skills/dependency-audit/SKILL.md",
+      "description": "Scan package manifests for security vulnerabilities, unused packages, and outdated versions. Runs in a fork to keep verbose output out of the main context. Invoke manually as /forgekit:dependency-audit. Triggers on: \"scan dependencies\", \"check packages for vulnerabilities\", \"unused dependencies\", \"outdated packages\", \"check npm/pip/go modules\", \"/forgekit:dependency-audit\". Do NOT invoke for: adding or updating a specific package, database schema/query review (use db-review), or general code review.",
+      "triggers": [
+        "scan dependencies",
+        "check packages for vulnerabilities",
+        "unused dependencies",
+        "outdated packages",
+        "check npm/pip/go modules",
+        "/forgekit:dependency-audit"
+      ],
+      "tools": [
+        "Bash"
+      ],
+      "dependencies": [],
+      "sizeBytes": 4123,
+      "sizeLines": 196,
+      "flags": [],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Report-only audit across npm/pip/go/cargo; generic.",
+      "proposedName": "forgekit:skill-dependency-audit",
+      "notes": []
+    },
+    {
+      "type": "skill",
+      "name": "forgekit:devops-setup",
+      "nameSource": "frontmatter",
+      "path": "base/skills/devops-setup/SKILL.md",
+      "description": "Configures deployment pipelines, containerisation, CI/CD, and infrastructure-as-code for the detected stack. Writes Dockerfiles, Kubernetes manifests, GitHub Actions / GitLab CI YAML, Jenkins pipelines, and Terraform modules. Delegates all file writes to devops-agent. Triggers on: \"/forgekit:devops-setup\", \"set up CI\", \"add GitHub Actions\", \"create Dockerfile\", \"configure Kubernetes\", \"set up deployment pipeline\", \"add GitLab CI\", \"add Jenkins\", \"create Jenkinsfile\", \"write Terraform\", \"set up infrastructure as code\", \"add IaC\", \"configure Terraform\". Do NOT invoke for: dependency security auditing (use dependency-audit), patching packages (use patch-security), or application scaffolding (use scaffold-feature).",
+      "triggers": [
+        "/forgekit:devops-setup",
+        "set up CI",
+        "add GitHub Actions",
+        "create Dockerfile",
+        "configure Kubernetes",
+        "set up deployment pipeline",
+        "add GitLab CI",
+        "add Jenkins",
+        "create Jenkinsfile",
+        "write Terraform",
+        "set up infrastructure as code",
+        "add IaC",
+        "configure Terraform"
+      ],
+      "tools": [
+        "Bash",
+        "Read",
+        "Glob",
+        "Grep",
+        "Agent",
+        "AskUserQuestion"
+      ],
+      "dependencies": [
+        "base/agents/devops-agent.md"
+      ],
+      "sizeBytes": 6549,
+      "sizeLines": 156,
+      "flags": [],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Generic orchestrator for devops-agent covering several CI and IaC tools.",
+      "proposedName": "forgekit:skill-devops-setup",
+      "notes": []
+    },
+    {
+      "type": "skill",
+      "name": "forgekit:explain-code",
+      "nameSource": "frontmatter",
+      "path": "base/skills/explain-code/SKILL.md",
+      "description": "Invoke when the user asks to explain, describe, walk through, or understand what a specific file, function, class, or code block does. Accepts a file path or function name as $0. Triggers on: \"explain this\", \"what does X do\", \"walk me through this function\", \"how does this work\", \"I don't understand this code\". Do NOT invoke for: codebase overviews (use codebase-onboarding), debugging (use debug-mode), code review for quality issues (use code-review), or style improvements (use clean-code-audit).",
+      "triggers": [
+        "explain this",
+        "what does X do",
+        "walk me through this function",
+        "how does this work",
+        "I don't understand this code"
+      ],
+      "tools": [
+        "Read",
+        "Grep",
+        "Glob",
+        "AskUserQuestion"
+      ],
+      "dependencies": [],
+      "sizeBytes": 3415,
+      "sizeLines": 88,
+      "flags": [
+        {
+          "category": "machine-command",
+          "line": 27,
+          "excerpt": "!if [ -n \"$0\" ] && [ -f \"$0\" ]; then \\",
+          "note": "Dynamic-context shell line that assumes a POSIX shell"
+        }
+      ],
+      "danglingReferences": [
+        "code-review"
+      ],
+      "rating": "keep",
+      "ratingReason": "Generic code explainer.",
+      "proposedName": "forgekit:skill-explain-code",
+      "notes": []
+    },
+    {
+      "type": "skill",
+      "name": "forgekit:fix-issue",
+      "nameSource": "frontmatter",
+      "path": "base/skills/fix-issue/SKILL.md",
+      "description": "Fix a tracked issue end-to-end: understand the requirement, create a branch, implement the fix, write tests, and open a PR. Works with any issue tracker (GitHub, GitLab, Jira, Linear, Notion, plain description). Invoke as /forgekit:fix-issue <identifier-or-description>. Triggers on: \"/forgekit:fix-issue\", \"fix issue #N\", \"implement ticket N\", \"work on PROJ-123\", \"fix this bug: <description>\", \"implement this feature: <description>\". Do NOT invoke for: code review, refactoring without a task, debugging with no change needed.",
+      "triggers": [
+        "/forgekit:fix-issue",
+        "fix issue #N",
+        "implement ticket N",
+        "work on PROJ-123",
+        "fix this bug: <description>",
+        "implement this feature: <description>"
+      ],
+      "tools": [
+        "Bash",
+        "Read",
+        "Write",
+        "Edit",
+        "Grep",
+        "Glob",
+        "Skill"
+      ],
+      "dependencies": [],
+      "sizeBytes": 6954,
+      "sizeLines": 209,
+      "flags": [
+        {
+          "category": "stack-assumption",
+          "line": 47,
+          "excerpt": "gh issue view $0 --json title,body,labels 2>/dev/null",
+          "note": "Requires the GitHub CLI (gh); GitHub-only"
+        },
+        {
+          "category": "machine-command",
+          "line": 175,
+          "excerpt": "python -m pytest <affected_file> -v 2>&1 | tail -30",
+          "note": "Assumes `python` (not `python3`) on PATH"
+        }
+      ],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Tracker-agnostic end-to-end fix workflow.",
+      "proposedName": "forgekit:skill-fix-issue",
+      "notes": []
+    },
+    {
+      "type": "skill",
+      "name": "forgekit:generate-api-docs",
+      "nameSource": "frontmatter",
+      "path": "base/skills/generate-api-docs/SKILL.md",
+      "description": "Automates generation of OpenAPI/Swagger specs and internal technical documentation. Scans routes, controllers, and schemas; delegates all file writes to doc-writer-agent. Triggers on: \"/forgekit:generate-api-docs\", \"generate API docs\", \"write swagger spec\", \"create openapi.yaml\", \"generate technical docs\", \"document this API\". Do NOT invoke for: code comments or docstrings (use clean-code-audit), PR descriptions (use pr-description), or codebase maps (use codebase-onboarding).",
+      "triggers": [
+        "/forgekit:generate-api-docs",
+        "generate API docs",
+        "write swagger spec",
+        "create openapi.yaml",
+        "generate technical docs",
+        "document this API"
+      ],
+      "tools": [
+        "Bash",
+        "Read",
+        "Glob",
+        "Grep",
+        "AskUserQuestion"
+      ],
+      "dependencies": [
+        "base/agents/doc-writer-agent.md"
+      ],
+      "sizeBytes": 3338,
+      "sizeLines": 103,
+      "flags": [],
+      "danglingReferences": [
+        "pr-description"
+      ],
+      "rating": "keep",
+      "ratingReason": "Generic orchestrator for doc-writer-agent.",
+      "proposedName": "forgekit:skill-generate-api-docs",
+      "notes": []
+    },
+    {
+      "type": "skill",
+      "name": "forgekit:i18n-sync",
+      "nameSource": "frontmatter",
+      "path": "base/skills/i18n-sync/SKILL.md",
+      "description": "Extracts hardcoded strings from UI files and manages translation locale files. Replaces raw strings with i18n function calls and writes key-value pairs to JSON/YAML locale files. Delegates all edits to i18n-agent. Triggers on: \"/forgekit:i18n-sync\", \"extract hardcoded strings\", \"add i18n support\", \"internationalise this file\", \"sync locale files\", \"add translations for\". Do NOT invoke for: general refactoring (use refactor-code) or doc generation (use generate-docs).",
+      "triggers": [
+        "/forgekit:i18n-sync",
+        "extract hardcoded strings",
+        "add i18n support",
+        "internationalise this file",
+        "sync locale files",
+        "add translations for"
+      ],
+      "tools": [
+        "Bash",
+        "Read",
+        "Glob",
+        "Grep"
+      ],
+      "dependencies": [
+        "base/agents/i18n-agent.md"
+      ],
+      "sizeBytes": 3651,
+      "sizeLines": 114,
+      "flags": [],
+      "danglingReferences": [
+        "generate-docs"
+      ],
+      "rating": "keep",
+      "ratingReason": "Generic orchestrator for i18n-agent.",
+      "proposedName": "forgekit:skill-i18n-sync",
+      "notes": []
+    },
+    {
+      "type": "skill-support",
+      "name": "GLOSSARY",
+      "nameSource": "filename",
+      "path": "base/skills/improve-your-skills/GLOSSARY.md",
+      "description": null,
+      "triggers": null,
+      "tools": null,
+      "dependencies": [
+        "base/skills/improve-your-skills/SKILL.md"
+      ],
+      "sizeBytes": 17568,
+      "sizeLines": 195,
+      "flags": [],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Support file for improve-your-skills; generic vocabulary.",
+      "proposedName": "forgekit:skill-support-improve-your-skills-glossary",
+      "notes": []
+    },
+    {
+      "type": "skill",
+      "name": "forgekit:improve-your-skills",
+      "nameSource": "frontmatter",
+      "path": "base/skills/improve-your-skills/SKILL.md",
+      "description": "Reference for writing and editing skills well — vocabulary and principles that make a skill predictable. Use when writing, editing, or reviewing any skill file in this package.",
+      "triggers": null,
+      "tools": [
+        "Read",
+        "AskUserQuestion"
+      ],
+      "dependencies": [
+        "base/skills/improve-your-skills/GLOSSARY.md"
+      ],
+      "sizeBytes": 9242,
+      "sizeLines": 91,
+      "flags": [],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Skill-authoring reference; useful for Job 2 itself.",
+      "proposedName": "forgekit:skill-improve-your-skills",
+      "notes": [
+        "Description has no \"Triggers on:\" list, so triggers is null."
+      ]
+    },
+    {
+      "type": "skill",
+      "name": "forgekit:jira-story-to-tasks",
+      "nameSource": "frontmatter",
+      "path": "base/skills/jira-story-to-tasks/SKILL.md",
+      "description": "Converts related Jira stories into FE/BE/full-stack sub-tasks, or backend-only sub-tasks (with default flow/sequence diagram and, when needed, schema design tasks), one set per story, then posts up to 5 clarifying questions per story after you approve the draft.",
+      "triggers": null,
+      "tools": [
+        "AskUserQuestion",
+        "Agent",
+        "Glob",
+        "Grep",
+        "Read",
+        "WebFetch",
+        "mcp__claude_ai_Figma__get_metadata",
+        "mcp__claude_ai_Figma__get_design_context",
+        "mcp__claude_ai_Figma__get_screenshot",
+        "mcp__figma__get_metadata",
+        "mcp__figma__get_design_context",
+        "mcp__figma__get_screenshot",
+        "mcp__atlassian__getAccessibleAtlassianResources",
+        "mcp__atlassian__getJiraIssue",
+        "mcp__atlassian__searchJiraIssuesUsingJql",
+        "mcp__atlassian__createJiraIssue",
+        "mcp__atlassian__addOrEditJiraIssueComment",
+        "mcp__atlassian__discover",
+        "mcp__atlassian__executeRead",
+        "mcp__atlassian__executeWrite"
+      ],
+      "dependencies": [],
+      "sizeBytes": 18283,
+      "sizeLines": 348,
+      "flags": [
+        {
+          "category": "stack-assumption",
+          "line": 23,
+          "excerpt": "- mcp__atlassian__getAccessibleAtlassianResources",
+          "note": "Requires the Atlassian (Jira) MCP server (first of 8 lines)"
+        },
+        {
+          "category": "org-or-project",
+          "line": 106,
+          "excerpt": "Option 1 : label=\"Split FE and BE\"",
+          "note": "Assumes a team split into FE and BE engineers"
+        }
+      ],
+      "danglingReferences": [],
+      "rating": "generalize",
+      "ratingReason": "Jira-only: requires the Atlassian MCP server and assumes an FE/BE team split. Backlog F8 asks for other trackers.",
+      "proposedName": "forgekit:skill-jira-story-to-tasks",
+      "notes": [
+        "Description has no \"Triggers on:\" list, so triggers is null."
+      ]
+    },
+    {
+      "type": "skill",
+      "name": "forgekit:patch-security",
+      "nameSource": "frontmatter",
+      "path": "base/skills/patch-security/SKILL.md",
+      "description": "Acts on a dependency-audit report to apply secure package updates and remediate breaking API changes introduced by the upgrades. Delegates all manifest edits and compatibility fixes to sec-patch-agent. Triggers on: \"/forgekit:patch-security\", \"patch vulnerabilities\", \"remediate CVEs\", \"upgrade vulnerable packages\", \"apply security patches\", after running dependency-audit. Do NOT invoke for: fixing source-code bugs or tracked issues (use fix-issue), routine upgrades without CVEs (run dependency-audit first), code refactoring (use refactor-code), or CI setup (use devops-setup).",
+      "triggers": [
+        "/forgekit:patch-security",
+        "patch vulnerabilities",
+        "remediate CVEs",
+        "upgrade vulnerable packages",
+        "apply security patches",
+        "after running dependency-audit"
+      ],
+      "tools": [
+        "Bash",
+        "Read",
+        "Glob",
+        "Grep"
+      ],
+      "dependencies": [
+        "base/agents/sec-patch-agent.md"
+      ],
+      "sizeBytes": 4055,
+      "sizeLines": 143,
+      "flags": [
+        {
+          "category": "machine-command",
+          "line": 124,
+          "excerpt": "python -m pytest -x -q 2>&1 | tail -20",
+          "note": "Assumes `python` (not `python3`) on PATH"
+        }
+      ],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Generic follow-up to dependency-audit, delegating to sec-patch-agent.",
+      "proposedName": "forgekit:skill-patch-security",
+      "notes": []
+    },
+    {
+      "type": "skill",
+      "name": "forgekit:prd-to-tasks",
+      "nameSource": "frontmatter",
+      "path": "base/skills/prd-to-tasks/SKILL.md",
+      "description": "Converts a Product Requirements Document (PRD) into vertical tracer-bullet tasks. Each task is a thin vertical slice that cuts through ALL integration layers end-to-end (UI → API → Service → DB) and is independently implementable by an AI agent — not horizontal groupings. Optionally explores the codebase to anchor tasks in real file paths and naming patterns. Quizzes the user to validate slice boundaries, then publishes a structured task breakdown to docs/tasks/. Triggers on: \"break down this PRD\", \"slice this PRD into tasks\", \"create tasks from PRD\", \"turn PRD into issues\", \"vertical slices from PRD\", \"/forgekit:prd-to-tasks\", \"convert requirements to tasks\", \"PRD to issues\", \"task breakdown from requirements\". Do NOT invoke for: general planning without a PRD (use brainstorm or task-planner), code review (use code-review), or implementing tasks (use code-gen or fix-issue).",
+      "triggers": [
+        "break down this PRD",
+        "slice this PRD into tasks",
+        "create tasks from PRD",
+        "turn PRD into issues",
+        "vertical slices from PRD",
+        "/forgekit:prd-to-tasks",
+        "convert requirements to tasks",
+        "PRD to issues",
+        "task breakdown from requirements"
+      ],
+      "tools": [
+        "Read",
+        "Write",
+        "Glob",
+        "Grep",
+        "Bash",
+        "Agent",
+        "AskUserQuestion"
+      ],
+      "dependencies": [
+        "base/agents/architect.md",
+        "base/skills/code-gen/SKILL.md",
+        "base/skills/fix-issue/SKILL.md",
+        "base/skills/task-planner/SKILL.md"
+      ],
+      "sizeBytes": 11887,
+      "sizeLines": 263,
+      "flags": [],
+      "danglingReferences": [
+        "code-review"
+      ],
+      "rating": "merge",
+      "ratingReason": "Overlaps task-planner (both turn requirements into ordered units, in docs/tasks/ and docs/plans/ with different ID schemes). Backlog A2/A3 want one pipeline and one ID scheme.",
+      "proposedName": "forgekit:skill-prd-to-tasks",
+      "notes": []
+    },
+    {
+      "type": "skill",
+      "name": "forgekit:refactor-code",
+      "nameSource": "frontmatter",
+      "path": "base/skills/refactor-code/SKILL.md",
+      "description": "Orchestrates multi-file refactoring: extracting components, renaming symbols, migrating legacy syntax to modern standards. Delegates all AST-aware edits and import updates to refactor-agent. Triggers on: \"/forgekit:refactor-code\", \"refactor this\", \"extract this component\", \"rename across files\", \"migrate from X to Y syntax\", \"modernise this code\". Do NOT invoke for: fixing bugs (use fix-issue), reviewing code (use code-review), or scaffolding new features (use scaffold-feature).",
+      "triggers": [
+        "/forgekit:refactor-code",
+        "refactor this",
+        "extract this component",
+        "rename across files",
+        "migrate from X to Y syntax",
+        "modernise this code"
+      ],
+      "tools": [
+        "Bash",
+        "Read",
+        "Glob",
+        "Grep",
+        "Agent",
+        "AskUserQuestion"
+      ],
+      "dependencies": [
+        "base/agents/refactor-agent.md"
+      ],
+      "sizeBytes": 3802,
+      "sizeLines": 119,
+      "flags": [
+        {
+          "category": "machine-command",
+          "line": 113,
+          "excerpt": "python -m pytest -x -q 2>&1 | tail -20",
+          "note": "Assumes `python` (not `python3`) on PATH"
+        }
+      ],
+      "danglingReferences": [
+        "code-review"
+      ],
+      "rating": "keep",
+      "ratingReason": "Generic orchestrator for refactor-agent.",
+      "proposedName": "forgekit:skill-refactor-code",
+      "notes": []
+    },
+    {
+      "type": "skill",
+      "name": "forgekit:scaffold-feature",
+      "nameSource": "frontmatter",
+      "path": "base/skills/scaffold-feature/SKILL.md",
+      "description": "Translates a spec, ticket, or plain description into boilerplate code, folder structure, and wiring. Detects the project stack and delegates all file writes to scaffolder-agent.",
+      "triggers": null,
+      "tools": [
+        "Bash",
+        "Read",
+        "Glob",
+        "Grep",
+        "Agent",
+        "WebFetch",
+        "WebSearch",
+        "AskUserQuestion"
+      ],
+      "dependencies": [
+        "base/agents/scaffolder-agent.md",
+        "base/commands/project-wiki.md",
+        "base/skills/clean-code-audit/SKILL.md",
+        "base/skills/shared/stack-detection.md"
+      ],
+      "sizeBytes": 7847,
+      "sizeLines": 194,
+      "flags": [
+        {
+          "category": "stack-assumption",
+          "line": 54,
+          "excerpt": "- Issue: `gh issue view $0 --json title,body 2>/dev/null`",
+          "note": "Requires the GitHub CLI (gh); GitHub-only"
+        }
+      ],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Generic orchestrator for scaffolder-agent.",
+      "proposedName": "forgekit:skill-scaffold-feature",
+      "notes": [
+        "Description has no \"Triggers on:\" list or \"Do NOT invoke\" guard, unlike its siblings."
+      ]
+    },
+    {
+      "type": "skill-support",
+      "name": "pr-review-workflow",
+      "nameSource": "filename",
+      "path": "base/skills/shared/pr-review-workflow.md",
+      "description": null,
+      "triggers": null,
+      "tools": null,
+      "dependencies": [],
+      "sizeBytes": 10173,
+      "sizeLines": 225,
+      "flags": [
+        {
+          "category": "stack-assumption",
+          "line": 12,
+          "excerpt": "gh auth status 2>/dev/null && GH_CLI_AVAILABLE=true || GH_CLI_AVAILABLE=false",
+          "note": "Requires the GitHub CLI (gh); GitHub-only (first of 8 lines)"
+        }
+      ],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Shared PR/worktree/dedup procedure used by four review skills; generic apart from the GitHub CLI.",
+      "proposedName": "forgekit:skill-support-shared-pr-review-workflow",
+      "notes": []
+    },
+    {
+      "type": "skill-support",
+      "name": "review-calibration",
+      "nameSource": "filename",
+      "path": "base/skills/shared/review-calibration.md",
+      "description": null,
+      "triggers": null,
+      "tools": null,
+      "dependencies": [],
+      "sizeBytes": 4184,
+      "sizeLines": 43,
+      "flags": [],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Shared precision rules loaded by the reviewer agents; generic.",
+      "proposedName": "forgekit:skill-support-shared-review-calibration",
+      "notes": []
+    },
+    {
+      "type": "skill-support",
+      "name": "stack-detection",
+      "nameSource": "filename",
+      "path": "base/skills/shared/stack-detection.md",
+      "description": null,
+      "triggers": null,
+      "tools": null,
+      "dependencies": [],
+      "sizeBytes": 1429,
+      "sizeLines": 25,
+      "flags": [],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Shared stack-detection fallback used by code-gen, scaffold-feature and tdd; generic.",
+      "proposedName": "forgekit:skill-support-shared-stack-detection",
+      "notes": []
+    },
+    {
+      "type": "skill",
+      "name": "forgekit:task-planner",
+      "nameSource": "frontmatter",
+      "path": "base/skills/task-planner/SKILL.md",
+      "description": "Creates a structured implementation plan for any feature, fix, or refactor. Researches the codebase via the architect agent, writes a durable plan to docs/plans/ with stable U-IDs, test scenarios per unit, and a confidence check. Consolidates oversized unit sets (>10) via safe chain merging so execution stays fast. Also deepens an existing plan on request. Triggers on: \"plan this\", \"deepen the plan\", or when a brainstorm requirements doc is ready to be planned. Do NOT invoke for: implementing code (use code-gen or fix-issue), gathering requirements before planning (use brainstorm first), or one-step tasks that need no breakdown.",
+      "triggers": [
+        "plan this",
+        "deepen the plan"
+      ],
+      "tools": [
+        "Read",
+        "Write",
+        "Glob",
+        "Grep",
+        "Bash",
+        "Agent",
+        "WebSearch",
+        "WebFetch",
+        "AskUserQuestion"
+      ],
+      "dependencies": [
+        "base/agents/architect.md",
+        "base/skills/code-gen/SKILL.md",
+        "base/skills/fix-issue/SKILL.md",
+        "base/skills/scaffold-feature/SKILL.md",
+        "base/skills/tdd/SKILL.md"
+      ],
+      "sizeBytes": 12094,
+      "sizeLines": 236,
+      "flags": [
+        {
+          "category": "stack-assumption",
+          "line": 50,
+          "excerpt": "| GitHub issue URL or `#N` | **Issue-sourced** — `gh issue view $0 --json title,body` |",
+          "note": "Requires the GitHub CLI (gh); GitHub-only"
+        }
+      ],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Main planner with U-IDs; candidate for the plan step of backlog A2.",
+      "proposedName": "forgekit:skill-task-planner",
+      "notes": []
+    },
+    {
+      "type": "skill",
+      "name": "forgekit:tdd",
+      "nameSource": "frontmatter",
+      "path": "base/skills/tdd/SKILL.md",
+      "description": "Test-driven development using red-green-refactor and tracer-bullet cycles. Reads project context and stack conventions first, then builds one behavior at a time: write a failing test, make it pass with minimal code, refactor only once green. Triggers on: \"test-first\", \"red-green-refactor\", \"TDD\", \"write tests before code\", \"tracer bullet test\", \"write a test then implement\", \"test-driven\", \"failing test first\". Do NOT invoke for: reviewing existing code (use code-review), implementing without tests (use code-gen), style-only cleanup (use clean-code-audit), fixing issues from tickets (use fix-issue), multi-file refactoring without tests (use refactor-code).",
+      "triggers": [
+        "test-first",
+        "red-green-refactor",
+        "TDD",
+        "write tests before code",
+        "tracer bullet test",
+        "write a test then implement",
+        "test-driven",
+        "failing test first"
+      ],
+      "tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Edit",
+        "Write",
+        "Bash",
+        "AskUserQuestion"
+      ],
+      "dependencies": [
+        "base/agents/architect.md",
+        "base/skills/shared/stack-detection.md",
+        "base/skills/tdd/mocking.md",
+        "base/skills/tdd/refactoring.md",
+        "base/skills/tdd/tests.md"
+      ],
+      "sizeBytes": 8255,
+      "sizeLines": 195,
+      "flags": [],
+      "danglingReferences": [
+        "/architect (as a slash command)",
+        "code-review"
+      ],
+      "rating": "keep",
+      "ratingReason": "Generic TDD workflow.",
+      "proposedName": "forgekit:skill-tdd",
+      "notes": []
+    },
+    {
+      "type": "skill-support",
+      "name": "mocking",
+      "nameSource": "filename",
+      "path": "base/skills/tdd/mocking.md",
+      "description": null,
+      "triggers": null,
+      "tools": null,
+      "dependencies": [],
+      "sizeBytes": 1482,
+      "sizeLines": 60,
+      "flags": [],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Support file for tdd; generic.",
+      "proposedName": "forgekit:skill-support-tdd-mocking",
+      "notes": []
+    },
+    {
+      "type": "skill-support",
+      "name": "refactoring",
+      "nameSource": "filename",
+      "path": "base/skills/tdd/refactoring.md",
+      "description": null,
+      "triggers": null,
+      "tools": null,
+      "dependencies": [],
+      "sizeBytes": 387,
+      "sizeLines": 10,
+      "flags": [],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Support file for tdd; generic.",
+      "proposedName": "forgekit:skill-support-tdd-refactoring",
+      "notes": []
+    },
+    {
+      "type": "skill-support",
+      "name": "tests",
+      "nameSource": "filename",
+      "path": "base/skills/tdd/tests.md",
+      "description": null,
+      "triggers": null,
+      "tools": null,
+      "dependencies": [],
+      "sizeBytes": 2214,
+      "sizeLines": 77,
+      "flags": [],
+      "danglingReferences": [],
+      "rating": "keep",
+      "ratingReason": "Support file for tdd; generic.",
+      "proposedName": "forgekit:skill-support-tdd-tests",
+      "notes": []
+    }
+  ]
+}
