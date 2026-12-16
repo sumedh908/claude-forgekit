@@ -71,7 +71,7 @@
         "type": { "enum": ["skill", "skill-support", "agent", "rule", "command"] },
         "name": { "type": "string", "minLength": 1, "description": "Frontmatter name, or the invocation name taken from the file or folder name when there is no name key." },
         "nameSource": { "enum": ["frontmatter", "filename"] },
-        "path": { "type": "string", "pattern": "^base/(skills/.+|agents/[^/]+\\.md|commands/[^/]+\\.md|rules/claude/[^/]+\\.md)$" },
+        "path": { "type": "string", "pattern": "^base/(?!.*\\.\\.)(skills/.+|agents/[^/]+\\.md|commands/[^/]+\\.md|rules/claude/[^/]+\\.md)$" },
         "description": { "type": ["string", "null"], "description": "Frontmatter description with whitespace collapsed; null when the file has no description key." },
         "triggers": {
           "oneOf": [{ "$ref": "#/$defs/stringList" }, { "type": "null" }],
@@ -83,7 +83,7 @@
         },
         "dependencies": {
           "type": "array",
-          "items": { "type": "string", "pattern": "^base/" },
+          "items": { "type": "string", "pattern": "^base/(?!.*\\.\\.)" },
           "description": "Other assets and hooks this file names in its body (agents by name, skills as forgekit:<name>, commands as /<name>, support files by link) and hooks by path anywhere in the file."
         },
         "sizeBytes": { "type": "integer", "minimum": 0, "description": "UTF-8 byte length with LF line endings (the git blob size)." },

@@ -783,7 +783,7 @@
           "category": "stack-assumption",
           "line": 39,
           "excerpt": "gh pr view --json number,url,title,headRefName 2>/dev/null",
-          "note": "Requires the GitHub CLI (gh); GitHub-only (first of 5 lines)"
+          "note": "Calls the GitHub CLI (gh); this file has no GitLab or other-host path (first of 5 lines)"
         }
       ],
       "danglingReferences": [
@@ -854,7 +854,7 @@
           "category": "stack-assumption",
           "line": 64,
           "excerpt": "Option 2 : label=\"GitHub Issues\" description=\"Add a 'gh issue create' block per engineer section\"",
-          "note": "Requires the GitHub CLI (gh); GitHub-only (first of 11 lines)"
+          "note": "Calls the GitHub CLI (gh); this file has no GitLab or other-host path (first of 11 lines)"
         }
       ],
       "danglingReferences": [],
@@ -939,7 +939,7 @@
           "category": "stack-assumption",
           "line": 30,
           "excerpt": "- `gh pr list --head $(git branch --show-current) --json number,url,title,state,baseRefName` — do...",
-          "note": "Requires the GitHub CLI (gh); GitHub-only (first of 4 lines)"
+          "note": "Calls the GitHub CLI (gh); this file has no GitLab or other-host path (first of 4 lines)"
         },
         {
           "category": "org-or-project",
@@ -1820,13 +1820,14 @@
       "sizeLines": 249,
       "flags": [],
       "danglingReferences": [
+        "clean-code",
         "code-review"
       ],
       "rating": "keep",
       "ratingReason": "Core implementation orchestrator (waves, minimal payloads); generic.",
       "proposedName": "forgekit:skill-code-gen",
       "notes": [
-        "Description also redirects to \"clean-code\" (no such asset; the line break inside \"(use clean-code)\" hides it from the dangling-reference scan)."
+        "The dangling \"clean-code\" reference is split across a line break inside \"(use clean-code)\", so the scan misses it; it was added to danglingReferences by hand."
       ]
     },
     {
@@ -2204,7 +2205,7 @@
           "category": "stack-assumption",
           "line": 47,
           "excerpt": "gh issue view $0 --json title,body,labels 2>/dev/null",
-          "note": "Requires the GitHub CLI (gh); GitHub-only"
+          "note": "Calls the GitHub CLI (gh) for GitHub issues; GitLab issues use glab (line 53) and other trackers are pasted, so this is not GitHub-only"
         },
         {
           "category": "machine-command",
@@ -2215,7 +2216,7 @@
       ],
       "danglingReferences": [],
       "rating": "keep",
-      "ratingReason": "Tracker-agnostic end-to-end fix workflow.",
+      "ratingReason": "Tracker-agnostic end-to-end fix workflow: GitHub issues via gh, GitLab issues via glab, Jira, Linear and others by paste or description.",
       "proposedName": "forgekit:skill-fix-issue",
       "notes": []
     },
@@ -2368,6 +2369,12 @@
       "flags": [
         {
           "category": "stack-assumption",
+          "line": 17,
+          "excerpt": "- mcp__claude_ai_Figma__get_metadata",
+          "note": "Requires a Figma MCP server; the mcp__claude_ai_Figma__* names (lines 17-19) depend on a claude.ai account connector, the mcp__figma__* names (lines 20-22) on a local server"
+        },
+        {
+          "category": "stack-assumption",
           "line": 23,
           "excerpt": "- mcp__atlassian__getAccessibleAtlassianResources",
           "note": "Requires the Atlassian (Jira) MCP server (first of 8 lines)"
@@ -2381,7 +2388,7 @@
       ],
       "danglingReferences": [],
       "rating": "generalize",
-      "ratingReason": "Jira-only: requires the Atlassian MCP server and assumes an FE/BE team split. Backlog F8 asks for other trackers.",
+      "ratingReason": "Jira-only: requires the Atlassian MCP server, lists Figma MCP tools under two server names (one of them the claude.ai connector, mcp__claude_ai_Figma__*), and assumes an FE/BE team split. Backlog F8 asks for other trackers.",
       "proposedName": "forgekit:skill-jira-story-to-tasks",
       "notes": [
         "Description has no \"Triggers on:\" list, so triggers is null."
@@ -2542,7 +2549,7 @@
           "category": "stack-assumption",
           "line": 54,
           "excerpt": "- Issue: `gh issue view $0 --json title,body 2>/dev/null`",
-          "note": "Requires the GitHub CLI (gh); GitHub-only"
+          "note": "Calls the GitHub CLI (gh); this file has no GitLab or other-host path"
         }
       ],
       "danglingReferences": [],
@@ -2569,12 +2576,12 @@
           "category": "stack-assumption",
           "line": 12,
           "excerpt": "gh auth status 2>/dev/null && GH_CLI_AVAILABLE=true || GH_CLI_AVAILABLE=false",
-          "note": "Requires the GitHub CLI (gh); GitHub-only (first of 8 lines)"
+          "note": "Calls the GitHub CLI (gh), falling back to the GitHub MCP; GitLab base-branch lookup uses glab and Bitbucket asks the user, but PR comment fetch and post are GitHub-only (first of 8 lines)"
         }
       ],
       "danglingReferences": [],
       "rating": "keep",
-      "ratingReason": "Shared PR/worktree/dedup procedure used by four review skills; generic apart from the GitHub CLI.",
+      "ratingReason": "Shared PR/worktree/dedup procedure used by four review skills. Provider detection and base-branch lookup handle GitHub, GitLab (glab) and Bitbucket (asks the user); PR comment fetch and post are GitHub-only (gh or GitHub MCP).",
       "proposedName": "forgekit:skill-support-shared-pr-review-workflow",
       "notes": []
     },
@@ -2649,7 +2656,7 @@
           "category": "stack-assumption",
           "line": 50,
           "excerpt": "| GitHub issue URL or `#N` | **Issue-sourced** — `gh issue view $0 --json title,body` |",
-          "note": "Requires the GitHub CLI (gh); GitHub-only"
+          "note": "Calls the GitHub CLI (gh); this file has no GitLab or other-host path"
         }
       ],
       "danglingReferences": [],

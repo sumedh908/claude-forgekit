@@ -8,6 +8,7 @@ const DOCS_DIR = dirname(fileURLToPath(import.meta.url));
 const ROOT = dirname(DOCS_DIR);
 const BASE = join(ROOT, 'base');
 
+const STALE = 'changed since the snapshot; update its record in asset-inventory.json';
 const readText = (path) => readFileSync(path, 'utf8').replace(/\r\n/g, '\n');
 const readJson = (name) => JSON.parse(readFileSync(join(DOCS_DIR, name), 'utf8'));
 const countLines = (text) => (text === '' ? 0 : text.split('\n').length - (text.endsWith('\n') ? 1 : 0));
@@ -114,12 +115,16 @@ describe('asset inventory schema', () => {
     assert.deepEqual(validate(inventory, schema), []);
   });
 
-  it('rejects a record with a missing field or a bad enum value', () => {
+  it('rejects a missing field, a bad enum value and a path that leaves base/', () => {
     const { rating: _dropped, ...withoutRating } = assets[0];
-    const broken = { ...inventory, assets: [withoutRating, { ...assets[1], type: 'plugin' }] };
+    const broken = {
+      ...inventory,
+      assets: [withoutRating, { ...assets[1], type: 'plugin' }, { ...assets[2], dependencies: ['base/../outside.md'] }],
+    };
     const errors = validate(broken, schema);
     assert.ok(errors.some((error) => error.includes('missing rating')));
     assert.ok(errors.some((error) => error.includes('not in enum')));
+    assert.ok(errors.some((error) => error.includes('dependencies[0]: does not match')));
   });
 });
 
@@ -151,8 +156,8 @@ describe('asset inventory values come from disk', () => {
   it('records sizes that match the files with LF line endings', () => {
     for (const { path, sizeBytes, sizeLines } of assets) {
       const text = readText(join(ROOT, path));
-      assert.equal(sizeBytes, Buffer.byteLength(text, 'utf8'), `${path} bytes`);
-      assert.equal(sizeLines, countLines(text), `${path} lines`);
+      assert.equal(sizeBytes, Buffer.byteLength(text, 'utf8'), `${path} bytes ${STALE}`);
+      assert.equal(sizeLines, countLines(text), `${path} lines ${STALE}`);
     }
   });
 
@@ -172,7 +177,7 @@ describe('asset inventory values come from disk', () => {
         if (flag.category === 'secret') continue;
         const quoted = flag.excerpt.replace(/\.\.\.$/, '');
         const line = lines[flag.line - 1].trim().replace(/\s+/g, ' ');
-        assert.ok(line.startsWith(quoted), `${path}:${flag.line} excerpt does not match the line`);
+        assert.ok(line.startsWith(quoted), `${path}:${flag.line} excerpt does not match the line; ${STALE}`);
       }
     }
   });
