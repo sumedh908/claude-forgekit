@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Software factory</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f5f5f4; --card:#fff; --ink:#1c1917; --dim:#78716c; --line:#e7e5e4;
+          --pass:#15803d; --changes:#b45309; --human:#b91c1c; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#1c1917; --card:#292524; --ink:#f5f5f4; --dim:#a8a29e; --line:#44403c;
+            --pass:#4ade80; --changes:#fbbf24; --human:#f87171; } }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:24px; background:var(--bg); color:var(--ink); font:14px/1.45 system-ui,sans-serif; }
+  h1 { font-size:18px; margin:0 0 4px; }
+  #status { color:var(--dim); margin:0 0 20px; }
+  #board { display:grid; grid-template-columns:repeat(6,minmax(190px,1fr)); gap:12px; overflow-x:auto; }
+  h2 { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--dim);
+       border-bottom:2px solid var(--line); padding-bottom:6px; margin:0 0 10px; }
+  .card { display:block; width:100%; text-align:left; font:inherit; color:inherit; cursor:pointer;
+          background:var(--card); border:1px solid var(--line); border-radius:8px; padding:10px; margin-bottom:10px; }
+  .card:hover, .card:focus-visible { border-color:var(--dim); }
+  .card.needs-human { border:2px solid var(--human); box-shadow:0 0 0 4px color-mix(in srgb,var(--human) 18%,transparent); }
+  .card b { display:block; }
+  .id, .label { color:var(--dim); font-size:12px; }
+  .reason { color:var(--human); font-size:12px; margin-top:6px; }
+  .round { display:flex; flex-wrap:wrap; gap:4px; margin-top:8px; align-items:center; }
+  .chip { font-size:11px; border:1px solid var(--line); border-radius:99px; padding:0 7px; color:var(--dim); }
+  .chip.PASS { color:var(--pass); border-color:currentColor; }
+  .chip.CHANGES { color:var(--changes); border-color:currentColor; font-weight:600; }
+  dialog { width:min(820px,94vw); max-height:88vh; border:1px solid var(--line); border-radius:10px;
+           background:var(--card); color:var(--ink); padding:18px; }
+  dialog::backdrop { background:rgb(0 0 0/.5); }
+  dialog pre { white-space:pre-wrap; overflow-wrap:anywhere; background:var(--bg); padding:12px; border-radius:6px; }
+  summary { cursor:pointer; margin-top:8px; font-weight:600; }
+</style>
+</head>
+<body>
+<h1>Software factory</h1>
+<p id="status" role="status">Loading…</p>
+<main id="board"></main>
+<dialog id="detail">
+  <form method="dialog"><button>Close</button></form>
+  <h1 id="title"></h1>
+  <div id="files"></div>
+</dialog>
+<script>
+const STAGES = [['spec','Spec'],['build','Build'],['review','Review'],['approval','Approval'],
+                ['needs-human','Needs human'],['merged','Merged']];
+const REVIEWERS = ['security','ux','ui','code'];
+let lastRender = '';
+
+const el = (tag, className, text) => {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+};
+
+async function read(path) {
+  try {
+    const res = await fetch(path, { cache: 'no-store' });
+    return res.ok ? await res.text() : null;
+  } catch { return null; }
+}
+
+const fileOf = (job, path) => read(`jobs/${encodeURIComponent(job.id)}/${path}`);
+
+// One verdict map per review round, read from the review files; the board covers the current round.
+async function roundsOf(job) {
+  const rounds = [];
+  for (let n = 1; n <= (job.round || 0); n++) {
+    const entries = await Promise.all(REVIEWERS.map(async name => {
+      const text = await fileOf(job, `round-${n}/review-${name}.md`);
+      const found = text?.match(/^VERDICT:\s*(PASS|CHANGES)/)?.[1];
+      const fromBoard = n === job.round ? job.reviews?.[name] : undefined;
+      return [name, found || fromBoard || 'pending'];
+    }));
+    rounds.push(Object.fromEntries(entries));
+  }
+  return rounds;
+}
+
+function card(job, rounds) {
+  const node = el('button', `card ${job.stage}`);
+  node.append(el('b', '', job.title || job.id), el('span', 'id', job.id));
+  rounds.forEach((verdicts, i) => {
+    const row = el('div', 'round');
+    row.append(el('span', 'label', `R${i + 1}`));
+    for (const name of REVIEWERS) {
+      const verdict = verdicts[name];
+      const mark = verdict === 'PASS' ? '✓' : verdict === 'CHANGES' ? '✗' : '…';
+      const chip = el('span', `chip ${verdict}`, `${name} ${mark}`);
+      chip.title = `${name}: ${verdict}`;
+      row.append(chip);
+    }
+    node.append(row);
+  });
+  if (job.stage === 'needs-human' && job.reason) node.append(el('div', 'reason', job.reason));
+  node.onclick = () => open(job);
+  return node;
+}
+
+async function open(job) {
+  const paths = ['spec.md', 'build.md', 'rework.md'];
+  for (let n = 1; n <= (job.round || 0); n++)
+    paths.push(...REVIEWERS.map(name => `round-${n}/review-${name}.md`));
+  paths.push('decision.md');
+  const texts = await Promise.all(paths.map(path => fileOf(job, path)));
+
+  document.getElementById('title').textContent = `${job.id} · ${job.stage}`;
+  const sections = paths.flatMap((path, i) => {
+    if (texts[i] === null) return [];
+    const section = el('details');
+    section.append(el('summary', '', path), el('pre', '', texts[i]));
+    return [section];
+  });
+  document.getElementById('files').replaceChildren(
+    ...(sections.length ? sections : [el('p', '', 'No files yet.')]));
+  document.getElementById('detail').showModal();
+}
+
+async function refresh() {
+  const status = document.getElementById('status');
+  let jobs;
+  try {
+    const text = await read('board.json');
+    if (text === null) throw new Error('missing');
+    jobs = JSON.parse(text).jobs;
+  } catch {
+    status.textContent = 'No readable board.json yet. Run /factory <feature>, and serve this folder over HTTP.';
+    return;
+  }
+  const rounds = await Promise.all(jobs.map(roundsOf));
+  const waiting = jobs.filter(job => job.stage === 'needs-human').length;
+  status.textContent = `${jobs.length} job(s)` + (waiting ? ` · ${waiting} waiting for you` : '');
+
+  const snapshot = JSON.stringify([jobs, rounds]);
+  if (snapshot === lastRender) return; // keeps keyboard focus between polls
+  lastRender = snapshot;
+  document.getElementById('board').replaceChildren(...STAGES.map(([stage, label]) => {
+    const column = el('section');
+    column.append(el('h2', '', label));
+    jobs.forEach((job, i) => { if (job.stage === stage) column.append(card(job, rounds[i])); });
+    return column;
+  }));
+}
+
+(async function poll() {
+  await refresh();
+  setTimeout(poll, 2000);
+})();
+</script>
+</body>
+</html>

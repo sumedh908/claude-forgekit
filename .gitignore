@@ -1,0 +1,4 @@
+# Software factory runtime state
+factory/board.json
+factory/jobs/
+.worktrees/
