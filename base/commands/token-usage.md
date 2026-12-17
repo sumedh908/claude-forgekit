@@ -45,5 +45,5 @@ If any lines were skipped due to parse errors, append:
 If the hook file `.claude/hooks/token-usage-tracker.mjs` does not exist in the project, also append:
 
 ```
-> Token tracker hook not installed. Run the devkit installer to enable tracking.
+> Token tracker hook not installed. Copy `token-usage-tracker.mjs` into `.claude/hooks/` and register it in `.claude/settings.json` as a `PostToolUse` hook with matcher `Agent` and command `node ${CLAUDE_PROJECT_DIR}/.claude/hooks/token-usage-tracker.mjs`.
 ```

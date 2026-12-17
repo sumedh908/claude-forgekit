@@ -1,7 +1,7 @@
 ---
 description: >
-  Send the current branch up as a pull request — requires a JIRA/issue ID in the
-  subject line (asks if missing), stages uncommitted changes, commits with a
+  Send the current branch up as a pull request — adds a ticket/issue ID to the
+  subject line when one is known, stages uncommitted changes, commits with a
   conventional message informed by the CHANGELOG and the diff, pushes with
   --force-with-lease, then creates or updates the PR on GitHub. Detects commits
   already pushed and never amends them. Never rebases, never squashes, never
@@ -47,16 +47,11 @@ Classify the commits ahead of base: **pushed** = ahead of base but not in `@{u}.
 
 **If no changes exist** (nothing uncommitted AND 0 commits ahead of base): Tell the user there's nothing to send up.
 
-## Step 2: Resolve the issue ID (required)
+## Step 2: Resolve the issue ID and commit format
 
-The subject line must carry a JIRA key (`[A-Z][A-Z0-9]+-\d+`, e.g. `PROJ-123`) or GitHub issue (`#123`). Look, in order, at: `$ARGUMENTS`, the branch name, the existing PR title, and the subjects of commits ahead of base. Use the first match.
+Look for a ticket key (`[A-Z][A-Z0-9]+-\d+`, e.g. `PROJ-123`) or issue number (`#123`), in order, in: `$ARGUMENTS`, the branch name, the existing PR title, and the subjects of commits ahead of base. Use the first match. The ID is optional: when none is found, continue without it.
 
-If none is found, **ask the user**. Use AskUserQuestion:
-
-- Question: "No JIRA/issue ID found in the arguments, branch name, PR title, or commits. What is the ID for the subject line?"
-- Options: Enter issue ID / No issue exists
-
-Do not continue without an ID or an explicit "No issue exists" answer. In the latter case, omit the ID from the subject.
+If the project's `CLAUDE.md` or `CONTRIBUTING.md` defines a commit or PR title format, follow that instead of the default in Step 3.
 
 ## Step 3: Build the commit message and PR context
 
@@ -67,9 +62,9 @@ Study **both** sources, then reconcile them:
 
 Flag mismatches: a code change with no changelog entry, or an entry with no matching change. Surface these in the confirmation prompts rather than silently proceeding.
 
-Write a conventional commit subject with the ID: `<type>: <ID> <summary>` (e.g. `feat: PROJ-123 add login rate limit`; types: `feat`, `fix`, `chore`, `refactor`, etc.). It must work as the PR title. Keep the body brief. Use the remaining `$ARGUMENTS` as a hint for the summary.
+Write a Conventional Commits subject: `<type>(<scope>): <summary> (<ID>)`, e.g. `feat(auth): add login rate limit (PROJ-123)`. Leave out ` (<ID>)` when there is no ID and `(<scope>)` when no scope fits. Types: `feat`, `fix`, `chore`, `refactor`, etc. It must work as the PR title. Keep the body brief. Use the remaining `$ARGUMENTS` as a hint for the summary.
 
-If there are no uncommitted changes, there is nothing to commit — skip to Step 7 and reuse the existing commits (and the existing PR title if one exists, adding the ID if missing).
+If there are no uncommitted changes, there is nothing to commit — skip to Step 7 and reuse the existing commits (and the existing PR title if one exists, adding a known ID if missing).
 
 ## Step 4: Confirm staging
 
@@ -97,7 +92,7 @@ Decide new commit vs amend from the Step 1 classification:
 
 Show the user:
 
-- The proposed commit message (with ID)
+- The proposed commit message
 - Summary: number of files changed, insertions/deletions
 - The pushed/unpushed split and whether this will be a new commit or an amend
 - Any CHANGELOG-vs-diff mismatches from Step 3
@@ -145,7 +140,7 @@ Build the PR body:
 <2-5 bullets: WHAT changed and WHY (use the CHANGELOG for the why, the diff for the what)>
 
 ## Related issue
-<ID — e.g. "Jira: PROJ-123" or "Closes #123"; omit only if the user said no issue exists>
+<ID — e.g. "Jira: PROJ-123" or "Closes #123"; omit this section when there is no ID>
 
 ## Changes
 <grouped by area — e.g., "Backend", "Frontend", "Config">
@@ -158,7 +153,7 @@ If the CHANGELOG has no entry for the change, add a line under Changes: "⚠ CHA
 
 **Ask the user to confirm before creating or updating the PR.** Use AskUserQuestion:
 
-- Show the proposed PR title (`<type>: <ID> <summary>`) and full body
+- Show the proposed PR title (the commit subject format) and full body
 - Question: "Confirm to create/update the PR with the title and description above."
 - Options: Confirm / Revise title or body / Cancel
 
@@ -175,7 +170,7 @@ EOF
 **If PR already exists** → after confirmation, run `gh pr edit`:
 
 - Regenerate the body from the current diff and CHANGELOG (old description may be stale)
-- Update the title if the commit message changed, keeping the issue ID
+- Update the title if the commit message changed, keeping any issue ID
 - Do NOT close and recreate
 
 ## Step 9: Report back
@@ -188,7 +183,6 @@ Show:
 
 ## Safety rules
 
-- NEVER create a commit or PR without an issue ID in the subject, unless the user explicitly answered "No issue exists"
 - NEVER amend a commit that is already pushed
 - NEVER run `git reset --hard` under any circumstances — not for cleanup, not after errors, never
 - NEVER run `git rebase` — do not rebase onto the base branch or any other branch
