@@ -1,12 +1,13 @@
 ---
 name: forgekit:jira-story-to-tasks
 description: >
-  Converts related Jira stories into FE/BE/full-stack sub-tasks, or backend-only sub-tasks (with
-  default flow/sequence diagram and, when needed, schema design tasks), one set per story, then
-  posts up to 5 clarifying questions per story after you approve the draft.
+  Converts related stories from Jira, GitHub issues or pasted text into FE/BE/full-stack sub-tasks,
+  or backend-only sub-tasks (with default flow/sequence diagram and, when needed, schema design
+  tasks), one set per story, then records up to 5 clarifying questions per story after you approve
+  the draft.
 disable-model-invocation: true
 effort: medium
-argument-hint: '[jira-key-or-url ...] [prototype-path-or-url (optional in backend-only mode)]'
+argument-hint: '[story-key, issue-url or story-file ...] [prototype-path-or-url (optional in backend-only mode)]'
 allowed-tools:
   - AskUserQuestion
   - Agent
@@ -32,18 +33,18 @@ allowed-tools:
 
 ## HARD CONSTRAINTS
 
-**This skill creates Jira sub-tasks, Jira links between them, and one gaps/questions comment per
-story. Nothing else.**
+**This skill creates sub-tasks, blocking links between them, and one gaps/questions comment per
+story, in the tracker the stories came from. Nothing else.**
 
 - DO NOT implement any code.
 - DO NOT delegate to `code-gen`, `fix-issue`, or any implementation skill.
 - Each sub-task goes under its own story only. Never create a cross-story sub-task. The one
   exception to cross-story dependencies: a `Design` sub-task (backend-only mode) may block
-  implementation sub-tasks of another story, via a Jira link. All other cross-story dependencies
+  implementation sub-tasks of another story, via a blocking link. All other cross-story dependencies
   are recorded as notes or questions.
 - Every sub-task must be independently implementable, one engineer-sized unit of work.
 - Never create a sub-task, link or comment before the user has approved the draft breakdown.
-- Post at most one comment per story, on the story itself, never on sub-tasks (re-runs: Step 5e).
+- Post at most one comment per story, on the story itself, never on sub-tasks (re-runs: Step 5).
 - Sub-task IDs (`ST1`, `ST2`, ...) are scoped per story and stable within a session. Revisions keep
   the original ID on the original concept; new sub-tasks take the next unused number.
 - A prototype is read-only reference material. Never edit, run, or execute anything inside it, never
@@ -53,43 +54,34 @@ story. Nothing else.**
 - Codebase discovery (backend-only mode) is read-only: `Glob`/`Grep`/`Read`, or one `Explore`
   agent via `Agent` for broad searches. Never edit files, never use `Agent` for anything else, and
   tell the agent to skip `.env*` files, secrets and credentials and return structural findings only.
-- Atlassian execute-family calls (`executeRead`, `executeWrite`) take `cloudId` as a top-level
-  argument next to `name`, never inside `inputs`.
 
 ---
 
-## Step 0 - Require the Jira story IDs
+## Step 0 - Load the stories
 
-`$ARGUMENTS` may contain one or more Jira issue URLs or keys (`PROJ-123`), separated by spaces or
-commas. Any argument that is a path, or a URL that is not a Jira issue link, is the prototype,
-whatever its position.
+`$ARGUMENTS` may contain one or more stories, separated by spaces or commas. Any other path or URL
+is the prototype, whatever its position.
 
-**If no issue ID is present**, use `AskUserQuestion`:
+**If no story is given**, use `AskUserQuestion`:
 
 ```
-Question : "Which Jira stories should I break into sub-tasks? (one or more, related stories are fine)"
-Option 1 : label="Paste story links"
-           description="I'll enter one or more full Jira issue URLs"
-Option 2 : label="Give the issue keys"
-           description="I'll enter keys directly (e.g. PROJ-123, PROJ-124)"
+Question : "Which stories should I break into sub-tasks? (one or more, related stories are fine)"
+Option 1 : label="Jira"            description="I'll give issue keys or URLs"
+Option 2 : label="GitHub issues"   description="I'll give issue numbers or URLs"
+Option 3 : label="Paste or file"   description="I'll paste the story text or give a file path"
 ```
 
-Wait for the reply. Do not continue without at least one issue ID.
+Wait for the reply. Do not continue without at least one story.
 
-**Resolve site + fetch the stories:**
+**Pick the tracker** and `Read` its file. It defines how to fetch (below) and how to create (Step 5):
 
-1. Call `getAccessibleAtlassianResources` once and cache the `cloudId` and the site URL.
-2. De-duplicate the keys. For each, call `getJiraIssue` with `issueIdOrKey` and `view: "full"`
-   (need the description, acceptance-criteria / definition-of-done fields, issue type, and any
-   existing sub-tasks).
-3. If a fetch fails (bad key, no access), report the exact error and ask whether to continue with
-   the rest.
-4. Check each issue type, because Jira allows sub-tasks only under standard issue types:
-   - **Sub-task**: cannot be a parent. Skip it and say why.
-   - **Epic**: cannot hold sub-tasks. Offer to load its child stories (`searchJiraIssuesUsingJql`,
-     e.g. `parent = <KEY>`, or `"Epic Link" = <KEY>` on older sites) and run on those, after the
-     user picks which ones. Never create sub-tasks directly under an Epic.
-   - **Story, Task, Bug**: accepted.
+| Stories given as | Tracker file |
+| --- | --- |
+| Jira key (`PROJ-123`) or Jira issue URL | `${CLAUDE_SKILL_DIR}/trackers/jira.md` |
+| GitHub issue URL or `#N` | `${CLAUDE_SKILL_DIR}/trackers/github.md` |
+| Pasted text, a story file, or any other tracker | `${CLAUDE_SKILL_DIR}/trackers/manual.md` |
+
+Follow that file's **Fetch** section. All stories in one run use one tracker.
 
 Output one line per story: `Story loaded: <KEY> - "<summary>"`. Say so if a description, AC, or
 DoD is missing or thin. With several stories, read them together once to spot shared work and
@@ -216,8 +208,8 @@ Then add these default sub-tasks per story, numbered first (ST1, ST2):
   unless the user asks otherwise.
 - **Shared features across stories**: put one set of design sub-tasks under the primary story, the
   lowest-numbered story key unless the user picks another (state the choice in the draft). The
-  other stories note the reference, and their implementation sub-tasks get a cross-story Jira
-  `Blocks` link from those design sub-tasks in Step 5. This is the only allowed cross-story link.
+  other stories note the reference, and their implementation sub-tasks get a cross-story
+  blocking link from those design sub-tasks in Step 5. This is the only allowed cross-story link.
 - **Implementation sub-tasks**: vertical `BE` slices (behavior of an endpoint, job or consumer,
   including validation, authorization, error handling and tests), following the rules above.
 - If a story would yield more than about 8 sub-tasks, say so in Step 4 and ask whether to split
@@ -266,7 +258,7 @@ Then use `AskUserQuestion` (multiSelect: true):
 Question : "Review the draft breakdown - which of the following apply?"
 (multiSelect: true)
 Option 1 : label="Looks good"
-           description="Create the sub-tasks in Jira and post the questions as comments"
+           description="Create the sub-tasks and post the questions"
 Option 2 : label="Resize, merge or split"
            description="Flag which sub-tasks are too large or too small, and I will adjust"
 Option 3 : label="Coverage is missing"
@@ -283,50 +275,24 @@ affected, revise, re-present, and re-run the quiz. Loop until the user selects o
 
 ## Step 5 - Create the sub-tasks, links and comments
 
-Process each story independently. A failure on one story does not stop the others.
+Only after "Looks good". Follow the **Create** section of the tracker file. It must, for each story
+independently (a failure on one story does not stop the others):
 
-**5a. Re-run safety.** Before creating anything, list the story's existing sub-tasks (from the
-Step 0 fetch, or `searchJiraIssuesUsingJql` with `parent = <KEY>`). Each created description ends
-with a marker line `skill: jira-story-to-tasks ST{N}`. If a sub-task with the same marker or the
-same title already exists, do not create it again: reuse its key and report it as "already exists".
-If many already exist, show the user the matches and ask how to proceed.
+1. **Re-run safety**: each created description ends with the marker line
+   `skill: jira-story-to-tasks ST{N}`. Never create a sub-task whose marker or title already exists
+   under the story; reuse it and report "already exists". If many exist, ask how to proceed.
+2. **Create** sub-tasks in dependency order (blockers first, so design sub-tasks come first in
+   `BE_ONLY`). The description is "What to build" (or "What to produce"), the AC checklist, one
+   `Blocked by: <link>` line per blocker, then the marker line. Labels: `frontend` for `FE`,
+   `backend` for `BE`, both for `FE+BE` and `Full-stack`; design sub-tasks also get `design`.
+3. **Link** every `Blocked by` relation. If linking is unavailable, keep the description links and
+   list the unlinked pairs in Step 6.
+4. **Comment** once per story that has gaps or questions: the gaps first, then the 3-5 questions,
+   numbered, ending with the line `skill: jira-story-to-tasks`. Edit an existing comment with that
+   line instead of adding another. Do not include secrets or personal data.
 
-**5b. Resolve the sub-task issue type once per project.** Look it up with `discover` +
-`executeRead` (issue types or create metadata for the project) and cache the exact sub-task type
-name or id. If none is found, stop that story and report it. Do not guess.
-
-**5c. Create sub-tasks** in dependency order (blockers first, so design sub-tasks come first in
-`BE_ONLY`). For each new `ST{N}`, call `createJiraIssue`:
-
-- `cloudId`: the cached cloud ID.
-- `projectKey`: that story's project key, exactly as in the story key.
-- `parent`: that story's issue key (never another story).
-- `issueType`: the cached sub-task type from 5b.
-- `summary`: the prefixed title, truncated to under 255 characters.
-- `description`: "What to build" (or "What to produce") + the AC checklist + one
-  `Blocked by: [<KEY>](<site-url>/browse/<KEY>)` line per blocker in markdown, then the marker line.
-- `labels`: `["frontend"]` for `FE`, `["backend"]` for `BE`, `["frontend", "backend"]` for
-  `FE+BE` and `Full-stack`. Design sub-tasks also get `"design"`.
-
-Note each returned key against its `ST{N}` so later `Blocked by` lines use real keys.
-
-**5d. Create Jira links** for every `Blocked by` relation (one link per blocker, including the
-cross-story design links). Use `discover` once (e.g. "link issues, Blocks") and pick the write-tier
-operation that accepts a link type and two issues. If several candidates fit, ask once. Then call
-`executeWrite` for each pair with link type `Blocks`, where the **blocker is the outward issue**
-(reads "blocks") and the **blocked sub-task is the inward issue** (reads "is blocked by"). Verify
-the first link by reading the blocked sub-task back, and fix the direction before continuing if
-it is reversed. Skip links that already exist. If linking fails or is unavailable, keep the
-description links, list the unlinked pairs in Step 6, and do not retry blindly.
-
-**5e. Comment.** If the story has gaps or questions, call `addOrEditJiraIssueComment` once on the
-story with a concise list: the gaps first, then the 3-5 questions, numbered, ending with the line
-`skill: jira-story-to-tasks`. If a comment with that line already exists on the story, edit it
-rather than adding a new one. Skip the comment if there are none. Do not include secrets or
-personal data.
-
-If a creation fails partway through, stop that story, report which sub-tasks were created (with
-keys) and which were not, and ask how to proceed rather than retrying blindly.
+If creation fails partway, stop that story, report what was and was not created, and ask how to
+proceed rather than retrying blindly.
 
 ---
 
@@ -338,7 +304,7 @@ Output, per story:
 Story: <KEY> - "<summary>"
 Sub-tasks:
   ST1 -> <KEY> - <Title> [<Type>{, Design}] (created | already existed)
-         Blocked by: <KEY link>, ... (Jira link created | description only) | none
+         Blocked by: <KEY link>, ... (linked | description only) | none
   ...
 Schema design: included | not needed (<reason>)        (backend-only mode)
 Unlinked pairs: <blocker KEY> -> <blocked KEY>, ... | none
