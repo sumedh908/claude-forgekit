@@ -5,7 +5,7 @@ description: >
   syntax to modern standards. Delegates all AST-aware edits and import updates to refactor-agent.
   Triggers on: "/forgekit:refactor-code", "refactor this", "extract this component",
   "rename across files", "migrate from X to Y syntax", "modernise this code".
-  Do NOT invoke for: fixing bugs (use fix-issue), reviewing code (use code-review),
+  Do NOT invoke for: fixing bugs (use fix-issue), reviewing code (use review-code),
   or scaffolding new features (use scaffold-feature).
 disable-model-invocation: true
 effort: medium

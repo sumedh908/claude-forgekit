@@ -8,7 +8,7 @@ description: >
   "what should we build", "requirements for", or any request to define a feature before
   implementation.
   Do NOT invoke for: implementing code (use code-gen or fix-issue), reviewing code
-  (use code-review), or planning when requirements are already clear (use task-planner directly).
+  (use review-code), or planning when requirements are already clear (use task-planner directly).
 disable-model-invocation: true
 effort: medium
 argument-hint: '[feature idea or topic]'

@@ -1,6 +1,6 @@
 ---
 name: lite-reviewer
-description: "Invoked by the code-review skill in lite mode to report only real bugs, logic errors, security vulnerabilities and contradicting comments, using a diff-first two-pass pipeline. Do NOT invoke directly; use the code-review skill."
+description: "Invoked by the review-code skill in lite mode to report only real bugs, logic errors, security vulnerabilities and contradicting comments, using a diff-first two-pass pipeline. Do NOT invoke directly; use the review-code skill."
 model: claude-sonnet-5-5
 effort: medium
 tools:

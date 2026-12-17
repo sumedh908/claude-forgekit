@@ -6,7 +6,7 @@ description: >
   Triggers on: "explain this", "what does X do", "walk me through this function",
   "how does this work", "I don't understand this code".
   Do NOT invoke for: codebase overviews (use codebase-onboarding), debugging (use debug-mode),
-  code review for quality issues (use code-review), or style improvements (use clean-code-audit).
+  code review for quality issues (use review-code), or style improvements (use clean-code-audit).
 disable-model-invocation: true
 effort: low
 argument-hint: '[file path | function name | class name]'

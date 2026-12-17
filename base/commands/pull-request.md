@@ -9,7 +9,7 @@ description: >
   Triggers on: "create a PR", "open a pull request", "send up my changes",
   "push this branch", "update the PR", "squash and push".
   Do NOT invoke for: automated/CI pipelines or non-interactive agent contexts;
-  code review of an existing PR (use /forgekit:code-review); addressing PR
+  code review of an existing PR (use /forgekit:review-code); addressing PR
   comments (use /address-pr-comments).
 argument-hint: '[issue-id] [commit message hint]'
 allowed-tools:

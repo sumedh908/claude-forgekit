@@ -9,7 +9,7 @@ description: >
   findings report first, then waits for the user to confirm before applying any fix.
   Triggers on: "clean up this code", "audit clean code", "naming looks off", "this function is
   too long", "enforce style", "/forgekit:clean-code-audit".
-  Do NOT invoke for: correctness, security, or performance issues (use forgekit:code-review),
+  Do NOT invoke for: correctness, security, or performance issues (use forgekit:review-code),
   general codebase health metrics like coverage or dependencies (use forgekit:analyze-codebase),
   multi-file structural refactoring (use forgekit:refactor-code), API documentation generation
   (use forgekit:generate-api-docs).

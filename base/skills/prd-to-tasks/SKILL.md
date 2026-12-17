@@ -11,7 +11,7 @@ description: >
   "turn PRD into issues", "vertical slices from PRD", "/forgekit:prd-to-tasks",
   "convert requirements to tasks", "PRD to issues", "task breakdown from requirements".
   Do NOT invoke for: general planning without a PRD (use brainstorm or task-planner),
-  code review (use code-review), or implementing tasks (use code-gen or fix-issue).
+  code review (use review-code), or implementing tasks (use code-gen or fix-issue).
 disable-model-invocation: true
 effort: high
 argument-hint: '[prd-file-path]'

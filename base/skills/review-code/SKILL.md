@@ -1,5 +1,5 @@
 ---
-name: forgekit:code-review
+name: forgekit:review-code
 description: >
   Invoke when the user asks to review code, a pull request, a diff, or a set of files for
   correctness, security, performance, or maintainability. Has a full multi-agent mode (default)
