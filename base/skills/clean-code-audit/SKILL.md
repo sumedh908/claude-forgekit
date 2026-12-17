@@ -9,7 +9,7 @@ description: >
   findings report first, then waits for the user to confirm before applying any fix.
   Triggers on: "clean up this code", "audit clean code", "naming looks off", "this function is
   too long", "enforce style", "/forgekit:clean-code-audit".
-  Do NOT invoke for: correctness, security, or performance issues (use forgekit:code-review),
+  Do NOT invoke for: correctness, security, or performance issues (use forgekit:review-code),
   general codebase health metrics like coverage or dependencies (use forgekit:analyze-codebase),
   multi-file structural refactoring (use forgekit:refactor-code), API documentation generation
   (use forgekit:generate-api-docs).
@@ -95,7 +95,7 @@ Proceed to Step 2.
 
 ## Step 2 — Read project context
 
-!if [ -f CLAUDE.md ]; then head -80 CLAUDE.md; elif [ -f .claude/CLAUDE.md ]; then head -80 .claude/CLAUDE.md; else echo "NO_CLAUDE_MD"; fi
+`Read` the first 80 lines of `CLAUDE.md`, or of `.claude/CLAUDE.md` when there is no root file. Neither exists → `NO_CLAUDE_MD`.
 
 Extract project-specific naming conventions, architectural rules, and style preferences. Pass these to the auditor as overrides to universal defaults.
 

@@ -6,7 +6,7 @@ description: >
   Triggers on: "/forgekit:generate-api-docs", "generate API docs", "write swagger spec",
   "create openapi.yaml", "generate technical docs", "document this API".
   Do NOT invoke for: code comments or docstrings (use clean-code-audit), PR descriptions
-  (use pr-description), or codebase maps (use codebase-onboarding).
+  (use /pull-request), or codebase maps (use codebase-onboarding).
 disable-model-invocation: true
 model: claude-haiku-5-5
 effort: medium

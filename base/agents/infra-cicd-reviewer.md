@@ -1,6 +1,6 @@
 ---
 name: 'infra-cicd-reviewer'
-description: 'Reviews pull requests touching Terraform (infra/terraform/**) or CI/CD config (GitHub Actions .github/workflows/**, Jenkinsfile, jenkins/**) for safety, correctness, and team conventions. Invoked by the code-review-full skill when infrastructure or pipeline files change.'
+description: 'Reviews pull requests touching Terraform (*.tf, *.tfvars, terraform/ directories) or CI/CD config (GitHub Actions .github/workflows/**, Jenkinsfile, jenkins/ directories) for safety, correctness, and the project conventions in CLAUDE.md. Invoked by the review-code skill when infrastructure or pipeline files change.'
 model: claude-sonnet-5-5
 effort: medium
 tools:
@@ -62,7 +62,7 @@ git diff "${BASE_REF}..HEAD" --no-color 2>/dev/null | head -600
 
 ## Step 0 — Infra/CI-CD file check (MANDATORY — run before self-loading project context)
 
-**If `FILES` is absent (standalone invocation):** run the Standalone Fallback block first to populate `FILES`. Scan `FILES` for paths matching: `*.tf`, `*.tfvars` (Terraform); `.github/workflows/*.yml|*.yaml` (GitHub Actions); `Jenkinsfile`, `*.jenkinsfile`, `jenkins/**` (Jenkins); `.gitlab-ci.yml` (GitLab CI); `k8s/**`, `kubernetes/**`, `helm/**` (Kubernetes/Helm).
+**If `FILES` is absent (standalone invocation):** run the Standalone Fallback block first to populate `FILES`. Scan `FILES` for paths matching: `*.tf`, `*.tfvars`, `**/terraform/**` (Terraform); `.github/workflows/*.yml|*.yaml` (GitHub Actions); `Jenkinsfile`, `*.jenkinsfile`, `**/jenkins/**` (Jenkins); `.gitlab-ci.yml` (GitLab CI); `k8s/**`, `kubernetes/**`, `helm/**` (Kubernetes/Helm).
 
 **If NO matching files are found**, output exactly `No infrastructure or CI/CD files changed — skipping review.` and **STOP immediately** — a PR with no infra/CI-CD files never pays the context-load cost. Otherwise proceed to Step 1.
 
@@ -85,9 +85,9 @@ git diff "${BASE_REF}..HEAD" --no-color 2>/dev/null | head -600
 
 ## TERRAFORM REVIEW — CRITICAL PROTOCOL
 
-When changes are detected under `infra/terraform/**`, execute **in full and in order**:
+When Terraform files change (`**/*.tf`, `**/*.tfvars`, `**/terraform/**`), execute **in full and in order**:
 
-**Step 1 — Verify plan output.** **CHECK** that the Terraform CI/CD workflow posted plan output comments for **EACH** affected environment (dev, staging, prod, or any inferred from changed paths). If missing for any, you MUST add this blocking comment verbatim, replacing `[environment]` with the environment name(s) missing plans — a **BLOCKING** issue; do not approve or recommend merge until resolved:
+**Step 1 — Verify plan output.** **CHECK** that the Terraform CI/CD workflow posted plan output comments for **EACH** affected environment (dev, staging, prod, or any inferred from changed paths). If missing for any, you MUST add this comment verbatim, replacing `[environment]` with the environment name(s) missing plans. It is **BLOCKING** (do not approve or recommend merge until resolved) when a CI workflow in the repository posts plan output to PRs; when no workflow does, or `SOURCE` is not `pr-url`, report it as a 🟡 WARNING:
 
 > ⚠️ **TERRAFORM PLAN REQUIRED**: This PR modifies infrastructure but no terraform plan output was found for the `[environment]` environment. Please ensure the Terraform workflow has run successfully and plan output is visible in the PR comments before merging.
 
@@ -99,7 +99,7 @@ If plan output is present for all affected environments, proceed to Step 2.
 - **Unexpected deletions/replacements**: any `destroy`/`replace` not obviously intentional (renaming, changing an immutable attribute) is BLOCKING. Name the resource type and name; ask "Is this deletion/replacement intentional? If so, confirm the blast radius."
 - **Sensitive resources**: IAM roles/policies/instance profiles/role bindings; secrets, KMS keys, certificates; VPC, subnet, security group, firewall, network ACL; DB parameter groups, backup configs, deletion protection; anything named/tagged `prod`, `production`, `critical`. BLOCKING without explicit justification in the PR description or comments.
 
-**Step 3 — Shared modules** (e.g., `infra/terraform/modules/**`): identify all environments that `source` the module; verify a plan was posted for **ALL** of them (issue the Step 1 comment for each missing); warn if the change has divergent effects across environments (e.g., variable overrides).
+**Step 3 — Shared modules** (e.g., `**/modules/**`): identify all environments that `source` the module; verify a plan was posted for **ALL** of them (issue the Step 1 comment for each missing); warn if the change has divergent effects across environments (e.g., variable overrides).
 
 **General best practices:** variables without `description` → 🟡; resources missing required tags (see CLAUDE.md) → 🟡; hardcoded secrets/passwords/access keys in `.tf` → 🔴; improper `count` vs `for_each` causing index-based replacement; missing `lifecycle { prevent_destroy = true }` on critical stateful resources (RDS, S3) → 🟡; remote state not configured or pointing to local state → 🟡; provider versions not pinned (`>= X` with no upper bound) → 🟢.
 
@@ -109,7 +109,7 @@ If plan output is present for all affected environments, proceed to Step 2.
 - **Correctness:** missing `on:` trigger conditions or misconfigured branch filters; `needs:` creating unintended parallelism or skipping required gates; missing `if: always()` on cleanup/notification steps that should run on failure; absent timeouts on long jobs → 🟢; `actions/cache` with appropriate key strategies.
 - **Pipeline hygiene:** Terraform plan steps post output as PR comments (`github-script` / `terraform-pr-commenter`); explicit production approvals; artifact retention set appropriately; checks align with the repo's branch protection rules.
 
-## JENKINS REVIEW (`Jenkinsfile`, `jenkins/**`)
+## JENKINS REVIEW (`Jenkinsfile`, `**/jenkins/**`)
 
 - **Security:** credentials via `withCredentials([])`, never plaintext environment variables → 🔴; `sh`/`bat` steps interpolating variables directly into commands (injection) → 🔴; `agent any` on sensitive stages that should run on dedicated nodes.
 - **Correctness:** missing `post { always { ... } }` cleanup (workspace, notification); parallel stages without `failFast: true` where one failure should abort siblings; missing timeout wrappers on stages that could hang → 🟡; proper `stash`/`unstash` across agents; `input` approval gates for production deploys.

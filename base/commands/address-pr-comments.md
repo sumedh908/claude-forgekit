@@ -6,7 +6,7 @@ description: >
   Triggers on: "address PR comments", "fix review feedback", "respond to review",
   "apply reviewer suggestions", "resolve PR comments".
   Do NOT invoke for: automated/CI pipelines or non-interactive agent contexts;
-  general code review without existing comments (use /forgekit:code-review);
+  general code review without existing comments (use /forgekit:review-code);
   creating or updating a PR (use /pull-request).
 argument-hint: '[<PR-number-or-URL>]'
 allowed-tools:

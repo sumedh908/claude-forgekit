@@ -6,7 +6,7 @@ description: >
   test, make it pass with minimal code, refactor only once green.
   Triggers on: "test-first", "red-green-refactor", "TDD", "write tests before code",
   "tracer bullet test", "write a test then implement", "test-driven", "failing test first".
-  Do NOT invoke for: reviewing existing code (use code-review), implementing without tests
+  Do NOT invoke for: reviewing existing code (use review-code), implementing without tests
   (use code-gen), style-only cleanup (use clean-code-audit), fixing issues from tickets
   (use fix-issue), multi-file refactoring without tests (use refactor-code).
 model: claude-sonnet-5-5
@@ -136,7 +136,7 @@ Before writing any code:
 
 - [ ] Confirm with user what interface changes are needed
 - [ ] Confirm with user which behaviors to test (prioritize)
-- [ ] Identify opportunities for deep modules (small interface, deep implementation) — run the `/architect` agent for the vocabulary and the testability checks
+- [ ] Identify opportunities for deep modules (small interface, deep implementation) — run the `architect` agent for the vocabulary and the testability checks
 - [ ] List the behaviors to test (not implementation steps)
 - [ ] Get user approval on the plan
 

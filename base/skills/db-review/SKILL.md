@@ -11,7 +11,7 @@ description: >
   "review this PR for db issues", "/forgekit:db-review".
   Do NOT invoke for: package/dependency scanning (use dependency-audit), general API design
   without database concerns, in-memory caching unrelated to a persistence layer,
-  full code review across all domains (use code-review).
+  full code review across all domains (use review-code).
 effort: medium
 argument-hint: '[PR URL | file paths | empty for branch diff]'
 allowed-tools:

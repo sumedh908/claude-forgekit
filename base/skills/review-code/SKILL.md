@@ -1,15 +1,17 @@
 ---
-name: forgekit:code-review-full
+name: forgekit:review-code
 description: >
   Invoke when the user asks to review code, a pull request, a diff, or a set of files for
-  correctness, security, performance, or maintainability.
+  correctness, security, performance, or maintainability. Has a full multi-agent mode (default)
+  and a lite single-reviewer mode that reports only real bugs.
   Triggers on: "review this PR", "review my code", "check this for issues", "code review",
-  "look at this diff", or when the user pastes or points to a set of changed files.
+  "look at this diff", "lite review", "quick review", "check this for bugs", or when the user
+  pastes or points to a set of changed files.
   Do NOT invoke for: style-only reviews (use clean-code-audit), explaining what code does
   (use explain-code), debugging a specific failure (use debug-mode), or schema-only DB reviews
   (use db-review).
 effort: medium
-argument-hint: '[PR link, files or current changes]'
+argument-hint: '[lite] [PR link, files or current changes]'
 allowed-tools:
   - Bash
   - Read
@@ -25,9 +27,13 @@ Follow [pr-review-workflow.md](../shared/pr-review-workflow.md) § Tool Detectio
 
 ---
 
+## Mode
+
+`MODE=lite` when the first argument is `lite` (remove it before parsing the rest) or the user asked for a lite or quick review or only for bugs; otherwise `MODE=full`. In lite mode, no remaining arguments means the current branch — do not ask.
+
 ## FIRST: Check for arguments
 
-**If `$0` is empty**, call `AskUserQuestion` immediately before anything else:
+**If `MODE=full` and `$0` is empty**, call `AskUserQuestion` immediately before anything else:
 
 ```
 Question: "What would you like to review?"
@@ -57,6 +63,10 @@ When `SOURCE=pr-url`, `EXPLICIT_PATHS` is ignored.
 ## Phase 0.5 / 0.75 — PR-URL setup (only when `SOURCE=pr-url`)
 
 Follow [pr-review-workflow.md](../shared/pr-review-workflow.md) in full — Worktree Setup then Prior Review Deduplication — before Phase 1. Both sections are required; skip neither.
+
+## Lite mode (only when `MODE=lite`)
+
+For `SOURCE=pr-url`, keep it and set `WORK_DIR` to `WORKTREE_DIR`. Otherwise set `WORK_DIR=.`, and `SOURCE=explicit` when paths were given or `git-diff` when nothing was. Dispatch `@agents/lite-reviewer` with only `SOURCE`, `EXPLICIT_PATHS`, `BASE_REF`, `WORK_DIR`, `PRIOR_REVIEW_FOUND`, `PRIOR_FINDINGS_SUMMARY` and `POST_REVIEW_FILES`. Print its report verbatim; when `SOURCE=git-diff` was assumed, say so. Re-dispatch once if it returns empty or an error. For `SOURCE=pr-url`, run [pr-review-workflow.md](../shared/pr-review-workflow.md) § Cleanup (always, even on errors); lite mode never posts PR comments or changes reviewers. End with: **Next step:** Run `/forgekit:task-planner` to turn these findings into a prioritised implementation plan. Then skip every later phase.
 
 ## Phase 1 — Collect diff
 
@@ -116,7 +126,7 @@ fi
 
 `MODEL_TIER`: display name of the `model` pinned in the reviewer agents' frontmatter (all six share one pin).
 
-**Terraform check** (only `SOURCE=pr-url`): if `FILES` contains `*.tf`, `*.tfvars`, or `infra/terraform/`, check PR comments for "terraform plan"; set `TERRAFORM_PLAN_MISSING=true` if absent.
+**Terraform check** (only `SOURCE=pr-url`): if `FILES` contains `*.tf`, `*.tfvars`, or a `terraform/` directory, check PR comments for "terraform plan"; set `TERRAFORM_PLAN_MISSING=true` if absent.
 
 **Large-PR confirmation gate** (`SOURCE ∈ {git-diff, pr-url}` only; never for `explicit`): if `FILE_COUNT > 100`, call `AskUserQuestion` (same convention as the picker above) — `Question: "<FILE_COUNT> files changed — continue with full diff-only review, or stop?"`, `Option 1: label="Continue"`, `Option 2: label="Stop"`. **"Stop"** → output `Review cancelled — no files were dispatched to reviewers.` and stop before Phase 2 (no report file, no agents). **"Continue"** → Phase 2.
 

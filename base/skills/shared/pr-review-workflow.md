@@ -1,6 +1,6 @@
 # PR-URL Workflow
 
-Reference for `code-review`, `db-review`, and `clean-code-audit` when `SOURCE=pr-url`. Follow in order: Tool Detection (always, regardless of `SOURCE`), then — when `SOURCE=pr-url` — Worktree Setup and Prior Review Deduplication, before Phase 1. After the final report is saved, follow Post-Review Steps.
+Reference for `review-code`, `db-review`, and `clean-code-audit` when `SOURCE=pr-url`. Follow in order: Tool Detection (always, regardless of `SOURCE`), then — when `SOURCE=pr-url` — Worktree Setup and Prior Review Deduplication, before Phase 1. After the final report is saved, follow Post-Review Steps.
 
 ---
 
@@ -115,7 +115,7 @@ Scan each comment body in `COMMENTS_JSON` for the exact string `Generated with [
 
 ### Step 2.5 — Summarize into `PRIOR_FINDINGS_SUMMARY`
 
-Computed once here, regardless of how many agents consume it downstream. `code-review`'s Phase 2 passes this single summary to all 6 agents in place of a `PRIOR_FINDINGS_RAW` copy per agent. `PRIOR_FINDINGS_RAW` itself is unchanged and still available — `db-review`'s three DB agents continue to read it directly.
+Computed once here, regardless of how many agents consume it downstream. `review-code`'s Phase 2 passes this single summary to all 6 agents in place of a `PRIOR_FINDINGS_RAW` copy per agent. `PRIOR_FINDINGS_RAW` itself is unchanged and still available — `db-review`'s three DB agents continue to read it directly.
 
 Skip this step entirely when `PRIOR_REVIEW_FOUND=false` — leave `PRIOR_FINDINGS_SUMMARY` empty/unset, matching today's first-pass-review behavior.
 
@@ -128,7 +128,7 @@ Join every emitted line, one finding per line, into `PRIOR_FINDINGS_SUMMARY`.
 
 ### Step 3 — Extract reviewed file paths
 
-**Finding-line pattern** — defaults to the severity-tagged shape `<path>/<file>.<ext>:<digits> — (CRITICAL|HIGH|MEDIUM|LOW) — <description>` (Step 2.5's shape); `code-review` and `db-review` use this default unchanged. A consumer without severity-tagged findings declares its own pattern instead — e.g. `clean-code-audit` uses `<path>/<file>.<ext>:<digits> — \[CATEGORY\]`.
+**Finding-line pattern** — defaults to the severity-tagged shape `<path>/<file>.<ext>:<digits> — (CRITICAL|HIGH|MEDIUM|LOW) — <description>` (Step 2.5's shape); `review-code` and `db-review` use this default unchanged. A consumer without severity-tagged findings declares its own pattern instead — e.g. `clean-code-audit` uses `<path>/<file>.<ext>:<digits> — \[CATEGORY\]`.
 
 - **Step 2.5 ran** (default pattern, consumer uses `PRIOR_FINDINGS_SUMMARY`): reuse its already-matched structured entries — do not re-parse `PRIOR_FINDINGS_RAW` from scratch with a second copy of the pattern.
 - **Step 2.5 was skipped** (consumer reads `PRIOR_FINDINGS_RAW` directly, e.g. `db-review`, `clean-code-audit`): match each line of `PRIOR_FINDINGS_RAW` against the consumer's own finding-line pattern directly.

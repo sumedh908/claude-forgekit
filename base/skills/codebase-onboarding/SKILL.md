@@ -25,25 +25,19 @@ Use documented stack, conventions, and architecture as the authoritative baselin
 
 ## Stack detection (fallback when CLAUDE.md does not fully describe the stack)
 
-!if [ -f package.json ]; then echo "=== package.json ==="; cat package.json | head -40; fi
-!if [ -f pyproject.toml ]; then echo "=== pyproject.toml ==="; cat pyproject.toml | head -40; fi
-!if [ -f go.mod ]; then echo "=== go.mod ==="; cat go.mod | head -20; fi
-!if [ -f Cargo.toml ]; then echo "=== Cargo.toml ==="; cat Cargo.toml | head -20; fi
-!if [ -f pom.xml ]; then echo "=== pom.xml (excerpt) ==="; head -30 pom.xml; fi
-!ls *.csproj *.sln global.json 2>/dev/null | head -5 && echo "=== .NET project detected ==="
+Use `Glob` to find which manifests exist (`package.json`, `pyproject.toml`, `go.mod`, `Cargo.toml`, `pom.xml`, `*.csproj`, `*.sln`, `global.json`) and `Read` the first 40 lines of each one found.
 
 ## Entry points
 
-!if [ -f package.json ]; then grep -E '"main"|"module"|"exports"|"scripts"' package.json | head -10; fi
-!find . -maxdepth 3 -name "main.go" -o -name "main.py" -o -name "main.rs" -o -name "app.py" -o -name "server.ts" -o -name "index.ts" 2>/dev/null | grep -v node_modules | head -10
+Read `main`, `module`, `exports` and `scripts` from `package.json` if present. Use `Glob` for `**/main.{go,py,rs}`, `**/app.py`, `**/server.ts` and `**/index.ts`.
 
 ## Directory structure
 
-!find . -maxdepth 3 -type d | grep -v -E 'node_modules|\.git|dist|build|**pycache**|\.cache|coverage|\.next|target' | sort | head -60
+Use `Glob` to list directories up to three levels deep. Ignore `node_modules`, `.git`, `dist`, `build`, `__pycache__`, `.cache`, `coverage`, `.next` and `target`.
 
 ## Key configuration files
 
-!ls -1 _.json _.toml _.yaml _.yml _.env.example .env.example docker-compose_ Dockerfile\* Makefile 2>/dev/null | head -20
+Use `Glob` in the project root for `*.json`, `*.toml`, `*.yaml`, `*.yml`, `*.env.example`, `.env.example`, `docker-compose*`, `Dockerfile*` and `Makefile`.
 
 ---
 

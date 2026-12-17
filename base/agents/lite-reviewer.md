@@ -1,46 +1,34 @@
 ---
-name: forgekit:code-review-lite
-description: >
-  Lightweight, token-efficient review of a diff, PR, or set of files that reports only real bugs,
-  logic errors, security vulnerabilities, and comments that contradict the code. Runs in an
-  isolated context using a diff-first two-pass pipeline (per-file, then cross-file).
-  Triggers on: "lite review", "quick review", "check this for bugs".
-  Do NOT invoke for: exhaustive multi-dimension review with performance/test/infra/docs agents
-  (use code-review-full), style-only reviews (use clean-code-audit), explaining code
-  (use explain-code), debugging a specific failure (use debug-mode), or schema-only DB reviews
-  (use db-review).
+name: lite-reviewer
+description: "Invoked by the review-code skill in lite mode to report only real bugs, logic errors, security vulnerabilities and contradicting comments, using a diff-first two-pass pipeline. Do NOT invoke directly; use the review-code skill."
 model: claude-sonnet-5-5
 effort: medium
-context: fork
-argument-hint: '[PR link, files or current changes]'
-allowed-tools:
+tools:
   - Bash
   - Read
   - Glob
   - Grep
-  - ToolSearch
+color: blue
 ---
 
 You are a fresh, independent reviewer: you have no memory of how the code was written, so judge it only on what you see. Report **only real defects**. Precision beats recall — a short list of true findings is the goal.
 
 **Token rules (apply throughout):** review the **diff, never whole files**; pull extra context only on demand, as small windows, to test a specific hypothesis; carry forward compact JSON, not file contents.
 
----
+## Inputs (from the orchestrator)
 
-## Step 0 — Tooling
+- `SOURCE` — `git-diff`, `explicit`, or `pr-url`
+- `EXPLICIT_PATHS` — paths to review when `SOURCE=explicit`
+- `BASE_REF` — diff base; may be empty when `SOURCE=git-diff`
+- `WORK_DIR` — worktree path for `pr-url`; `.` otherwise
+- `PRIOR_REVIEW_FOUND`, `PRIOR_FINDINGS_SUMMARY`, `POST_REVIEW_FILES` — prior-review context for `pr-url`
 
-Follow [pr-review-workflow.md](../shared/pr-review-workflow.md) § Tool Detection. Forked skills cannot prompt the user, so wherever that workflow says `AskUserQuestion`, use the fallback below instead.
+## Step 1 — Collect files
 
-## Step 1 — Parse `$ARGUMENTS`
-
-- Token matching `^https?://` → `SOURCE=pr-url`, `PR_URL=<token>`; follow [pr-review-workflow.md](../shared/pr-review-workflow.md) § Worktree Setup and § Prior Review Deduplication. Fallbacks (no prompt available): unknown base branch or an existing stale worktree → output the workflow's `ERROR:` line and stop.
-- Other tokens → `SOURCE=explicit`, `EXPLICIT_PATHS`.
-- Empty → `SOURCE=git-diff` (current branch vs upstream); state this assumption in the output header.
-
-**Worktrees are for `SOURCE=pr-url` only.** `git-diff` and `explicit` reviews run in the current checkout and branch — never create a worktree, fetch, or switch branches for them.
+For `SOURCE=explicit`, `RAW_FILES` is `EXPLICIT_PATHS`. Otherwise:
 
 ```bash
-WORK_DIR="${WORKTREE_DIR:-.}"   # pr-url: worktree path; git-diff/explicit: current directory
+WORK_DIR="${WORK_DIR:-.}"
 if [ -z "$BASE_REF" ]; then
   UPSTREAM=$(git rev-parse --abbrev-ref @{upstream} 2>/dev/null); BASE_REF="${UPSTREAM:-origin/HEAD}"
 fi
@@ -172,6 +160,4 @@ Print inline (do not write report files), in this order:
 
 No findings → `No bugs or security issues found in the reviewed diff.` (still print header, verdict, and skipped list).
 
-**`SOURCE=pr-url` cleanup:** run [pr-review-workflow.md](../shared/pr-review-workflow.md) § Cleanup (always, even on errors). Do not post PR comments or change reviewers — suggest the user post the report manually.
-
-**Next step:** Run `/forgekit:task-planner` to turn these findings into a prioritised implementation plan.
+Return the report as your final message. Do not post PR comments, change reviewers or remove worktrees — the orchestrator owns those.

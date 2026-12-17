@@ -4,7 +4,7 @@ color: blue
 description: >
   Generates and updates project wiki documentation by reading the codebase and producing
   structured markdown files for features, domains, and project-level docs.
-  Invoked by the project-wiki skill to create or refresh docs/wiki/ content.
+  Invoked by the /project-wiki command to create or refresh docs/wiki/ content.
   Never invoked directly by users.
 model: claude-sonnet-5-5
 effort: medium

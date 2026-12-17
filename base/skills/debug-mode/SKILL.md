@@ -21,7 +21,7 @@ allowed-tools:
 
 First, check for an active debug session:
 
-!cat .claude/debug-session.json 2>/dev/null || echo "NO_SESSION"
+`Read` `.claude/debug-session.json`. If the file does not exist, treat the result as `NO_SESSION`.
 
 Decision:
 
@@ -40,7 +40,7 @@ Read the error message, stack trace, and affected files from the conversation. F
 
 ### 1b. Generate session marker
 
-!echo "claude\_$(date +%s | cut -c4-11 2>/dev/null || powershell -Command 'Get-Date -UFormat %s' | cut -c4-11)"
+Make up a marker of the form `claude_` followed by 8 random digits.
 
 The marker will look like: `claude_45678901`. Embed this marker in EVERY debug log statement added this session.
 

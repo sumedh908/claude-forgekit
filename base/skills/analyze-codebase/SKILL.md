@@ -8,7 +8,7 @@ description: >
   verbose CLI output never pollutes the main context — interactive follow-up works after the report.
   Triggers on: "analyze the codebase", "codebase health", "health check", "code quality report",
   "check test coverage", "dependency scan", "run analysis", "/forgekit:analyze-codebase".
-  Do NOT invoke for: reviewing a specific PR diff (use code-review), explaining individual files
+  Do NOT invoke for: reviewing a specific PR diff (use review-code), explaining individual files
   (use explain-code), debugging a failure (use debug-mode), or fixing a bug (use fix-issue).
 user-invocable: true
 model: claude-sonnet-5-5

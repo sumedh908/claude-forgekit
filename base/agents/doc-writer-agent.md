@@ -3,7 +3,7 @@ name: doc-writer-agent
 color: green
 description: >
   Scans route definitions, controllers, and schemas to write or update OpenAPI/Swagger YAML/JSON
-  and internal Markdown technical documentation. Invoked by the generate-docs skill.
+  and internal Markdown technical documentation. Invoked by the generate-api-docs skill.
   Do NOT invoke directly — use /forgekit:generate-api-docs instead.
 model: claude-haiku-5-5
 effort: medium

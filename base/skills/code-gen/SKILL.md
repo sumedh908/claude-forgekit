@@ -12,8 +12,8 @@ description: >
   Triggers on: "write a function", "implement this", "write code for", "create a
   [component|service|handler|class|hook|endpoint|module]", "add a new", "build a", or
   any request to produce new business-logic source code from scratch.
-  Do NOT invoke for: reviewing existing code (use code-review), style-only cleanup (use
-  clean-code), generating empty folder/file boilerplate without logic (use scaffold-feature),
+  Do NOT invoke for: reviewing existing code (use review-code), style-only cleanup (use
+  clean-code-audit), generating empty folder/file boilerplate without logic (use scaffold-feature),
   end-to-end issue resolution from a ticket (use fix-issue), or multi-file refactoring (use refactor-code).
 effort: medium
 argument-hint: '[description | plan path [unit-id]]'
