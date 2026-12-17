@@ -23,7 +23,6 @@ If `$0` is provided:
 
 - If it looks like a file path: read the file directly
 - If it looks like a function or class name: search for its definition
-
 - To find a definition, `Grep` for `(function|def|class|const|func|fn) <name>` and skip `node_modules`.
 
 If `$0` is not provided and no code is referenced in the conversation, use `AskUserQuestion`:

@@ -1,6 +1,6 @@
 ---
 paths:
-  - 'infra/terraform/**'
+  - '**/terraform/**'
   - '**/*.tf'
   - '**/*.tfvars'
   - '.github/workflows/**'
