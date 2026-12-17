@@ -66,7 +66,7 @@ Follow [pr-review-workflow.md](../shared/pr-review-workflow.md) in full — Work
 
 ## Lite mode (only when `MODE=lite`)
 
-Set `SOURCE=explicit` when paths were given, `git-diff` when nothing was given. Dispatch `@agents/lite-reviewer` with only `SOURCE`, `EXPLICIT_PATHS`, `BASE_REF`, `WORK_DIR`, `PRIOR_REVIEW_FOUND`, `PRIOR_FINDINGS_SUMMARY` and `POST_REVIEW_FILES`. Print its report verbatim; when `SOURCE=git-diff` was assumed, say so. Re-dispatch once if it returns empty or an error. For `SOURCE=pr-url`, run [pr-review-workflow.md](../shared/pr-review-workflow.md) § Cleanup (always, even on errors); lite mode never posts PR comments or changes reviewers. Then skip every later phase.
+For `SOURCE=pr-url`, keep it and set `WORK_DIR` to `WORKTREE_DIR`. Otherwise set `WORK_DIR=.`, and `SOURCE=explicit` when paths were given or `git-diff` when nothing was. Dispatch `@agents/lite-reviewer` with only `SOURCE`, `EXPLICIT_PATHS`, `BASE_REF`, `WORK_DIR`, `PRIOR_REVIEW_FOUND`, `PRIOR_FINDINGS_SUMMARY` and `POST_REVIEW_FILES`. Print its report verbatim; when `SOURCE=git-diff` was assumed, say so. Re-dispatch once if it returns empty or an error. For `SOURCE=pr-url`, run [pr-review-workflow.md](../shared/pr-review-workflow.md) § Cleanup (always, even on errors); lite mode never posts PR comments or changes reviewers. End with: **Next step:** Run `/forgekit:task-planner` to turn these findings into a prioritised implementation plan. Then skip every later phase.
 
 ## Phase 1 — Collect diff
 
