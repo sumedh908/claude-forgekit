@@ -5,20 +5,25 @@ import {
   mkdtempSync,
   mkdirSync,
   readFileSync,
+  readdirSync,
   rmSync,
   writeFileSync,
   existsSync,
   symlinkSync,
+  unlinkSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
+  addPending,
   buildEntry,
+  combineUsage,
   extractUsage,
   formatSummary,
   readUsageCounts,
+  reconcilePending,
   subagentTranscriptPath,
   sumTranscriptUsage,
 } from './token-usage-tracker.mjs';
@@ -41,6 +46,20 @@ const FIRST_USAGE = Object.freeze({
   cache_creation_input_tokens: 3931,
   cache_read_input_tokens: 0,
 });
+const LAST_COUNTS = Object.freeze({
+  input: 2,
+  output: 6488,
+  cacheCreate: 88414,
+  cacheRead: 3931,
+  total: 98835,
+});
+const FIRST_COUNTS = Object.freeze({
+  input: 2,
+  output: 1358,
+  cacheCreate: 3931,
+  cacheRead: 0,
+  total: 5291,
+});
 
 function agentEvent({
   usage,
@@ -55,6 +74,16 @@ function agentEvent({
     ...(transcriptPath && { transcript_path: transcriptPath }),
     tool_input: { description: 'review code', prompt },
     tool_response: usage === undefined ? toolResponse : { ...toolResponse, usage },
+  };
+}
+
+function launchEvent({ transcriptPath, agentId = AGENT_ID } = {}) {
+  return {
+    hook_event_name: 'PostToolUse',
+    tool_name: 'Agent',
+    ...(transcriptPath && { transcript_path: transcriptPath }),
+    tool_input: { description: 'bg task', prompt: 'p'.repeat(40) },
+    tool_response: { isAsync: true, status: 'async_launched', agentId, prompt: 'p'.repeat(40) },
   };
 }
 
@@ -80,11 +109,12 @@ const RUN_COUNTS = Object.freeze({
   requests: 2,
 });
 
-function writeSubagentTranscript(dir, content) {
+function writeSubagentTranscript(dir, content, { agentId = AGENT_ID, meta } = {}) {
   const transcriptPath = join(dir, 'session.jsonl');
   const subagents = join(dir, 'session', 'subagents');
   mkdirSync(subagents, { recursive: true });
-  writeFileSync(join(subagents, `agent-${AGENT_ID}.jsonl`), content);
+  writeFileSync(join(subagents, `agent-${agentId}.jsonl`), content);
+  if (meta) writeFileSync(join(subagents, `agent-${agentId}.meta.json`), JSON.stringify(meta));
   return transcriptPath;
 }
 
@@ -97,12 +127,15 @@ function runHook(stdin, projectDir, hookPath = HOOK) {
   });
 }
 
-function readLog(projectDir) {
-  const file = join(projectDir, '.claude', 'logs', 'token-usage.jsonl');
-  return readFileSync(file, 'utf8')
+function readLogFile(logsDir) {
+  return readFileSync(join(logsDir, 'token-usage.jsonl'), 'utf8')
     .trim()
     .split('\n')
     .map((line) => JSON.parse(line));
+}
+
+function readLog(projectDir) {
+  return readLogFile(join(projectDir, '.claude', 'logs'));
 }
 
 function contextOf(result) {
@@ -111,13 +144,7 @@ function contextOf(result) {
 
 describe('readUsageCounts and extractUsage', () => {
   it('returns the exact counts and their sum when all four fields are numbers', () => {
-    assert.deepStrictEqual(extractUsage({ usage: LAST_USAGE }), {
-      input: 2,
-      output: 6488,
-      cacheCreate: 88414,
-      cacheRead: 3931,
-      total: 98835,
-    });
+    assert.deepStrictEqual(extractUsage({ usage: LAST_USAGE }), LAST_COUNTS);
   });
 
   it('treats missing and non-numeric fields as 0 when at least one field is usable', () => {
@@ -165,6 +192,36 @@ describe('sumTranscriptUsage', () => {
   });
 });
 
+describe('combineUsage', () => {
+  it('sums the transcript when it already holds the last request', () => {
+    assert.deepStrictEqual(combineUsage([FIRST_COUNTS, LAST_COUNTS], LAST_COUNTS), {
+      scope: 'run',
+      ...RUN_COUNTS,
+    });
+  });
+
+  it('adds the last request when the transcript lacks it, even if the rest outweighs it', () => {
+    const big = { input: 0, output: 0, cacheCreate: 200000, cacheRead: 0, total: 200000 };
+    assert.deepStrictEqual(combineUsage([big], LAST_COUNTS), {
+      scope: 'run',
+      input: 2,
+      output: 6488,
+      cacheCreate: 288414,
+      cacheRead: 3931,
+      total: 298835,
+      requests: 2,
+    });
+  });
+
+  it('uses the last request with scope "last-request" when the transcript has nothing', () => {
+    assert.deepStrictEqual(combineUsage([], LAST_COUNTS), { scope: 'last-request', ...LAST_COUNTS });
+  });
+
+  it('returns null when there is neither a transcript nor a last request', () => {
+    assert.equal(combineUsage([], null), null);
+  });
+});
+
 describe('subagentTranscriptPath', () => {
   it('maps the session transcript and agent id to the subagent transcript', () => {
     assert.equal(
@@ -202,6 +259,7 @@ describe('buildEntry', () => {
     assert.deepStrictEqual(entry, {
       ts: '2026-01-01T00:00:00.000Z',
       skill: 'review code',
+      agentId: AGENT_ID,
       source: 'usage',
       scope: 'run',
       ...RUN_COUNTS,
@@ -213,21 +271,19 @@ describe('buildEntry', () => {
     assert.deepStrictEqual(entry, {
       ts: '2026-01-01T00:00:00.000Z',
       skill: 'review code',
+      agentId: AGENT_ID,
       source: 'usage',
       scope: 'last-request',
-      input: 2,
-      output: 6488,
-      cacheCreate: 88414,
-      cacheRead: 3931,
-      total: 98835,
+      ...LAST_COUNTS,
     });
   });
 
-  it('prefers tool_response.usage when the transcript total is below the last request', () => {
+  it('adds the unflushed last request to a transcript that lacks it', () => {
     const transcriptPath = writeSubagentTranscript(dir, assistantLine('msg_1', FIRST_USAGE));
     const entry = buildEntry(agentEvent({ usage: LAST_USAGE, transcriptPath }), FIXED_NOW);
-    assert.equal(entry.scope, 'last-request');
-    assert.equal(entry.total, 98835);
+    assert.equal(entry.scope, 'run');
+    assert.equal(entry.requests, 2);
+    assert.equal(entry.total, 104126);
   });
 
   it('falls back to chars / 4 with source "estimate" and legacy fields when usage is absent', () => {
@@ -235,6 +291,7 @@ describe('buildEntry', () => {
     assert.deepStrictEqual(entry, {
       ts: '2026-01-01T00:00:00.000Z',
       skill: 'review code',
+      agentId: AGENT_ID,
       source: 'estimate',
       input: 100,
       output: 20,
@@ -247,17 +304,19 @@ describe('buildEntry', () => {
     });
   });
 
-  it('estimates only the prompt for a background launch and marks it', () => {
-    const event = {
-      tool_name: 'Agent',
-      tool_input: { description: 'bg task', prompt: 'p'.repeat(40) },
-      tool_response: { status: 'async_launched', agentId: AGENT_ID, prompt: 'p'.repeat(40) },
-    };
-    const entry = buildEntry(event, FIXED_NOW);
+  it('estimates only the prompt for a background launch, even when its transcript already has usage', () => {
+    const transcriptPath = writeSubagentTranscript(dir, TWO_REQUEST_TRANSCRIPT);
+    const entry = buildEntry(launchEvent({ transcriptPath }), FIXED_NOW);
     assert.equal(entry.source, 'estimate');
     assert.equal(entry.background, true);
+    assert.equal(entry.agentId, AGENT_ID);
     assert.equal(entry.input, 10);
     assert.equal(entry.output, 0);
+  });
+
+  it('leaves out an agentId that is not a plain token', () => {
+    const event = { ...agentEvent(), tool_response: { agentId: '../x', content: [] } };
+    assert.equal('agentId' in buildEntry(event, FIXED_NOW), false);
   });
 });
 
@@ -270,7 +329,7 @@ describe('formatSummary', () => {
     ],
     [
       'exact counts marked as last request only',
-      { skill: 'review code', source: 'usage', scope: 'last-request', input: 2, output: 6488, cacheCreate: 88414, cacheRead: 3931, total: 98835 },
+      { skill: 'review code', source: 'usage', scope: 'last-request', ...LAST_COUNTS },
       '[token-tracker] review code | 2 in / 6,488 out / 92,345 cache (98,835 total, last request only)',
     ],
     [
@@ -281,7 +340,7 @@ describe('formatSummary', () => {
     [
       'a background notice for background launches',
       { skill: 'bg task', source: 'estimate', background: true, input: 10, output: 0 },
-      '[token-tracker] bg task | ~10 in (estimated) | background agent: output and real usage not available',
+      '[token-tracker] bg task | ~10 in (estimated) | background agent: real usage is logged by a later Agent call after it finishes',
     ],
   ];
   for (const [name, entry, expected] of cases) {
@@ -296,15 +355,90 @@ describe('formatSummary', () => {
   });
 });
 
+describe('background agents: addPending and reconcilePending', () => {
+  let dir;
+  let logsDir;
+  let pendingDir;
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'token-tracker-bg-'));
+    logsDir = join(dir, 'logs');
+    pendingDir = join(logsDir, 'token-usage-pending');
+    mkdirSync(logsDir);
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  function launch(meta) {
+    const transcriptPath = writeSubagentTranscript(dir, TWO_REQUEST_TRANSCRIPT, { meta });
+    const event = launchEvent({ transcriptPath });
+    addPending(logsDir, event, buildEntry(event, FIXED_NOW));
+  }
+
+  it('keeps an agent pending while Claude Code has not marked it finished', () => {
+    launch({ finished: false });
+
+    assert.deepStrictEqual(reconcilePending(logsDir, FIXED_NOW), []);
+    assert.deepStrictEqual(readdirSync(pendingDir), [`${AGENT_ID}.json`]);
+  });
+
+  it('appends a "run" line with the agentId once the agent is finished, then drops it', () => {
+    launch({ finished: true });
+    const later = new Date('2026-01-01T00:05:00.000Z');
+
+    const appended = reconcilePending(logsDir, later);
+
+    const expected = {
+      ts: '2026-01-01T00:05:00.000Z',
+      skill: 'bg task',
+      agentId: AGENT_ID,
+      source: 'usage',
+      scope: 'run',
+      background: true,
+      ...RUN_COUNTS,
+    };
+    assert.deepStrictEqual(appended, [expected]);
+    assert.deepStrictEqual(readLogFile(logsDir), [expected]);
+    assert.deepStrictEqual(readdirSync(pendingDir), []);
+  });
+
+  it('drops an agent that is still unfinished after seven days', () => {
+    launch({ finished: false });
+
+    reconcilePending(logsDir, new Date('2026-01-09T00:00:00.000Z'));
+
+    assert.deepStrictEqual(readdirSync(pendingDir), []);
+  });
+
+  it('discards a pending file whose transcript is not that agent\'s subagent transcript', () => {
+    mkdirSync(pendingDir, { recursive: true });
+    const forged = { agentId: AGENT_ID, skill: 's', transcript: join(dir, 'other.jsonl'), launchedAt: FIXED_NOW.toISOString() };
+    writeFileSync(join(pendingDir, `${AGENT_ID}.json`), JSON.stringify(forged));
+
+    assert.deepStrictEqual(reconcilePending(logsDir, FIXED_NOW), []);
+    assert.deepStrictEqual(readdirSync(pendingDir), []);
+  });
+
+  it('returns no entries when nothing is pending', () => {
+    assert.deepStrictEqual(reconcilePending(logsDir, FIXED_NOW), []);
+  });
+});
+
 describe('token-usage-tracker hook process', () => {
   let projectDir;
+  let link;
 
   beforeEach(() => {
     projectDir = mkdtempSync(join(tmpdir(), 'token-tracker-'));
     mkdirSync(join(projectDir, '.claude'));
+    link = null;
   });
 
   afterEach(() => {
+    // Remove the link itself first, so cleanup can never reach the real hooks/ directory.
+    if (link) unlinkSync(link);
     rmSync(projectDir, { recursive: true, force: true });
   });
 
@@ -316,13 +450,10 @@ describe('token-usage-tracker hook process', () => {
     assert.match(ts, /^\d{4}-\d\d-\d\dT/);
     assert.deepStrictEqual(line, {
       skill: 'review code',
+      agentId: AGENT_ID,
       source: 'usage',
       scope: 'last-request',
-      input: 2,
-      output: 6488,
-      cacheCreate: 88414,
-      cacheRead: 3931,
-      total: 98835,
+      ...LAST_COUNTS,
     });
     assert.equal(
       contextOf(result),
@@ -339,6 +470,35 @@ describe('token-usage-tracker hook process', () => {
     assert.equal(line.scope, 'run');
     assert.equal(line.total, 104126);
     assert.match(contextOf(result), /104,126 total, 2 requests\)$/);
+  });
+
+  it('records a background agent\'s real usage at the next Agent call after it finishes', () => {
+    const bgId = 'abackground1';
+    const transcriptPath = writeSubagentTranscript(projectDir, TWO_REQUEST_TRANSCRIPT, {
+      agentId: bgId,
+      meta: { finished: false },
+    });
+    const launchResult = runHook(JSON.stringify(launchEvent({ transcriptPath, agentId: bgId })), projectDir);
+    assert.equal(launchResult.status, 0);
+    assert.match(contextOf(launchResult), /background agent/);
+
+    writeFileSync(
+      join(projectDir, 'session', 'subagents', `agent-${bgId}.meta.json`),
+      JSON.stringify({ finished: true })
+    );
+    const nextResult = runHook(JSON.stringify(agentEvent({ usage: LAST_USAGE })), projectDir);
+    assert.equal(nextResult.status, 0);
+
+    const lines = readLog(projectDir);
+    assert.deepStrictEqual(
+      lines.map(({ agentId, source, scope, background }) => ({ agentId, source, scope, background })),
+      [
+        { agentId: bgId, source: 'estimate', scope: undefined, background: true },
+        { agentId: AGENT_ID, source: 'usage', scope: 'last-request', background: undefined },
+        { agentId: bgId, source: 'usage', scope: 'run', background: true },
+      ]
+    );
+    assert.equal(lines[2].total, 104126);
   });
 
   it('appends an estimate line with source "estimate" when usage is missing', () => {
@@ -386,7 +546,7 @@ describe('token-usage-tracker hook process', () => {
   });
 
   it('runs when started through a linked hooks directory', () => {
-    const link = join(projectDir, 'linked-hooks');
+    link = join(projectDir, 'linked-hooks');
     symlinkSync(HOOKS_DIR, link, 'junction');
     const result = runHook(
       JSON.stringify(agentEvent({ usage: LAST_USAGE })),

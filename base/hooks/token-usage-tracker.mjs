@@ -7,7 +7,9 @@
 //      (scope "last-request")
 //   3. a chars ÷ 4 estimate (source "estimate")
 // Background agents (status "async_launched") have not finished when this hook
-// fires, so only their prompt is estimated; their output and usage are unknown.
+// fires. Their launch is logged as a prompt-only estimate and left pending.
+// Every later Agent event checks pending agents and, once Claude Code marks one
+// finished, appends a "run" line with the same agentId that replaces the estimate.
 // Appends to the session log and emits a terminal summary.
 // Zero external npm dependencies — Node.js built-ins only.
 
@@ -16,9 +18,13 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  readdirSync,
   realpathSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
 } from 'fs';
-import { dirname, basename, join } from 'path';
+import { dirname, basename, join, sep } from 'path';
 import { fileURLToPath } from 'url';
 
 const USAGE_FIELDS = Object.freeze({
@@ -29,6 +35,11 @@ const USAGE_FIELDS = Object.freeze({
 });
 
 const AGENT_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
+// Larger transcripts are skipped in favour of tool_response.usage, to bound hook time.
+const MAX_TRANSCRIPT_BYTES = 64 * 1024 * 1024;
+// Pending background agents that never finish are dropped after this long.
+const PENDING_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const PENDING_DIR = 'token-usage-pending';
 
 function readStdin() {
   return new Promise((resolveData) => {
@@ -56,10 +67,18 @@ function isUsableCount(value) {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0;
 }
 
+function isAgentId(value) {
+  return typeof value === 'string' && AGENT_ID_PATTERN.test(value);
+}
+
 function withTotal(counts) {
   const total =
     counts.input + counts.output + counts.cacheCreate + counts.cacheRead;
   return Number.isFinite(total) ? { ...counts, total } : null;
+}
+
+function sameCounts(a, b) {
+  return Object.keys(USAGE_FIELDS).every((key) => a[key] === b[key]);
 }
 
 /**
@@ -100,15 +119,14 @@ export function extractUsage(toolResponse) {
 }
 
 /**
- * Sums usage over every API request in a subagent transcript (JSONL).
+ * Lists the usage of each API request in a subagent transcript (JSONL).
  * Streaming writes one line per content block with the same `message.id`, so
- * each request counts once, using its last line.
+ * each request appears once, using its last line.
  * @param {string} jsonl - Transcript text.
- * @returns {{input: number, output: number, cacheCreate: number, cacheRead: number, total: number, requests: number} | null}
- *   Summed counts and the number of requests, or null when no request has usable usage.
+ * @returns {Array<ReturnType<typeof readUsageCounts>>} Counts per request, in order; empty when none is usable.
  */
-export function sumTranscriptUsage(jsonl) {
-  if (typeof jsonl !== 'string') return null;
+export function readTranscriptRequests(jsonl) {
+  if (typeof jsonl !== 'string') return [];
   const byMessage = new Map();
   for (const line of jsonl.split('\n')) {
     if (!line.includes('"usage"')) continue;
@@ -124,10 +142,19 @@ export function sumTranscriptUsage(jsonl) {
       byMessage.set(id, counts);
     }
   }
-  if (byMessage.size === 0) return null;
+  return [...byMessage.values()];
+}
 
+/**
+ * Sums per-request counts.
+ * @param {Array<{input: number, output: number, cacheCreate: number, cacheRead: number}>} requests - Counts per request.
+ * @returns {{input: number, output: number, cacheCreate: number, cacheRead: number, total: number, requests: number} | null}
+ *   Summed counts and the number of requests, or null when the list is empty or the sum is not finite.
+ */
+export function sumRequests(requests) {
+  if (requests.length === 0) return null;
   const zero = { input: 0, output: 0, cacheCreate: 0, cacheRead: 0 };
-  const sums = [...byMessage.values()].reduce(
+  const sums = requests.reduce(
     (acc, c) => ({
       input: acc.input + c.input,
       output: acc.output + c.output,
@@ -137,7 +164,16 @@ export function sumTranscriptUsage(jsonl) {
     zero
   );
   const counts = withTotal(sums);
-  return counts ? { ...counts, requests: byMessage.size } : null;
+  return counts ? { ...counts, requests: requests.length } : null;
+}
+
+/**
+ * Sums usage over every API request in a subagent transcript (JSONL).
+ * @param {string} jsonl - Transcript text.
+ * @returns {ReturnType<typeof sumRequests>} Summed counts, or null when no request has usable usage.
+ */
+export function sumTranscriptUsage(jsonl) {
+  return sumRequests(readTranscriptRequests(jsonl));
 }
 
 /**
@@ -151,8 +187,7 @@ export function sumTranscriptUsage(jsonl) {
 export function subagentTranscriptPath(transcriptPath, agentId) {
   if (typeof transcriptPath !== 'string' || !transcriptPath.endsWith('.jsonl'))
     return null;
-  if (typeof agentId !== 'string' || !AGENT_ID_PATTERN.test(agentId))
-    return null;
+  if (!isAgentId(agentId)) return null;
   const sessionDir = join(
     dirname(transcriptPath),
     basename(transcriptPath, '.jsonl')
@@ -160,17 +195,39 @@ export function subagentTranscriptPath(transcriptPath, agentId) {
   return join(sessionDir, 'subagents', `agent-${agentId}.jsonl`);
 }
 
-function readRunUsage(event) {
+function readTranscriptFile(file) {
+  try {
+    if (statSync(file).size > MAX_TRANSCRIPT_BYTES) return [];
+    return readTranscriptRequests(readFileSync(file, 'utf8'));
+  } catch {
+    return []; // transcript missing or unreadable; the caller falls back
+  }
+}
+
+/**
+ * Picks the real counts for a finished (foreground) Agent call.
+ * When the transcript lacks the last request reported in `tool_response.usage`
+ * (not yet flushed), that request is added so the run is not under-counted.
+ * @param {object[]} requests - Per-request counts from the subagent transcript.
+ * @param {object | null} last - Counts from `tool_response.usage`.
+ * @returns {object | null} Counts with `scope` "run" or "last-request", or null.
+ */
+export function combineUsage(requests, last) {
+  const isLastMissing = last && !requests.some((r) => sameCounts(r, last));
+  const run = sumRequests(isLastMissing && requests.length > 0 ? [...requests, last] : requests);
+  if (run) return { scope: 'run', ...run };
+  return last ? { scope: 'last-request', ...last } : null;
+}
+
+function chooseUsage(event) {
+  // A background launch has not run yet; any transcript is only partial.
+  if (event?.tool_response?.status === 'async_launched') return null;
   const file = subagentTranscriptPath(
     event?.transcript_path,
     event?.tool_response?.agentId
   );
-  if (!file) return null;
-  try {
-    return sumTranscriptUsage(readFileSync(file, 'utf8'));
-  } catch {
-    return null; // transcript missing or unreadable; fall back to tool_response.usage
-  }
+  const requests = file ? readTranscriptFile(file) : [];
+  return combineUsage(requests, extractUsage(event?.tool_response));
 }
 
 function formatEstimate(n) {
@@ -195,17 +252,6 @@ function extractText(value) {
   return JSON.stringify(value);
 }
 
-function chooseUsage(event) {
-  const last = extractUsage(event?.tool_response);
-  const run = readRunUsage(event);
-  // The run total must at least cover the last request; if not, the
-  // transcript is incomplete and the reported last request is more reliable.
-  if (run && (!last || run.total >= last.total)) {
-    return { scope: 'run', ...run };
-  }
-  return last ? { scope: 'last-request', ...last } : null;
-}
-
 /**
  * Builds the log entry for one Agent event: real counts when the event
  * carries usage data, otherwise a chars ÷ 4 estimate.
@@ -213,9 +259,10 @@ function chooseUsage(event) {
  * @param {object} event - Parsed PostToolUse event.
  * @param {Date} [now] - Timestamp for the entry.
  * @returns {object} Log entry with `ts`, `skill`, `source` ("usage" | "estimate"),
- *   `input`, `output`, `cacheCreate`, `cacheRead` and `total`. Usage entries
- *   add `scope` ("run" | "last-request") and, for "run", `requests`.
- *   Background launches add `background: true`.
+ *   `input`, `output`, `cacheCreate`, `cacheRead` and `total`, plus `agentId`
+ *   when the event has a valid one. Usage entries add `scope` ("run" |
+ *   "last-request") and, for "run", `requests`. Background launches add
+ *   `background: true`.
  */
 export function buildEntry(event, now = new Date()) {
   const promptText = extractText(event?.tool_input?.prompt) || '';
@@ -226,10 +273,15 @@ export function buildEntry(event, now = new Date()) {
   // Prefer the agent description as label; fall back to first line of prompt
   const skill =
     (descText || promptText).split('\n')[0].trim().slice(0, 40) || 'agent';
-  const ts = now.toISOString();
+  const agentId = event?.tool_response?.agentId;
+  const head = {
+    ts: now.toISOString(),
+    skill,
+    ...(isAgentId(agentId) && { agentId }),
+  };
 
   const usage = chooseUsage(event);
-  if (usage) return { ts, skill, source: 'usage', ...usage };
+  if (usage) return { ...head, source: 'usage', ...usage };
 
   const isBackground = event?.tool_response?.status === 'async_launched';
   // A background launch result only acknowledges the launch; it is not output.
@@ -240,8 +292,7 @@ export function buildEntry(event, now = new Date()) {
   const output = estimateTokens(responseText);
   const total = input + output;
   return {
-    ts,
-    skill,
+    ...head,
     source: 'estimate',
     ...(isBackground && { background: true }),
     input,
@@ -275,9 +326,101 @@ export function formatSummary(entry) {
     );
   }
   if (entry.background) {
-    return `${head} ${formatEstimate(entry.input)} in (estimated) | background agent: output and real usage not available`;
+    return `${head} ${formatEstimate(entry.input)} in (estimated) | background agent: real usage is logged by a later Agent call after it finishes`;
   }
   return `${head} ${formatEstimate(entry.input)} in / ${formatEstimate(entry.output)} out (estimated)`;
+}
+
+function isPendingTranscript(transcript, agentId) {
+  return (
+    typeof transcript === 'string' &&
+    transcript.endsWith(`${sep}subagents${sep}agent-${agentId}.jsonl`)
+  );
+}
+
+/**
+ * Remembers a background launch so a later Agent event can record its real usage.
+ * One file per agent, so parallel launches never overwrite each other.
+ * @param {string} logsDir - The project's `.claude/logs` directory.
+ * @param {object} event - The launch event.
+ * @param {object} entry - The launch's log entry.
+ * @returns {void} Throws on write errors.
+ */
+export function addPending(logsDir, event, entry) {
+  const transcript = subagentTranscriptPath(event?.transcript_path, entry.agentId);
+  if (!transcript) return;
+  const dir = join(logsDir, PENDING_DIR);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(
+    join(dir, `${entry.agentId}.json`),
+    JSON.stringify({ agentId: entry.agentId, skill: entry.skill, transcript, launchedAt: entry.ts }),
+    'utf8'
+  );
+}
+
+function readFinishedFlag(transcript) {
+  try {
+    const meta = JSON.parse(readFileSync(transcript.replace(/\.jsonl$/, '.meta.json'), 'utf8'));
+    return meta?.finished === true;
+  } catch {
+    return false;
+  }
+}
+
+function resolvePendingFile(file, now) {
+  const pending = JSON.parse(readFileSync(file, 'utf8'));
+  const { agentId, skill, transcript, launchedAt } = pending ?? {};
+  if (!isAgentId(agentId) || !isPendingTranscript(transcript, agentId)) {
+    return { isDone: true, entry: null }; // not one of ours; discard
+  }
+  if (!readFinishedFlag(transcript)) {
+    const age = now.getTime() - Date.parse(launchedAt);
+    return { isDone: !(age < PENDING_MAX_AGE_MS), entry: null };
+  }
+  const run = sumRequests(readTranscriptFile(transcript));
+  const entry = run && {
+    ts: now.toISOString(),
+    skill: typeof skill === 'string' ? skill : 'agent',
+    agentId,
+    source: 'usage',
+    scope: 'run',
+    background: true,
+    ...run,
+  };
+  return { isDone: true, entry };
+}
+
+/**
+ * Records real usage for background agents that have finished since their launch.
+ * Claude Code writes `"finished": true` to the subagent's `.meta.json` when it stops.
+ * Each finished agent gets a "run" line with its agentId, which replaces the launch
+ * estimate in `/token-usage`; its pending file is then removed.
+ * @param {string} logsDir - The project's `.claude/logs` directory.
+ * @param {Date} [now] - Current time, for the entry timestamp and pending expiry.
+ * @returns {object[]} The entries appended. Never throws.
+ */
+export function reconcilePending(logsDir, now = new Date()) {
+  const dir = join(logsDir, PENDING_DIR);
+  let names;
+  try {
+    names = readdirSync(dir).filter((name) => name.endsWith('.json'));
+  } catch {
+    return []; // no pending agents
+  }
+  return names.flatMap((name) => {
+    const file = join(dir, name);
+    try {
+      const { isDone, entry } = resolvePendingFile(file, now);
+      if (entry) {
+        appendFileSync(join(logsDir, 'token-usage.jsonl'), `${JSON.stringify(entry)}\n`, 'utf8');
+      }
+      if (isDone) unlinkSync(file);
+      return entry ? [entry] : [];
+    } catch (err) {
+      process.stderr.write(`[token-tracker] could not resolve ${file}: ${err.message}\n`);
+      return [];
+    }
+  });
 }
 
 function resolveProjectRoot(event) {
@@ -294,7 +437,7 @@ function resolveProjectRoot(event) {
   return candidates.find((dir) => existsSync(join(dir, '.claude'))) ?? null;
 }
 
-function appendLog(root, entry) {
+function recordEntry(root, event, entry) {
   const logsDir = join(root, '.claude', 'logs');
   try {
     if (!existsSync(logsDir)) mkdirSync(logsDir, { recursive: true });
@@ -303,12 +446,15 @@ function appendLog(root, entry) {
       `${JSON.stringify(entry)}\n`,
       'utf8'
     );
+    if (entry.background) addPending(logsDir, event, entry);
   } catch (err) {
     // Best-effort: the summary is already emitted and the tool must never be blocked.
     process.stderr.write(
       `[token-tracker] could not write ${logsDir}: ${err.message}\n`
     );
+    return;
   }
+  reconcilePending(logsDir);
 }
 
 async function main() {
@@ -333,7 +479,7 @@ async function main() {
   );
 
   const root = resolveProjectRoot(event);
-  if (root) appendLog(root, entry);
+  if (root) recordEntry(root, event, entry);
 
   process.exit(0);
 }

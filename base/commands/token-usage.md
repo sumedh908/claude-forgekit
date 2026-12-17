@@ -15,6 +15,8 @@ and stop.
 
 **If the file exists**, read every line. Parse each line as JSON. Skip lines that fail to parse — count them. Keep every other line, whatever its format.
 
+Lines that share the same `agentId` describe the same agent call. Keep only the last of them and drop the earlier ones. This replaces a background agent's launch estimate with its real usage once that has been recorded. Lines without `agentId` are always kept.
+
 Normalize each entry before grouping. Missing or non-numeric values count as 0:
 
 - **source** — `source` if it is `usage` or `estimate`; otherwise `estimate`. Lines written before real counts were tracked have no `source` and are estimates.
@@ -23,7 +25,7 @@ Normalize each entry before grouping. Missing or non-numeric values count as 0:
 - **cache** — `cacheCreate` + `cacheRead`
 - **total** — `total`, or `totalEst` when `total` is absent
 - **partial** — true when `scope` is `last-request` (real counts for the agent's last API request only, so the run used more)
-- **background** — true when `background` is `true` (a background agent: only its prompt is estimated)
+- **pending background** — true when `background` is `true` and the source is `estimate` (a background agent whose real usage is not recorded yet: only its prompt is estimated)
 
 Group entries by the `skill` field. For each group compute:
 
@@ -62,14 +64,16 @@ For example:
 | Skill  | Agents | Input  | Output | Cache  | Total   |
 |--------|--------|--------|--------|--------|---------|
 | review | 2      | 1,204  | 7,050  | 10,032 | 18,286  |
-| search | 3      | ~1.2k* | ~0.4k* | -      | ~1.6k*  |
+| search | 3      | ~1.2k* | ~410*  | -      | ~1.6k*  |
 
 **Session total:** ≈19.9k tokens (input ≈2.4k · output ≈7.5k · cache 10.0k)
-
-> \* Includes character-based estimates (chars ÷ 4) for 3 of 5 agent calls. Estimates are not suitable for billing reconciliation.
 ```
 
-In the footnote, N is the number of `estimate` entries and M the number of all entries.
+Then append this footnote, where N is the number of `estimate` entries and M the number of all entries (both counted after dropping superseded lines):
+
+```
+> \* Includes character-based estimates (chars ÷ 4) for N of M agent calls. Estimates are not suitable for billing reconciliation.
+```
 
 If any entry is partial, append:
 
@@ -77,10 +81,10 @@ If any entry is partial, append:
 > N agent call(s) report usage for their last API request only, so their real use is higher.
 ```
 
-If any entry is background, append:
+If any entry is pending background, append:
 
 ```
-> N background agent call(s): only the prompt is estimated. Their output and real usage are not available when the hook runs.
+> N background agent call(s): only the prompt is estimated so far. Real usage is recorded by the first Agent call after each one finishes.
 ```
 
 If any lines were skipped due to parse errors, append:
