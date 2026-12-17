@@ -72,7 +72,7 @@ Hooks run only after you register them in `.claude/settings.json`. For example:
 | `branch-protection.sh`      | PreToolUse (Bash)         | Block destructive Git commands; needs a POSIX shell |
 | `lint-on-save.mjs`          | PostToolUse (Write, Edit) | Lint and format                                     |
 | `typecheck.mjs`             | PostToolUse (Write, Edit) | Typecheck                                           |
-| `token-usage-tracker.mjs`   | PostToolUse (Agent)       | Log real token use per agent (estimate as fallback) |
+| `token-usage-tracker.mjs`   | PostToolUse (Agent)       | Log each agent run's token use (estimate fallback)  |
 | `validate-memory-write.mjs` | PreToolUse (agent level)  | Limit where reviewer agents can write               |
 
 The three search hooks are not ready to use from this repository: the indexer and setup scripts they need are not included yet.
