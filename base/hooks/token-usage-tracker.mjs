@@ -10,12 +10,15 @@
 // fires. Their launch is logged as a prompt-only estimate and left pending.
 // Every later Agent event checks pending agents and, once Claude Code marks one
 // finished, appends a "run" line with the same agentId that replaces the estimate.
+// Markers live in .claude/logs/token-usage-pending/; the hook only reads or
+// deletes markers it wrote, and never works through a linked directory.
 // Appends to the session log and emits a terminal summary.
 // Zero external npm dependencies — Node.js built-ins only.
 
 import {
   appendFileSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   readFileSync,
   readdirSync,
@@ -24,7 +27,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from 'fs';
-import { dirname, basename, join, sep } from 'path';
+import { dirname, basename, join, relative } from 'path';
 import { fileURLToPath } from 'url';
 
 const USAGE_FIELDS = Object.freeze({
@@ -40,6 +43,7 @@ const MAX_TRANSCRIPT_BYTES = 64 * 1024 * 1024;
 // Pending background agents that never finish are dropped after this long.
 const PENDING_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const PENDING_DIR = 'token-usage-pending';
+const MARKER_NAME_PATTERN = /^[A-Za-z0-9_-]+\.json$/;
 
 function readStdin() {
   return new Promise((resolveData) => {
@@ -214,7 +218,9 @@ function readTranscriptFile(file) {
  */
 export function combineUsage(requests, last) {
   const isLastMissing = last && !requests.some((r) => sameCounts(r, last));
-  const run = sumRequests(isLastMissing && requests.length > 0 ? [...requests, last] : requests);
+  const withLast =
+    isLastMissing && requests.length > 0 ? [...requests, last] : requests;
+  const run = sumRequests(withLast);
   if (run) return { scope: 'run', ...run };
   return last ? { scope: 'last-request', ...last } : null;
 }
@@ -310,9 +316,11 @@ export function buildEntry(event, now = new Date()) {
  * Formats the one-line `additionalContext` summary for a log entry.
  * Usage entries show exact counts; estimate entries keep "~" and "(estimated)".
  * @param {object} entry - Entry returned by `buildEntry`.
+ * @param {{canTrack?: boolean}} [options] - For background launches, whether real
+ *   usage can be recorded later (see `canTrackBackground`).
  * @returns {string} Summary line.
  */
-export function formatSummary(entry) {
+export function formatSummary(entry, { canTrack = true } = {}) {
   const head = `[token-tracker] ${entry.skill} |`;
   if (entry.source === 'usage') {
     const cache = entry.cacheCreate + entry.cacheRead;
@@ -326,61 +334,138 @@ export function formatSummary(entry) {
     );
   }
   if (entry.background) {
-    return `${head} ${formatEstimate(entry.input)} in (estimated) | background agent: real usage is logged by a later Agent call after it finishes`;
+    const note = canTrack
+      ? 'real usage is logged by a later Agent call after it finishes'
+      : 'real usage not available';
+    return `${head} ${formatEstimate(entry.input)} in (estimated) | background agent: ${note}`;
   }
   return `${head} ${formatEstimate(entry.input)} in / ${formatEstimate(entry.output)} out (estimated)`;
 }
 
-function isPendingTranscript(transcript, agentId) {
-  return (
-    typeof transcript === 'string' &&
-    transcript.endsWith(`${sep}subagents${sep}agent-${agentId}.jsonl`)
+function pendingDirOf(root) {
+  return join(root, '.claude', 'logs', PENDING_DIR);
+}
+
+/**
+ * True when `dir` is a real directory that sits under `root` at its own path,
+ * with no symbolic link or junction anywhere between them. This stops a
+ * planted link from pointing the hook's file deletion at another directory.
+ * @param {string} root - Project root.
+ * @param {string} dir - Directory under the root.
+ * @returns {boolean} Never throws.
+ */
+export function isOwnDirectory(root, dir) {
+  try {
+    return (
+      lstatSync(dir).isDirectory() &&
+      realpathSync(dir) === join(realpathSync(root), relative(root, dir))
+    );
+  } catch {
+    return false;
+  }
+}
+
+function isRegularFile(file) {
+  try {
+    return lstatSync(file).isFile();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Tells whether a background launch can be tracked: its subagent transcript
+ * path can be worked out from the event.
+ * @param {object} event - The launch event.
+ * @param {object} entry - The launch's log entry.
+ * @returns {boolean}
+ */
+export function canTrackBackground(event, entry) {
+  return Boolean(
+    entry.background && subagentTranscriptPath(event?.transcript_path, entry.agentId)
   );
 }
 
 /**
  * Remembers a background launch so a later Agent event can record its real usage.
- * One file per agent, so parallel launches never overwrite each other.
- * @param {string} logsDir - The project's `.claude/logs` directory.
+ * One file per agent, named after its agentId, so parallel launches never
+ * overwrite each other. Stores the session transcript path, not a file path,
+ * so the subagent transcript is always rebuilt by `subagentTranscriptPath`.
+ * @param {string} root - Project root.
  * @param {object} event - The launch event.
  * @param {object} entry - The launch's log entry.
- * @returns {void} Throws on write errors.
+ * @returns {boolean} True when a marker was written. Throws on write errors.
  */
-export function addPending(logsDir, event, entry) {
-  const transcript = subagentTranscriptPath(event?.transcript_path, entry.agentId);
-  if (!transcript) return;
-  const dir = join(logsDir, PENDING_DIR);
+export function addPending(root, event, entry) {
+  if (!canTrackBackground(event, entry)) return false;
+  const dir = pendingDirOf(root);
   mkdirSync(dir, { recursive: true });
+  if (!isOwnDirectory(root, dir)) {
+    throw new Error(`${dir} is not a plain directory under the project`);
+  }
   writeFileSync(
     join(dir, `${entry.agentId}.json`),
-    JSON.stringify({ agentId: entry.agentId, skill: entry.skill, transcript, launchedAt: entry.ts }),
+    JSON.stringify({
+      agentId: entry.agentId,
+      skill: entry.skill,
+      transcriptPath: event.transcript_path,
+      launchedAt: entry.ts,
+    }),
     'utf8'
   );
+  return true;
 }
 
 function readFinishedFlag(transcript) {
   try {
-    const meta = JSON.parse(readFileSync(transcript.replace(/\.jsonl$/, '.meta.json'), 'utf8'));
+    const meta = JSON.parse(
+      readFileSync(transcript.replace(/\.jsonl$/, '.meta.json'), 'utf8')
+    );
     return meta?.finished === true;
   } catch {
     return false;
   }
 }
 
-function resolvePendingFile(file, now) {
-  const pending = JSON.parse(readFileSync(file, 'utf8'));
-  const { agentId, skill, transcript, launchedAt } = pending ?? {};
-  if (!isAgentId(agentId) || !isPendingTranscript(transcript, agentId)) {
-    return { isDone: true, entry: null }; // not one of ours; discard
+/**
+ * Reads one marker. Returns null for anything the hook did not write: not a
+ * regular file, not JSON, or an agentId that differs from the file name.
+ * Such files are left alone, never deleted.
+ */
+function readMarker(file, name) {
+  if (!isRegularFile(file)) return null;
+  let marker;
+  try {
+    marker = JSON.parse(readFileSync(file, 'utf8'));
+  } catch {
+    return null;
   }
+  const { agentId, skill, transcriptPath } = marker ?? {};
+  const transcript = subagentTranscriptPath(transcriptPath, agentId);
+  if (!transcript || `${agentId}.json` !== name) return null;
+  return { agentId, skill: typeof skill === 'string' ? skill : 'agent', transcript };
+}
+
+function resolveMarker(file, marker, now) {
+  const { agentId, skill, transcript } = marker;
   if (!readFinishedFlag(transcript)) {
-    const age = now.getTime() - Date.parse(launchedAt);
-    return { isDone: !(age < PENDING_MAX_AGE_MS), entry: null };
+    const age = now.getTime() - lstatSync(file).mtimeMs;
+    if (age < PENDING_MAX_AGE_MS) return { isDone: false, entry: null };
+    process.stderr.write(
+      `[token-tracker] background agent ${agentId} did not finish within 7 days; it stays an estimate\n`
+    );
+    return { isDone: true, entry: null };
   }
   const run = sumRequests(readTranscriptFile(transcript));
-  const entry = run && {
+  if (!run) {
+    process.stderr.write(
+      `[token-tracker] background agent ${agentId} finished but its transcript has no readable usage; it stays an estimate\n`
+    );
+    return { isDone: true, entry: null };
+  }
+  const entry = {
     ts: now.toISOString(),
-    skill: typeof skill === 'string' ? skill : 'agent',
+    skill,
     agentId,
     source: 'usage',
     scope: 'run',
@@ -394,30 +479,35 @@ function resolvePendingFile(file, now) {
  * Records real usage for background agents that have finished since their launch.
  * Claude Code writes `"finished": true` to the subagent's `.meta.json` when it stops.
  * Each finished agent gets a "run" line with its agentId, which replaces the launch
- * estimate in `/token-usage`; its pending file is then removed.
- * @param {string} logsDir - The project's `.claude/logs` directory.
- * @param {Date} [now] - Current time, for the entry timestamp and pending expiry.
+ * estimate in `/token-usage`; its marker is then removed.
+ * Only markers the hook wrote are read or removed, and only when the pending
+ * directory is a plain directory under the project (no links).
+ * @param {string} root - Project root.
+ * @param {Date} [now] - Current time, for the entry timestamp and marker expiry.
  * @returns {object[]} The entries appended. Never throws.
  */
-export function reconcilePending(logsDir, now = new Date()) {
-  const dir = join(logsDir, PENDING_DIR);
+export function reconcilePending(root, now = new Date()) {
+  const dir = pendingDirOf(root);
+  if (!isOwnDirectory(root, dir)) return [];
   let names;
   try {
-    names = readdirSync(dir).filter((name) => name.endsWith('.json'));
+    names = readdirSync(dir).filter((name) => MARKER_NAME_PATTERN.test(name));
   } catch {
-    return []; // no pending agents
+    return [];
   }
   return names.flatMap((name) => {
     const file = join(dir, name);
+    const marker = readMarker(file, name);
+    if (!marker) return [];
     try {
-      const { isDone, entry } = resolvePendingFile(file, now);
-      if (entry) {
-        appendFileSync(join(logsDir, 'token-usage.jsonl'), `${JSON.stringify(entry)}\n`, 'utf8');
-      }
+      const { isDone, entry } = resolveMarker(file, marker, now);
+      if (entry) appendLogLine(root, entry);
       if (isDone) unlinkSync(file);
       return entry ? [entry] : [];
     } catch (err) {
-      process.stderr.write(`[token-tracker] could not resolve ${file}: ${err.message}\n`);
+      process.stderr.write(
+        `[token-tracker] could not resolve ${file}: ${err.message}\n`
+      );
       return [];
     }
   });
@@ -437,24 +527,35 @@ function resolveProjectRoot(event) {
   return candidates.find((dir) => existsSync(join(dir, '.claude'))) ?? null;
 }
 
-function recordEntry(root, event, entry) {
+/**
+ * Appends one JSON line to `.claude/logs/token-usage.jsonl`.
+ * Refuses a logs directory or log file that is a symbolic link, so a planted
+ * link cannot redirect the append to another file.
+ * @param {string} root - Project root.
+ * @param {object} entry - Log entry.
+ * @returns {void} Throws on write errors or links.
+ */
+function appendLogLine(root, entry) {
   const logsDir = join(root, '.claude', 'logs');
+  if (!existsSync(logsDir)) mkdirSync(logsDir, { recursive: true });
+  const logFile = join(logsDir, 'token-usage.jsonl');
+  const isLinked =
+    lstatSync(logsDir).isSymbolicLink() ||
+    (existsSync(logFile) && !isRegularFile(logFile));
+  if (isLinked) throw new Error(`${logFile} is behind a link; not writing`);
+  appendFileSync(logFile, `${JSON.stringify(entry)}\n`, 'utf8');
+}
+
+function recordEntry(root, event, entry) {
   try {
-    if (!existsSync(logsDir)) mkdirSync(logsDir, { recursive: true });
-    appendFileSync(
-      join(logsDir, 'token-usage.jsonl'),
-      `${JSON.stringify(entry)}\n`,
-      'utf8'
-    );
-    if (entry.background) addPending(logsDir, event, entry);
+    appendLogLine(root, entry);
+    if (entry.background) addPending(root, event, entry);
   } catch (err) {
     // Best-effort: the summary is already emitted and the tool must never be blocked.
-    process.stderr.write(
-      `[token-tracker] could not write ${logsDir}: ${err.message}\n`
-    );
+    process.stderr.write(`[token-tracker] could not write the log: ${err.message}\n`);
     return;
   }
-  reconcilePending(logsDir);
+  reconcilePending(root);
 }
 
 async function main() {
@@ -473,7 +574,9 @@ async function main() {
     JSON.stringify({
       hookSpecificOutput: {
         hookEventName: 'PostToolUse',
-        additionalContext: formatSummary(entry),
+        additionalContext: formatSummary(entry, {
+          canTrack: canTrackBackground(event, entry),
+        }),
       },
     })
   );

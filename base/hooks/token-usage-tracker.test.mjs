@@ -24,6 +24,7 @@ import {
   formatSummary,
   readUsageCounts,
   reconcilePending,
+  isOwnDirectory,
   subagentTranscriptPath,
   sumTranscriptUsage,
 } from './token-usage-tracker.mjs';
@@ -349,38 +350,89 @@ describe('formatSummary', () => {
     });
   }
 
+  it('says real usage is not available for a background launch that cannot be tracked', () => {
+    const entry = { skill: 'bg task', source: 'estimate', background: true, input: 10, output: 0 };
+    assert.equal(
+      formatSummary(entry, { canTrack: false }),
+      '[token-tracker] bg task | ~10 in (estimated) | background agent: real usage not available'
+    );
+  });
+
   it('shows no "~" or "(estimated)" for usage entries', () => {
     const summary = formatSummary({ skill: 's', source: 'usage', scope: 'run', ...RUN_COUNTS });
     assert.doesNotMatch(summary, /~|\(estimated\)/);
   });
 });
 
-describe('background agents: addPending and reconcilePending', () => {
-  let dir;
-  let logsDir;
-  let pendingDir;
+describe('isOwnDirectory', () => {
+  let root;
+  let link;
 
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), 'token-tracker-bg-'));
-    logsDir = join(dir, 'logs');
-    pendingDir = join(logsDir, 'token-usage-pending');
-    mkdirSync(logsDir);
+    root = mkdtempSync(join(tmpdir(), 'token-tracker-dir-'));
+    link = null;
   });
 
   afterEach(() => {
-    rmSync(dir, { recursive: true, force: true });
+    if (link) unlinkSync(link);
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it('accepts a plain directory under the root', () => {
+    mkdirSync(join(root, 'a', 'b'), { recursive: true });
+    assert.equal(isOwnDirectory(root, join(root, 'a', 'b')), true);
+  });
+
+  it('rejects a directory reached through a link', () => {
+    mkdirSync(join(root, 'target', 'b'), { recursive: true });
+    link = join(root, 'a');
+    symlinkSync(join(root, 'target'), link, 'junction');
+    assert.equal(isOwnDirectory(root, join(root, 'a', 'b')), false);
+  });
+
+  it('rejects a path that does not exist', () => {
+    assert.equal(isOwnDirectory(root, join(root, 'missing')), false);
+  });
+});
+
+describe('background agents: addPending and reconcilePending', () => {
+  let root;
+  let logsDir;
+  let pendingDir;
+  let links;
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'token-tracker-bg-'));
+    logsDir = join(root, '.claude', 'logs');
+    pendingDir = join(logsDir, 'token-usage-pending');
+    mkdirSync(logsDir, { recursive: true });
+    links = [];
+  });
+
+  afterEach(() => {
+    // Remove links first, so cleanup can never reach their targets.
+    links.forEach((link) => unlinkSync(link));
+    rmSync(root, { recursive: true, force: true });
   });
 
   function launch(meta) {
-    const transcriptPath = writeSubagentTranscript(dir, TWO_REQUEST_TRANSCRIPT, { meta });
+    const transcriptPath = writeSubagentTranscript(root, TWO_REQUEST_TRANSCRIPT, { meta });
     const event = launchEvent({ transcriptPath });
-    addPending(logsDir, event, buildEntry(event, FIXED_NOW));
+    return addPending(root, event, buildEntry(event, FIXED_NOW));
+  }
+
+  function makeVictim() {
+    const victim = join(root, 'victim');
+    mkdirSync(victim);
+    writeFileSync(join(victim, 'package.json'), '{"name":"x"}');
+    writeFileSync(join(victim, `${AGENT_ID}.json`), JSON.stringify({ agentId: AGENT_ID, transcriptPath: join(root, 'session.jsonl') }));
+    return victim;
   }
 
   it('keeps an agent pending while Claude Code has not marked it finished', () => {
-    launch({ finished: false });
+    assert.equal(launch({ finished: false }), true);
 
-    assert.deepStrictEqual(reconcilePending(logsDir, FIXED_NOW), []);
+    assert.deepStrictEqual(reconcilePending(root, FIXED_NOW), []);
     assert.deepStrictEqual(readdirSync(pendingDir), [`${AGENT_ID}.json`]);
   });
 
@@ -388,7 +440,7 @@ describe('background agents: addPending and reconcilePending', () => {
     launch({ finished: true });
     const later = new Date('2026-01-01T00:05:00.000Z');
 
-    const appended = reconcilePending(logsDir, later);
+    const appended = reconcilePending(root, later);
 
     const expected = {
       ts: '2026-01-01T00:05:00.000Z',
@@ -404,25 +456,69 @@ describe('background agents: addPending and reconcilePending', () => {
     assert.deepStrictEqual(readdirSync(pendingDir), []);
   });
 
-  it('drops an agent that is still unfinished after seven days', () => {
+  it('drops an agent whose marker is more than seven days old', () => {
     launch({ finished: false });
+    const eightDaysOn = new Date(Date.now() + 8 * 24 * 60 * 60 * 1000);
 
-    reconcilePending(logsDir, new Date('2026-01-09T00:00:00.000Z'));
+    reconcilePending(root, eightDaysOn);
 
     assert.deepStrictEqual(readdirSync(pendingDir), []);
   });
 
-  it('discards a pending file whose transcript is not that agent\'s subagent transcript', () => {
-    mkdirSync(pendingDir, { recursive: true });
-    const forged = { agentId: AGENT_ID, skill: 's', transcript: join(dir, 'other.jsonl'), launchedAt: FIXED_NOW.toISOString() };
-    writeFileSync(join(pendingDir, `${AGENT_ID}.json`), JSON.stringify(forged));
+  it('writes no marker when the launch has no transcript path', () => {
+    const event = launchEvent();
+    assert.equal(addPending(root, event, buildEntry(event, FIXED_NOW)), false);
+    assert.equal(existsSync(pendingDir), false);
+  });
 
-    assert.deepStrictEqual(reconcilePending(logsDir, FIXED_NOW), []);
-    assert.deepStrictEqual(readdirSync(pendingDir), []);
+  const foreignFiles = [
+    ['a foreign JSON file', 'package.json', '{"name":"x"}'],
+    ['a file that is not JSON', `${AGENT_ID}.json`, '{torn'],
+    ['a marker whose agentId differs from its file name', 'other.json', JSON.stringify({ agentId: AGENT_ID, transcriptPath: 'session.jsonl' })],
+    ['a marker without a usable transcript path', `${AGENT_ID}.json`, JSON.stringify({ agentId: AGENT_ID, transcriptPath: 'x.txt' })],
+  ];
+  for (const [name, fileName, content] of foreignFiles) {
+    it(`leaves ${name} in the pending directory untouched`, () => {
+      mkdirSync(pendingDir);
+      writeFileSync(join(pendingDir, fileName), content);
+
+      assert.deepStrictEqual(reconcilePending(root, new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)), []);
+      assert.equal(readFileSync(join(pendingDir, fileName), 'utf8'), content);
+    });
+  }
+
+  it('leaves the target untouched when the pending directory is a link', () => {
+    const victim = makeVictim();
+    const link = pendingDir;
+    symlinkSync(victim, link, 'junction');
+    links.push(link);
+
+    assert.deepStrictEqual(reconcilePending(root, new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)), []);
+    assert.deepStrictEqual(readdirSync(victim).sort(), [`${AGENT_ID}.json`, 'package.json'].sort());
+  });
+
+  it('leaves the target untouched when the logs directory is a link', () => {
+    rmSync(logsDir, { recursive: true });
+    const victim = makeVictim();
+    mkdirSync(join(victim, 'token-usage-pending'));
+    writeFileSync(join(victim, 'token-usage-pending', 'package.json'), '{"name":"x"}');
+    symlinkSync(victim, logsDir, 'junction');
+    links.push(logsDir);
+
+    assert.deepStrictEqual(reconcilePending(root, new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)), []);
+    assert.equal(existsSync(join(victim, 'token-usage-pending', 'package.json')), true);
+  });
+
+  it('refuses to add a marker through a linked pending directory', () => {
+    const victim = makeVictim();
+    symlinkSync(victim, pendingDir, 'junction');
+    links.push(pendingDir);
+
+    assert.throws(() => launch({ finished: false }), /not a plain directory/);
   });
 
   it('returns no entries when nothing is pending', () => {
-    assert.deepStrictEqual(reconcilePending(logsDir, FIXED_NOW), []);
+    assert.deepStrictEqual(reconcilePending(root, FIXED_NOW), []);
   });
 });
 
@@ -543,6 +639,18 @@ describe('token-usage-tracker hook process', () => {
 
     assert.equal(result.status, 0);
     assert.match(contextOf(result), /98,835 total/);
+  });
+
+  it('does not append through a logs directory that is a link', () => {
+    const victim = join(projectDir, 'victim');
+    mkdirSync(victim);
+    link = join(projectDir, '.claude', 'logs');
+    symlinkSync(victim, link, 'junction');
+
+    const result = runHook(JSON.stringify(agentEvent({ usage: LAST_USAGE })), projectDir);
+
+    assert.equal(result.status, 0);
+    assert.deepStrictEqual(readdirSync(victim), []);
   });
 
   it('runs when started through a linked hooks directory', () => {

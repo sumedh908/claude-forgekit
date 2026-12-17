@@ -84,7 +84,7 @@ If any entry is partial, append:
 If any entry is pending background, append:
 
 ```
-> N background agent call(s): only the prompt is estimated so far. Real usage is recorded by the first Agent call after each one finishes.
+> N background agent call(s): only the prompt is estimated. Real usage is normally recorded by the first Agent call after each one finishes; agents whose transcript cannot be read stay estimates.
 ```
 
 If any lines were skipped due to parse errors, append:
