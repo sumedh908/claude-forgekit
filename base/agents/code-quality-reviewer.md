@@ -1,6 +1,6 @@
 ---
 name: code-quality-reviewer
-description: "Invoked by the code-review-full skill to review changed source files for bugs, logic errors, and defect-causing code quality issues. Receives a file list and base ref — fetches its own targeted diff for source files only. Do NOT invoke directly as a standalone reviewer; use the code-review-full orchestrator skill instead."
+description: "Invoked by the code-review skill to review changed source files for bugs, logic errors, and defect-causing code quality issues. Receives a file list and base ref — fetches its own targeted diff for source files only. Do NOT invoke directly as a standalone reviewer; use the code-review orchestrator skill instead."
 model: claude-sonnet-5-5
 effort: high
 tools:

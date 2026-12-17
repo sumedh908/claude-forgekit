@@ -1,6 +1,6 @@
 ---
 name: 'infra-cicd-reviewer'
-description: 'Reviews pull requests touching Terraform (infra/terraform/**) or CI/CD config (GitHub Actions .github/workflows/**, Jenkinsfile, jenkins/**) for safety, correctness, and team conventions. Invoked by the code-review-full skill when infrastructure or pipeline files change.'
+description: 'Reviews pull requests touching Terraform (infra/terraform/**) or CI/CD config (GitHub Actions .github/workflows/**, Jenkinsfile, jenkins/**) for safety, correctness, and team conventions. Invoked by the code-review skill when infrastructure or pipeline files change.'
 model: claude-sonnet-5-5
 effort: medium
 tools:

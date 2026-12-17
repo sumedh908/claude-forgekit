@@ -1,6 +1,6 @@
 ---
 name: test-coverage-reviewer
-description: "Invoked by the code-review-full skill to check that changed business logic has corresponding test coverage. Receives a file list and base ref — fetches its own targeted diff for changed files in diff mode (still reading full counterpart test files via Glob/Read when needed), or reads full files in explicit mode. Do NOT invoke directly as a standalone reviewer; use the code-review-full orchestrator skill instead."
+description: "Invoked by the code-review skill to check that changed business logic has corresponding test coverage. Receives a file list and base ref — fetches its own targeted diff for changed files in diff mode (still reading full counterpart test files via Glob/Read when needed), or reads full files in explicit mode. Do NOT invoke directly as a standalone reviewer; use the code-review orchestrator skill instead."
 model: claude-sonnet-5-5
 effort: medium
 tools:

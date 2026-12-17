@@ -1,6 +1,6 @@
 ---
 name: security-code-reviewer
-description: "Invoked by the code-review-full skill to identify security vulnerabilities in changed source and config files. Receives a file list — reads the diff by default (plus a bounded, non-recursive targeted trace of directly-referenced definitions) in diff/PR mode, or full file content in explicit mode. Do NOT invoke directly as a standalone reviewer; use the code-review-full orchestrator skill instead."
+description: "Invoked by the code-review skill to identify security vulnerabilities in changed source and config files. Receives a file list — reads the diff by default (plus a bounded, non-recursive targeted trace of directly-referenced definitions) in diff/PR mode, or full file content in explicit mode. Do NOT invoke directly as a standalone reviewer; use the code-review orchestrator skill instead."
 model: claude-sonnet-5-5
 effort: high
 tools: Glob, Grep, Read, WebFetch, WebSearch, Bash

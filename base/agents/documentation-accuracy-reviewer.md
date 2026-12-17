@@ -1,6 +1,6 @@
 ---
 name: documentation-accuracy-reviewer
-description: "Invoked by the code-review-full skill to verify that documentation in changed files is accurate, complete, and consistent with the implementation. Receives a file list and base ref — fetches its own targeted diff in diff mode, or reads full files in explicit mode. Do NOT invoke directly as a standalone reviewer; use the code-review-full orchestrator skill instead."
+description: "Invoked by the code-review skill to verify that documentation in changed files is accurate, complete, and consistent with the implementation. Receives a file list and base ref — fetches its own targeted diff in diff mode, or reads full files in explicit mode. Do NOT invoke directly as a standalone reviewer; use the code-review orchestrator skill instead."
 model: claude-sonnet-5-5
 effort: medium
 tools:

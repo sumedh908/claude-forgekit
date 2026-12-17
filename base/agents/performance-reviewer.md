@@ -1,6 +1,6 @@
 ---
 name: performance-reviewer
-description: "Invoked by the code-review-full skill to identify performance bottlenecks in changed source and schema files. Receives a file list and base ref — fetches its own targeted diff for performance-relevant files only. Do NOT invoke directly as a standalone reviewer; use the code-review-full orchestrator skill instead."
+description: "Invoked by the code-review skill to identify performance bottlenecks in changed source and schema files. Receives a file list and base ref — fetches its own targeted diff for performance-relevant files only. Do NOT invoke directly as a standalone reviewer; use the code-review orchestrator skill instead."
 model: claude-sonnet-5-5
 effort: high
 tools:
