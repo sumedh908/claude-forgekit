@@ -95,7 +95,7 @@ Proceed to Step 2.
 
 ## Step 2 — Read project context
 
-!if [ -f CLAUDE.md ]; then head -80 CLAUDE.md; elif [ -f .claude/CLAUDE.md ]; then head -80 .claude/CLAUDE.md; else echo "NO_CLAUDE_MD"; fi
+`Read` the first 80 lines of `CLAUDE.md`, or of `.claude/CLAUDE.md` when there is no root file. Neither exists → `NO_CLAUDE_MD`.
 
 Extract project-specific naming conventions, architectural rules, and style preferences. Pass these to the auditor as overrides to universal defaults.
 

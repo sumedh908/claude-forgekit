@@ -24,12 +24,7 @@ If `$0` is provided:
 - If it looks like a file path: read the file directly
 - If it looks like a function or class name: search for its definition
 
-!if [ -n "$0" ] && [ -f "$0" ]; then \
-echo "FILE=$0"; \
-elif [ -n "$0" ]; then \
-echo "SEARCHING FOR: $0"; \
- grep -rn "function $0\|def $0\|class $0\|const $0\|func $0\|fn $0" --include="_.ts" --include="_.js" --include="_.py" --include="_.go" --include="_.rs" --include="_.java" --include="\*.rb" . 2>/dev/null | grep -v node_modules | head -10; \
-fi
+- To find a definition, `Grep` for `(function|def|class|const|func|fn) <name>` and skip `node_modules`.
 
 If `$0` is not provided and no code is referenced in the conversation, use `AskUserQuestion`:
 
