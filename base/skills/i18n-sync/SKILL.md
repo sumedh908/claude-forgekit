@@ -6,7 +6,7 @@ description: >
   locale files. Delegates all edits to i18n-agent.
   Triggers on: "/forgekit:i18n-sync", "extract hardcoded strings", "add i18n support",
   "internationalise this file", "sync locale files", "add translations for".
-  Do NOT invoke for: general refactoring (use refactor-code) or doc generation (use generate-docs).
+  Do NOT invoke for: general refactoring (use refactor-code) or doc generation (use generate-api-docs).
 disable-model-invocation: true
 model: claude-haiku-5-5
 effort: medium
