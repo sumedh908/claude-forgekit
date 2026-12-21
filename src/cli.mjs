@@ -5,9 +5,12 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { applyWrites } from './apply.mjs';
 import { detectRules } from './detect.mjs';
+import { readIfExists } from './fs-safe.mjs';
+import { readLock } from './lock.mjs';
 import { loadManifest, typeOf } from './manifest.mjs';
 import { planInstall, planUninstall } from './plan.mjs';
 import { missingRecommendations, parseSelection, resolveDependencies } from './resolve.mjs';
+import { hookCommand, isRegistered, LOCAL_SETTINGS_PATH, parseSettings, SETTINGS_PATH } from './settings.mjs';
 
 const PACKAGE_ROOT = fileURLToPath(new URL('..', import.meta.url));
 
@@ -15,6 +18,7 @@ export const USAGE = `Usage: claude-forgekit [install | uninstall | list] [optio
 
   --all               install everything (recommended)
   --select <a,b>      install only these components and what they need
+                      (--all, --select and --force apply to install only)
   --dir <path>        target project (default: current folder)
   --dry-run           show what would change
   --yes               do not ask for confirmation
@@ -31,6 +35,8 @@ const OPTIONS = {
   help: { type: 'boolean' },
 };
 
+const INSTALL_ONLY_FLAGS = ['all', 'select', 'force'];
+
 async function projectRootFrom(directory, log) {
   const root = await realpath(resolve(directory));
   if (root === (await realpath(homedir()))) {
@@ -45,18 +51,37 @@ async function projectRootFrom(directory, log) {
   return root;
 }
 
+/** Installed components, less any registered hook that no settings file runs any more. */
+async function installedIds(manifest, projectRoot) {
+  const lock = await readLock(projectRoot);
+  if (!lock) return [];
+  const files = await Promise.all(
+    [SETTINGS_PATH, LOCAL_SETTINGS_PATH].map(async (path) =>
+      parseSettings(await readIfExists(projectRoot, path), path),
+    ),
+  );
+  return lock.components.filter((id) => {
+    const component = manifest.components[id];
+    if (!component?.register) return Boolean(component);
+    const command = hookCommand(component.path);
+    return files.some((settings) => isRegistered(settings, component.register.event, command));
+  });
+}
+
+/** `pruneHooks` is set only when the user picked hooks one by one, so unticked ones go. */
 async function chooseIds({ flags, isInteractive, manifest, projectRoot }) {
   const everything = Object.keys(manifest.components);
   if (flags.all && flags.select) throw new Error('Use either --all or --select');
-  if (flags.all) return everything;
+  if (flags.all) return { ids: everything };
   if (flags.select) {
     const names = flags.select.flatMap((value) => value.split(',')).map((name) => name.trim());
-    return parseSelection(manifest, names.filter(Boolean));
+    return { ids: parseSelection(manifest, names.filter(Boolean)) };
   }
   if (!isInteractive) throw new Error('Without a terminal, pass --all or --select');
   const ui = await import('./ui.mjs');
-  if ((await ui.askMode()) === 'all') return everything;
-  return ui.askComponents(manifest, await detectRules(projectRoot));
+  if ((await ui.askMode()) === 'all') return { ids: everything };
+  const preselected = [...(await detectRules(projectRoot)), ...(await installedIds(manifest, projectRoot))];
+  return { ids: await ui.askComponents(manifest, preselected), pruneHooks: true };
 }
 
 function describeHooks(manifest, hooks, log) {
@@ -68,12 +93,22 @@ function describeHooks(manifest, hooks, log) {
   }
 }
 
+function describeKeptFiles(edited, used, log) {
+  for (const path of edited) log(`  keep   ${path} (edited since install)`);
+  for (const [path, settingsPath] of used) log(`  keep   ${path} (still run by ${settingsPath})`);
+}
+
 function describeInstall({ manifest, projectRoot, log }, resolved, plan) {
   log(`\nTarget: ${join(projectRoot, '.claude')}`);
   for (const [id, requiredBy] of resolved) {
     if (requiredBy && !plan.skipped.has(id)) log(`  added ${id} (needed by ${requiredBy})`);
   }
-  for (const write of plan.writes) log(`  write  ${write.path}`);
+  for (const write of plan.writes) log(`  ${write.content === null ? 'remove' : 'write '} ${write.path}`);
+  for (const [id, requiredBy] of plan.keptHooks) log(`  keep   ${id} (needed by ${requiredBy})`);
+  describeKeptFiles(plan.keptFiles, plan.usedFiles, log);
+  for (const { event, command, matcher, timeout } of plan.updatedHooks) {
+    log(`  update ${event}: ${command} (matcher ${matcher}, timeout ${timeout}s)`);
+  }
   for (const [id, reason] of plan.skipped) log(`  SKIP   ${id}: ${reason}`);
   describeHooks(manifest, plan.hooks, log);
   const optional = missingRecommendations(manifest, plan.installed);
@@ -98,7 +133,8 @@ async function confirmAndApply(context, writes, message) {
 
 async function install(context) {
   const { manifest, flags, projectRoot } = context;
-  const resolved = resolveDependencies(manifest, await chooseIds(context));
+  const { ids, pruneHooks } = await chooseIds(context);
+  const resolved = resolveDependencies(manifest, ids);
   const { version } = JSON.parse(await readFile(join(PACKAGE_ROOT, 'package.json'), 'utf8'));
   const plan = await planInstall({
     baseDir: join(PACKAGE_ROOT, 'base'),
@@ -108,6 +144,7 @@ async function install(context) {
     version,
     stamp: new Date().toISOString().replaceAll(':', '-'),
     force: flags.force,
+    pruneHooks,
   });
   describeInstall(context, resolved, plan);
   await confirmAndApply(context, plan.writes, 'Apply these changes?');
@@ -122,7 +159,7 @@ async function uninstall(context) {
     return 0;
   }
   for (const write of plan.writes) log(`  ${write.content === null ? 'remove' : 'update'} ${write.path}`);
-  for (const path of plan.kept) log(`  keep   ${path} (edited since install)`);
+  describeKeptFiles(plan.kept, plan.used, log);
   await confirmAndApply(context, plan.writes, 'Remove these files?');
   return 0;
 }
@@ -150,6 +187,8 @@ export async function run(argv, { isInteractive, log }) {
     return 0;
   }
   if (!Object.hasOwn(COMMANDS, command) || extra.length) throw new Error(USAGE);
+  const misused = command !== 'install' && INSTALL_ONLY_FLAGS.find((name) => flags[name] !== undefined);
+  if (misused) throw new Error(`--${misused} applies only to install`);
   const manifest = await loadManifest(join(PACKAGE_ROOT, 'manifest.json'));
   const context = { flags, isInteractive, log, manifest };
   if (command !== 'list') context.projectRoot = await projectRootFrom(flags.dir ?? process.cwd(), log);

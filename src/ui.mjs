@@ -1,5 +1,5 @@
 import * as prompts from '@clack/prompts';
-import { nameOf, typeOf } from './manifest.mjs';
+import { stepChoices } from './resolve.mjs';
 
 const GROUPS = Object.freeze({
   skill: 'Skills',
@@ -24,22 +24,22 @@ export async function askMode() {
 }
 
 /**
- * Shared files are left out: they only come with whatever needs them.
+ * Asks about one component type at a time. Shared files are left out: they only
+ * come with whatever needs them.
  * @param {object} manifest
  * @param {string[]} preselected component ids ticked at the start
  * @returns {Promise<string[]>} chosen component ids
  */
 export async function askComponents(manifest, preselected) {
-  const options = {};
+  const chosen = [];
   for (const [type, title] of Object.entries(GROUPS)) {
-    options[title] = Object.keys(manifest.components)
-      .filter((id) => typeOf(id) === type)
-      .map((id) => ({ value: id, label: nameOf(id), hint: manifest.components[id].description }));
+    const { options, initialValues } = stepChoices(manifest, type, chosen, preselected);
+    if (!options.length) continue;
+    const note = type === 'hook' ? 'unticking an installed hook removes it' : 'unticking does not uninstall';
+    const message = `${title} (space toggles, enter confirms; ${note})`;
+    chosen.push(...answerOf(await prompts.multiselect({ message, options, initialValues, required: false })));
   }
-  const message = 'Pick components (space toggles, enter confirms). Dependencies are added for you.';
-  return answerOf(
-    await prompts.groupMultiselect({ message, options, initialValues: preselected, required: true }),
-  );
+  return chosen;
 }
 
 export const askConfirm = async (message) => answerOf(await prompts.confirm({ message }));
