@@ -1,0 +1,422 @@
+{
+  "schemaVersion": 1,
+  "components": {
+    "skill:analyze-codebase": {
+      "path": "skills/analyze-codebase"
+    },
+    "skill:brainstorm": {
+      "path": "skills/brainstorm"
+    },
+    "skill:claude-md-management": {
+      "path": "skills/claude-md-management"
+    },
+    "skill:clean-code-audit": {
+      "path": "skills/clean-code-audit",
+      "requires": [
+        "agent:clean-code-auditor",
+        "shared:pr-review-workflow"
+      ]
+    },
+    "skill:code-gen": {
+      "path": "skills/code-gen",
+      "requires": [
+        "agent:code-gen-agent",
+        "shared:stack-detection"
+      ],
+      "recommends": [
+        "skill:clean-code-audit",
+        "command:project-wiki"
+      ]
+    },
+    "skill:codebase-onboarding": {
+      "path": "skills/codebase-onboarding"
+    },
+    "skill:db-review": {
+      "path": "skills/db-review",
+      "requires": [
+        "agent:db-schema-reviewer",
+        "agent:db-query-reviewer",
+        "agent:db-query-analyzer",
+        "shared:pr-review-workflow"
+      ],
+      "recommends": [
+        "skill:task-planner"
+      ]
+    },
+    "skill:debug-mode": {
+      "path": "skills/debug-mode"
+    },
+    "skill:dependency-audit": {
+      "path": "skills/dependency-audit"
+    },
+    "skill:devops-setup": {
+      "path": "skills/devops-setup",
+      "requires": [
+        "agent:devops-agent"
+      ]
+    },
+    "skill:explain-code": {
+      "path": "skills/explain-code"
+    },
+    "skill:fix-issue": {
+      "path": "skills/fix-issue",
+      "requires": [
+        "command:pull-request"
+      ]
+    },
+    "skill:generate-api-docs": {
+      "path": "skills/generate-api-docs",
+      "requires": [
+        "agent:doc-writer-agent"
+      ]
+    },
+    "skill:i18n-sync": {
+      "path": "skills/i18n-sync",
+      "requires": [
+        "agent:i18n-agent"
+      ]
+    },
+    "skill:improve-your-skills": {
+      "path": "skills/improve-your-skills"
+    },
+    "skill:jira-story-to-tasks": {
+      "path": "skills/jira-story-to-tasks"
+    },
+    "skill:patch-security": {
+      "path": "skills/patch-security",
+      "requires": [
+        "agent:sec-patch-agent"
+      ],
+      "recommends": [
+        "skill:dependency-audit"
+      ]
+    },
+    "skill:prd-to-tasks": {
+      "path": "skills/prd-to-tasks",
+      "requires": [
+        "agent:architect"
+      ],
+      "recommends": [
+        "skill:task-planner",
+        "skill:code-gen",
+        "skill:fix-issue"
+      ]
+    },
+    "skill:refactor-code": {
+      "path": "skills/refactor-code",
+      "requires": [
+        "agent:refactor-agent"
+      ]
+    },
+    "skill:review-code": {
+      "path": "skills/review-code",
+      "requires": [
+        "agent:lite-reviewer",
+        "agent:code-quality-reviewer",
+        "agent:documentation-accuracy-reviewer",
+        "agent:performance-reviewer",
+        "agent:security-code-reviewer",
+        "agent:test-coverage-reviewer",
+        "agent:infra-cicd-reviewer",
+        "shared:pr-review-workflow",
+        "shared:review-calibration"
+      ],
+      "recommends": [
+        "skill:task-planner"
+      ]
+    },
+    "skill:scaffold-feature": {
+      "path": "skills/scaffold-feature",
+      "requires": [
+        "agent:scaffolder-agent",
+        "shared:stack-detection"
+      ],
+      "recommends": [
+        "skill:clean-code-audit",
+        "command:project-wiki"
+      ]
+    },
+    "skill:task-planner": {
+      "path": "skills/task-planner",
+      "requires": [
+        "agent:architect"
+      ]
+    },
+    "skill:tdd": {
+      "path": "skills/tdd",
+      "requires": [
+        "agent:architect",
+        "shared:stack-detection"
+      ]
+    },
+    "agent:architect": {
+      "path": "agents/architect.md",
+      "requires": [
+        "hook:validate-memory-write"
+      ]
+    },
+    "agent:clean-code-auditor": {
+      "path": "agents/clean-code-auditor.md",
+      "requires": [
+        "hook:validate-memory-write"
+      ]
+    },
+    "agent:code-gen-agent": {
+      "path": "agents/code-gen-agent.md"
+    },
+    "agent:code-quality-reviewer": {
+      "path": "agents/code-quality-reviewer.md",
+      "requires": [
+        "hook:validate-memory-write",
+        "shared:review-calibration"
+      ]
+    },
+    "agent:db-query-analyzer": {
+      "path": "agents/db-query-analyzer.md",
+      "requires": [
+        "hook:validate-memory-write"
+      ]
+    },
+    "agent:db-query-reviewer": {
+      "path": "agents/db-query-reviewer.md",
+      "requires": [
+        "hook:validate-memory-write"
+      ]
+    },
+    "agent:db-schema-reviewer": {
+      "path": "agents/db-schema-reviewer.md",
+      "requires": [
+        "hook:validate-memory-write"
+      ]
+    },
+    "agent:devops-agent": {
+      "path": "agents/devops-agent.md",
+      "requires": [
+        "hook:validate-memory-write"
+      ]
+    },
+    "agent:doc-writer-agent": {
+      "path": "agents/doc-writer-agent.md"
+    },
+    "agent:documentation-accuracy-reviewer": {
+      "path": "agents/documentation-accuracy-reviewer.md",
+      "requires": [
+        "shared:review-calibration"
+      ]
+    },
+    "agent:eval-auditor": {
+      "path": "agents/eval-auditor.md"
+    },
+    "agent:eval-planner": {
+      "path": "agents/eval-planner.md"
+    },
+    "agent:i18n-agent": {
+      "path": "agents/i18n-agent.md"
+    },
+    "agent:infra-cicd-reviewer": {
+      "path": "agents/infra-cicd-reviewer.md",
+      "requires": [
+        "hook:validate-memory-write",
+        "shared:review-calibration"
+      ]
+    },
+    "agent:lite-reviewer": {
+      "path": "agents/lite-reviewer.md"
+    },
+    "agent:performance-reviewer": {
+      "path": "agents/performance-reviewer.md",
+      "requires": [
+        "hook:validate-memory-write",
+        "shared:review-calibration"
+      ]
+    },
+    "agent:refactor-agent": {
+      "path": "agents/refactor-agent.md",
+      "requires": [
+        "skill:clean-code-audit"
+      ]
+    },
+    "agent:scaffolder-agent": {
+      "path": "agents/scaffolder-agent.md"
+    },
+    "agent:sec-patch-agent": {
+      "path": "agents/sec-patch-agent.md"
+    },
+    "agent:security-code-reviewer": {
+      "path": "agents/security-code-reviewer.md",
+      "requires": [
+        "shared:review-calibration"
+      ]
+    },
+    "agent:test-coverage-reviewer": {
+      "path": "agents/test-coverage-reviewer.md",
+      "requires": [
+        "shared:review-calibration"
+      ]
+    },
+    "agent:wiki-agent": {
+      "path": "agents/wiki-agent.md"
+    },
+    "command:address-pr-comments": {
+      "path": "commands/address-pr-comments.md",
+      "recommends": [
+        "skill:code-gen",
+        "command:pull-request"
+      ]
+    },
+    "command:generate-rca": {
+      "path": "commands/generate-rca.md"
+    },
+    "command:git-hygiene-sweep": {
+      "path": "commands/git-hygiene-sweep.md"
+    },
+    "command:project-wiki": {
+      "path": "commands/project-wiki.md",
+      "requires": [
+        "agent:wiki-agent"
+      ]
+    },
+    "command:pull-request": {
+      "path": "commands/pull-request.md"
+    },
+    "command:token-usage": {
+      "path": "commands/token-usage.md",
+      "requires": [
+        "hook:token-usage-tracker"
+      ]
+    },
+    "rule:angular": {
+      "path": "rules/claude/angular.md"
+    },
+    "rule:api-conventions": {
+      "path": "rules/claude/api-conventions.md"
+    },
+    "rule:clean-code": {
+      "path": "rules/claude/clean-code.md"
+    },
+    "rule:csharp": {
+      "path": "rules/claude/csharp.md"
+    },
+    "rule:data-integrity": {
+      "path": "rules/claude/data-integrity.md"
+    },
+    "rule:documentation": {
+      "path": "rules/claude/documentation.md"
+    },
+    "rule:express": {
+      "path": "rules/claude/express.md"
+    },
+    "rule:go": {
+      "path": "rules/claude/go.md"
+    },
+    "rule:infra-cicd": {
+      "path": "rules/claude/infra-cicd.md"
+    },
+    "rule:java": {
+      "path": "rules/claude/java.md"
+    },
+    "rule:javascript": {
+      "path": "rules/claude/javascript.md"
+    },
+    "rule:nextjs": {
+      "path": "rules/claude/nextjs.md"
+    },
+    "rule:node": {
+      "path": "rules/claude/node.md"
+    },
+    "rule:performance": {
+      "path": "rules/claude/performance.md"
+    },
+    "rule:php": {
+      "path": "rules/claude/php.md"
+    },
+    "rule:prisma": {
+      "path": "rules/claude/prisma.md"
+    },
+    "rule:python": {
+      "path": "rules/claude/python.md"
+    },
+    "rule:react": {
+      "path": "rules/claude/react.md"
+    },
+    "rule:rust": {
+      "path": "rules/claude/rust.md"
+    },
+    "rule:security": {
+      "path": "rules/claude/security.md"
+    },
+    "rule:svelte": {
+      "path": "rules/claude/svelte.md"
+    },
+    "rule:terraform": {
+      "path": "rules/claude/terraform.md"
+    },
+    "rule:testing": {
+      "path": "rules/claude/testing.md"
+    },
+    "rule:typescript": {
+      "path": "rules/claude/typescript.md"
+    },
+    "rule:vue": {
+      "path": "rules/claude/vue.md"
+    },
+    "shared:pr-review-workflow": {
+      "path": "skills/shared/pr-review-workflow.md"
+    },
+    "shared:review-calibration": {
+      "path": "skills/shared/review-calibration.md"
+    },
+    "shared:stack-detection": {
+      "path": "skills/shared/stack-detection.md"
+    },
+    "hook:branch-protection": {
+      "path": "hooks/branch-protection.sh",
+      "description": "Blocks destructive Git commands (needs bash)",
+      "register": {
+        "event": "PreToolUse",
+        "matcher": "Bash",
+        "timeout": 10
+      }
+    },
+    "hook:lint-on-save": {
+      "path": "hooks/lint-on-save.mjs",
+      "description": "Runs the project's own linter and formatter",
+      "register": {
+        "event": "PostToolUse",
+        "matcher": "Write|Edit",
+        "timeout": 60
+      }
+    },
+    "hook:security-scan": {
+      "path": "hooks/security-scan.mjs",
+      "description": "Warns about secrets and unsafe code patterns in edits",
+      "register": {
+        "event": "PreToolUse",
+        "matcher": "Write|Edit",
+        "timeout": 10
+      }
+    },
+    "hook:token-usage-tracker": {
+      "path": "hooks/token-usage-tracker.mjs",
+      "description": "Logs token use of each agent run",
+      "register": {
+        "event": "PostToolUse",
+        "matcher": "Agent",
+        "timeout": 30
+      }
+    },
+    "hook:typecheck": {
+      "path": "hooks/typecheck.mjs",
+      "description": "Runs the project's own type checker",
+      "register": {
+        "event": "PostToolUse",
+        "matcher": "Write|Edit",
+        "timeout": 90
+      }
+    },
+    "hook:validate-memory-write": {
+      "path": "hooks/validate-memory-write.mjs",
+      "description": "Limits where reviewer agents can write (used by agents)"
+    }
+  }
+}
