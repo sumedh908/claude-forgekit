@@ -41,7 +41,7 @@ npx github:sumedh908/claude-forgekit
 **Step 4.** Choose one of the two options:
 
 - **Everything (recommended):** all components.
-- **Custom install:** pick from a list. Use the arrow keys to move, Space to select and Enter to confirm. Rules that match your project are preselected, and anything a component needs is added for you.
+- **Custom install:** pick skills, commands, agents, rules and hooks, one step each. Use the arrow keys to move, Space to select and Enter to confirm. Already ticked: rules that match your project, what you installed before, and anything your earlier picks need. What a component needs is installed even if you untick it.
 
 **Step 5.** Read the list of files and hooks, then confirm. Hooks are commands that Claude Code runs on your machine.
 
@@ -136,7 +136,7 @@ Hooks run on their own once installed. `lint-on-save` and `typecheck` run your p
 | `token-usage-tracker.mjs`   | PostToolUse (Agent)       | Log each agent run's token use (estimate fallback)  |
 | `validate-memory-write.mjs` | PreToolUse (agent level)  | Limit where reviewer agents can write               |
 
-To turn a hook off, delete its entry from `.claude/settings.json`. Running the installer again with that hook selected adds it back.
+To turn a hook off, run Custom install again and untick it: its entry leaves `.claude/settings.json` and its script is removed (an edited script is kept). A hook that an installed component needs stays. You can also delete the entry by hand. Running the installer again with that hook selected adds it back.
 
 > **Limitation:** do not rely on `security-scan` to stop secrets. It only warns, and it does not check the new content of files written with the `Write` tool.
 
@@ -152,7 +152,7 @@ Run the installer again with the same choice. Files you have not edited are upda
 npx github:sumedh908/claude-forgekit#<tag-or-commit> --all
 ```
 
-To replace your edits with the kit's version, add `--force`. Your copies are saved in `.claude/forgekit-backup/`. Updating does not remove components that were dropped from your selection or from the kit; uninstall first for a clean set.
+To replace your edits with the kit's version, add `--force`. Your copies are saved in `.claude/forgekit-backup/`. Updating does not remove components that were dropped from your selection or from the kit, except hooks you untick in Custom install; uninstall first for a clean set.
 
 ### Remove
 

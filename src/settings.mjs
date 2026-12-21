@@ -65,6 +65,15 @@ function withoutCommand(groups, command) {
 
 /**
  * @param {object} settings parsed settings.json, not modified
+ * @param {string} event
+ * @param {string} command
+ * @returns {boolean} whether the command is registered for the event
+ */
+export const isRegistered = (settings, event, command) =>
+  hasCommand(settings.hooks?.[event] ?? [], command);
+
+/**
+ * @param {object} settings parsed settings.json, not modified
  * @param {{event: string, command: string}[]} recorded entries the installer added
  * @returns {object} settings without those entries, everything else kept
  */

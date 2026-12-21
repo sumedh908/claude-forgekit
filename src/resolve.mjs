@@ -1,4 +1,4 @@
-import { nameOf } from './manifest.mjs';
+import { nameOf, typeOf } from './manifest.mjs';
 
 /**
  * Turns user input such as `review-code` or `agent:architect` into component ids.
@@ -36,6 +36,30 @@ export function resolveDependencies(manifest, selected) {
     }
   }
   return resolved;
+}
+
+/**
+ * One step of the custom install: every component of a type, with what earlier
+ * picks require and what was preselected already ticked.
+ * @param {object} manifest validated manifest
+ * @param {string} type component type
+ * @param {string[]} chosen ids picked in earlier steps
+ * @param {string[]} preselected ids ticked at the start, such as installed ones
+ * @returns {{options: object[], initialValues: string[]}}
+ */
+export function stepChoices(manifest, type, chosen, preselected) {
+  const required = resolveDependencies(manifest, chosen);
+  const options = Object.keys(manifest.components)
+    .filter((id) => typeOf(id) === type)
+    .map((id) => {
+      const by = required.get(id);
+      const notes = [by && `needed by ${nameOf(by)}`, manifest.components[id].description];
+      return { value: id, label: nameOf(id), hint: notes.filter(Boolean).join('; ') || undefined };
+    });
+  const initialValues = options
+    .map(({ value }) => value)
+    .filter((id) => required.has(id) || preselected.includes(id));
+  return { options, initialValues };
 }
 
 /**

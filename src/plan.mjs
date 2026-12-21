@@ -2,6 +2,8 @@ import { lstat, readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { hashOf, readIfExists } from './fs-safe.mjs';
 import { LOCK_PATH, readLock, toJson } from './lock.mjs';
+import { typeOf } from './manifest.mjs';
+import { resolveDependencies } from './resolve.mjs';
 import { addHooks, hookCommand, parseSettings, removeHooks, SETTINGS_PATH } from './settings.mjs';
 
 const BACKUP_DIR = '.claude/forgekit-backup';
@@ -58,25 +60,75 @@ function wantedHooks(manifest, ids) {
     .map(({ path, register }) => ({ ...register, command: hookCommand(path) }));
 }
 
-async function settingsChange(projectRoot, wanted, stamp) {
+/** A settings.json we created and have emptied is deleted rather than left as `{}`. */
+function settingsContent(settings, lock) {
+  const isEmptyAndOurs = lock?.createdSettings && !Object.keys(settings).length;
+  return isEmptyAndOurs ? null : toJson(settings);
+}
+
+/** Appends the wanted hooks and takes out the removed ones, leaving all other settings alone. */
+async function settingsChange(projectRoot, { wanted, removed, lock, stamp }) {
   const unchanged = { writes: [], added: [], isCreated: false };
-  if (!wanted.length) return unchanged;
+  if (!wanted.length && !removed.length) return unchanged;
   const current = await readIfExists(projectRoot, SETTINGS_PATH);
-  const { settings, added } = addHooks(parseSettings(current), wanted);
-  if (!added.length) return unchanged;
-  const writes = [{ path: SETTINGS_PATH, content: toJson(settings) }];
+  const before = parseSettings(current);
+  const { settings, added } = addHooks(removeHooks(before, removed), wanted);
+  if (toJson(settings) === toJson(before)) return unchanged;
+  const writes = [{ path: SETTINGS_PATH, content: settingsContent(settings, lock) }];
   if (current !== null) writes.push({ path: `${BACKUP_DIR}/${stamp}/settings.json`, content: current });
   return { writes, added, isCreated: current === null };
 }
 
-function nextLock({ lock, version }, installed, files, settings) {
+/** Deletes the installed files that are unchanged and reports the edited ones. */
+async function removals(projectRoot, entries) {
+  const writes = [];
+  const kept = [];
+  for (const [key, hash] of entries) {
+    const path = `.claude/${key}`;
+    const current = await readIfExists(projectRoot, path);
+    if (current === null) continue;
+    if (hashOf(current) === hash) writes.push({ path, content: null });
+    else kept.push(path);
+  }
+  return { writes, kept };
+}
+
+/**
+ * Splits the installed hooks that were not picked into those to remove and those
+ * another component still needs.
+ */
+function unpickedHooks(manifest, lock, ids) {
+  const installed = (lock?.components ?? []).filter((id) => Object.hasOwn(manifest.components, id));
+  const staying = installed.filter((id) => typeOf(id) !== 'hook');
+  const required = resolveDependencies(manifest, [...ids, ...staying]);
+  const unpicked = installed.filter((id) => typeOf(id) === 'hook' && !ids.includes(id));
+  return {
+    removed: unpicked.filter((id) => !required.has(id)),
+    kept: new Map(unpicked.filter((id) => required.has(id)).map((id) => [id, required.get(id)])),
+  };
+}
+
+/** What removing these hooks means for files, settings entries and the lock. */
+function hookRemoval(manifest, lock, ids) {
+  const components = ids.map((id) => manifest.components[id]);
+  const commands = new Set(components.map(({ path }) => hookCommand(path)));
+  return {
+    ids: new Set(ids),
+    keys: new Set(components.map(({ path }) => installPath(path))),
+    hooks: (lock?.hooks ?? []).filter((hook) => commands.has(hook.command)),
+  };
+}
+
+function nextLock({ lock, version }, { installed, files, settings, removal }) {
   const tracked = files.filter((file) => file.action !== 'keep' || lock?.files[file.key]);
-  const hooks = [...(lock?.hooks ?? []), ...settings.added];
+  const hashes = { ...lock?.files, ...Object.fromEntries(tracked.map((file) => [file.key, file.hash])) };
+  const hooks = [...(lock?.hooks ?? []).filter((hook) => !removal.hooks.includes(hook)), ...settings.added];
+  const components = new Set([...(lock?.components ?? []), ...installed]);
   return {
     schemaVersion: 1,
     version,
-    components: [...new Set([...(lock?.components ?? []), ...installed])].sort(),
-    files: { ...lock?.files, ...Object.fromEntries(tracked.map((file) => [file.key, file.hash])) },
+    components: [...components].filter((id) => !removal.ids.has(id)).sort(),
+    files: Object.fromEntries(Object.entries(hashes).filter(([key]) => !removal.keys.has(key))),
     hooks: [...new Map(hooks.map((hook) => [`${hook.event} ${hook.command}`, hook])).values()],
     createdSettings: settings.isCreated || (lock?.createdSettings ?? false),
   };
@@ -117,11 +169,13 @@ async function lockWrites(projectRoot, lock) {
  * @param {string} options.version package version
  * @param {string} options.stamp folder name for backups
  * @param {boolean} [options.force] overwrite differing files after backing them up
- * @returns {Promise<{writes: object[], installed: string[], skipped: Map<string, string>, hooks: object[]}>}
+ * @param {boolean} [options.pruneHooks] remove installed hooks that are not in `ids`
+ * @returns {Promise<{writes: object[], installed: string[], skipped: Map<string, string>,
+ *   hooks: object[], keptHooks: Map<string, string>, keptFiles: string[]}>}
  * @throws {Error} when the target has a link in the way, or unreadable settings or lock file
  */
 export async function planInstall(options) {
-  const { baseDir, projectRoot, manifest, ids, stamp, version, force = false } = options;
+  const { baseDir, projectRoot, manifest, ids, stamp, version, force = false, pruneHooks = false } = options;
   const lock = await readLock(projectRoot);
   const context = { baseDir, projectRoot, owned: lock?.files ?? {}, force };
   const components = await readComponents(context, manifest, ids);
@@ -129,12 +183,18 @@ export async function planInstall(options) {
   const accepted = components.filter(({ id }) => !skipped.has(id));
   const installed = accepted.map(({ id }) => id);
   const files = accepted.flatMap((component) => component.files);
-  const settings = await settingsChange(projectRoot, wantedHooks(manifest, installed), stamp);
-  const writes = [...fileWrites(files, stamp), ...settings.writes];
-  if (installed.length) {
-    writes.push(...(await lockWrites(projectRoot, nextLock({ lock, version }, installed, files, settings))));
+  const unpicked = pruneHooks ? unpickedHooks(manifest, lock, ids) : { removed: [], kept: new Map() };
+  const removal = hookRemoval(manifest, lock, unpicked.removed);
+  const wanted = wantedHooks(manifest, installed);
+  const settings = await settingsChange(projectRoot, { wanted, removed: removal.hooks, lock, stamp });
+  const owned = Object.entries(lock?.files ?? {}).filter(([key]) => removal.keys.has(key));
+  const deleted = await removals(projectRoot, owned);
+  const writes = [...fileWrites(files, stamp), ...deleted.writes, ...settings.writes];
+  if (installed.length || removal.ids.size) {
+    const next = nextLock({ lock, version }, { installed, files, settings, removal });
+    writes.push(...(await lockWrites(projectRoot, next)));
   }
-  return { writes, installed, skipped, hooks: settings.added };
+  return { writes, installed, skipped, hooks: settings.added, keptHooks: unpicked.kept, keptFiles: deleted.kept };
 }
 
 async function settingsRemoval(projectRoot, lock) {
@@ -143,8 +203,7 @@ async function settingsRemoval(projectRoot, lock) {
   const settings = parseSettings(current);
   const next = removeHooks(settings, lock.hooks);
   if (toJson(next) === toJson(settings)) return [];
-  const isEmptyAndOurs = lock.createdSettings && !Object.keys(next).length;
-  return [{ path: SETTINGS_PATH, content: isEmptyAndOurs ? null : toJson(next) }];
+  return [{ path: SETTINGS_PATH, content: settingsContent(next, lock) }];
 }
 
 /**
@@ -155,15 +214,7 @@ async function settingsRemoval(projectRoot, lock) {
 export async function planUninstall({ projectRoot }) {
   const lock = await readLock(projectRoot);
   if (!lock) return null;
-  const writes = [];
-  const kept = [];
-  for (const [key, hash] of Object.entries(lock.files)) {
-    const path = `.claude/${key}`;
-    const current = await readIfExists(projectRoot, path);
-    if (current === null) continue;
-    if (hashOf(current) === hash) writes.push({ path, content: null });
-    else kept.push(path);
-  }
+  const { writes, kept } = await removals(projectRoot, Object.entries(lock.files));
   writes.push(...(await settingsRemoval(projectRoot, lock)), { path: LOCK_PATH, content: null });
   return { writes, kept };
 }
