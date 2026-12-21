@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { applyWrites } from './apply.mjs';
 import { run } from './cli.mjs';
+import { hashOf } from './fs-safe.mjs';
 
 let project;
 let output;
@@ -68,6 +69,19 @@ describe('install', () => {
     await forgekit('--all', '--yes');
 
     assert.ok(output.includes('\nNothing to change.'));
+  });
+
+  it('updates a file it installed that has not been edited since', async () => {
+    await forgekit('--select', 'rule:go', '--yes');
+    const lock = await readJson('.claude/forgekit-lock.json');
+    // Stands for an earlier version of the kit: the file and its recorded hash agree
+    lock.files['rules/go.md'] = hashOf(Buffer.from('older version'));
+    await put('.claude/forgekit-lock.json', JSON.stringify(lock));
+    await put('.claude/rules/go.md', 'older version');
+
+    await forgekit('--select', 'rule:go', '--yes');
+
+    assert.match(await read('.claude/rules/go.md'), /Go/);
   });
 
   it('writes nothing on a dry run', async () => {
