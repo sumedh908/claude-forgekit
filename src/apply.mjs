@@ -28,11 +28,34 @@ async function writeOne(projectRoot, { path, content }) {
   await writeFile(destination, content, { flag: 'wx' });
 }
 
+async function isAsBefore(projectRoot, { path, content }) {
+  // A path that cannot be read counts as not restored
+  const current = await readIfExists(projectRoot, path).catch(() => undefined);
+  return content === null ? current === null : Boolean(current?.equals(content));
+}
+
+/**
+ * Undoes one write at a time, newest first: together, one could remove a folder another is writing into.
+ * @returns {Promise<string[]>} paths that could not be put back
+ */
+async function restore(projectRoot, undo) {
+  const failed = [];
+  for (const write of [...undo].reverse()) {
+    try {
+      await writeOne(projectRoot, write);
+    } catch {
+      if (!(await isAsBefore(projectRoot, write))) failed.push(write.path);
+    }
+  }
+  return failed;
+}
+
 /**
  * Applies planned writes. If one fails, the earlier ones are undone.
  * @param {string} projectRoot resolved target project folder
  * @param {{path: string, content: Buffer|string|null}[]} writes
- * @throws {Error} the original failure, after restoring what was there before
+ * @throws {Error} the original failure, after restoring what was there before. When a restore
+ *   fails too, an error that names those files, with the original as its cause.
  */
 export async function applyWrites(projectRoot, writes) {
   const undo = [];
@@ -43,8 +66,9 @@ export async function applyWrites(projectRoot, writes) {
       await writeOne(projectRoot, write);
     }
   } catch (error) {
-    // The write that failed may have left nothing to restore, so keep undoing the rest
-    await Promise.allSettled(undo.reverse().map((write) => writeOne(projectRoot, write)));
-    throw error;
+    const failed = await restore(projectRoot, undo);
+    if (!failed.length) throw error;
+    const message = `${error.message}\nCould not restore, check these files: ${failed.join(', ')}`;
+    throw new Error(message, { cause: error });
   }
 }

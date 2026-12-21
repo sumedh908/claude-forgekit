@@ -11,6 +11,8 @@ import { loadManifest } from './manifest.mjs';
 import { planInstall } from './plan.mjs';
 import { resolveDependencies } from './resolve.mjs';
 
+const SCAN_COMMAND = 'node "${CLAUDE_PROJECT_DIR}/.claude/hooks/security-scan.mjs"';
+
 let project;
 let output;
 
@@ -186,6 +188,38 @@ describe('uninstall', () => {
     await assert.rejects(forgekit('uninstall', '--yes'), /unexpected content/);
     assert.equal(await read('outside.txt'), 'keep');
   });
+
+  for (const flags of [['--select', 'rule:go'], ['--all'], ['--force']]) {
+    it(`refuses ${flags[0]} instead of removing everything`, async () => {
+      await forgekit('--all', '--yes');
+
+      await assert.rejects(forgekit('uninstall', ...flags, '--yes'), /only to install/);
+      assert.match(await read('.claude/rules/go.md'), /Go/);
+    });
+  }
+
+  it('rejects a lock file without a files object', async () => {
+    await put('.claude/forgekit-lock.json', JSON.stringify({ schemaVersion: 1, components: [], hooks: [] }));
+
+    await assert.rejects(forgekit('uninstall', '--yes'), /unexpected content/);
+  });
+
+  for (const settingsFile of ['settings.json', 'settings.local.json']) {
+    it(`keeps a hook script that your own entry in ${settingsFile} runs`, async () => {
+      const entry = { matcher: 'Write', hooks: [{ type: 'command', command: SCAN_COMMAND }] };
+      await put(`.claude/${settingsFile}`, JSON.stringify({ hooks: { PreToolUse: [entry] } }));
+      await forgekit('--select', 'hook:security-scan', '--yes');
+      // Without a lock entry for it, the installer must treat the registration as yours
+      const lock = await readJson('.claude/forgekit-lock.json');
+      await put('.claude/forgekit-lock.json', JSON.stringify({ ...lock, hooks: [] }));
+      output = [];
+
+      await forgekit('uninstall', '--yes');
+
+      assert.match(await read('.claude/hooks/security-scan.mjs'), /./);
+      assert.ok(output.some((line) => line.includes(`still run by .claude/${settingsFile}`)));
+    });
+  }
 });
 
 describe('install with pruneHooks', () => {
@@ -254,6 +288,47 @@ describe('install with pruneHooks', () => {
     await assert.rejects(settingsText(), { code: 'ENOENT' });
   });
 
+  it('keeps an unticked hook script that settings.local.json runs', async () => {
+    const entry = { matcher: 'Write', hooks: [{ type: 'command', command: SCAN_COMMAND }] };
+    await pick('hook:security-scan');
+    await put('.claude/settings.local.json', JSON.stringify({ hooks: { PreToolUse: [entry] } }));
+
+    const plan = await pick();
+
+    assert.deepStrictEqual([...plan.usedFiles], [['.claude/hooks/security-scan.mjs', '.claude/settings.local.json']]);
+    assert.match(await read('.claude/hooks/security-scan.mjs'), /./);
+  });
+
+  it('does not register a hook again that settings.local.json already runs', async () => {
+    const entry = { matcher: 'Write', hooks: [{ type: 'command', command: SCAN_COMMAND }] };
+    await put('.claude/settings.local.json', JSON.stringify({ hooks: { PreToolUse: [entry] } }));
+
+    await pick('hook:security-scan');
+
+    await assert.rejects(settingsText(), { code: 'ENOENT' });
+  });
+
+  it('still tracks an edited hook script that it kept', async () => {
+    await pick('hook:security-scan');
+    await put('.claude/hooks/security-scan.mjs', 'edited');
+
+    await pick();
+
+    const lock = await readJson('.claude/forgekit-lock.json');
+    assert.deepStrictEqual(Object.keys(lock.files), ['hooks/security-scan.mjs']);
+  });
+
+  it('leaves alone a settings.json you made after it deleted its own', async () => {
+    await pick('hook:security-scan');
+    await pick();
+    await put('.claude/settings.json', '{}');
+    await pick('hook:security-scan');
+
+    await forgekit('uninstall', '--yes');
+
+    assert.deepStrictEqual(await readJson('.claude/settings.json'), {});
+  });
+
   it('leaves unticked components other than hooks in place', async () => {
     await pick('rule:go');
 
@@ -268,6 +343,82 @@ describe('install with pruneHooks', () => {
     const plan = await pick('skill:tdd', 'hook:security-scan');
 
     assert.deepStrictEqual(plan.writes, []);
+  });
+});
+
+describe('upgrading a registered hook', () => {
+  /** Stands for an install made by a kit whose security-scan had another matcher and timeout. */
+  async function installOlder({ isRecorded = true } = {}) {
+    await forgekit('--select', 'hook:security-scan', '--yes');
+    const settings = await readJson('.claude/settings.json');
+    const lock = await readJson('.claude/forgekit-lock.json');
+    const [group] = settings.hooks.PreToolUse;
+    group.matcher = 'Write';
+    group.hooks[0].timeout = 5;
+    const { event, command } = lock.hooks[0];
+    lock.hooks = [isRecorded ? { event, command, matcher: 'Write', timeout: 5 } : { event, command }];
+    await put('.claude/settings.json', JSON.stringify(settings));
+    await put('.claude/forgekit-lock.json', JSON.stringify(lock));
+    output = [];
+    return settings;
+  }
+  const reinstall = () => forgekit('--select', 'hook:security-scan', '--yes');
+  const firstGroup = async () => (await readJson('.claude/settings.json')).hooks.PreToolUse[0];
+
+  it('updates the matcher and timeout it wrote', async () => {
+    await installOlder();
+
+    await reinstall();
+
+    const group = await firstGroup();
+    assert.equal(group.matcher, 'Write|Edit');
+    assert.equal(group.hooks[0].timeout, 10);
+    assert.ok(output.some((line) => line.includes('update PreToolUse')));
+  });
+
+  it('leaves a matcher and timeout you edited', async () => {
+    const settings = await installOlder();
+    settings.hooks.PreToolUse[0].matcher = 'Edit';
+    settings.hooks.PreToolUse[0].hooks[0].timeout = 99;
+    await put('.claude/settings.json', JSON.stringify(settings));
+
+    await reinstall();
+
+    const group = await firstGroup();
+    assert.equal(group.matcher, 'Edit');
+    assert.equal(group.hooks[0].timeout, 99);
+  });
+
+  it('keeps the matcher of a group you added a hook to', async () => {
+    const settings = await installOlder();
+    settings.hooks.PreToolUse[0].hooks.push({ type: 'command', command: 'echo mine' });
+    await put('.claude/settings.json', JSON.stringify(settings));
+
+    await reinstall();
+
+    const group = await firstGroup();
+    assert.equal(group.matcher, 'Write');
+    assert.equal(group.hooks[0].timeout, 10);
+  });
+
+  it('leaves an entry alone when the lock does not say what it wrote', async () => {
+    await installOlder({ isRecorded: false });
+
+    await reinstall();
+
+    assert.equal((await firstGroup()).matcher, 'Write');
+  });
+
+  it('records the matcher and timeout an older lock is missing', async () => {
+    await forgekit('--select', 'hook:security-scan', '--yes');
+    const lock = await readJson('.claude/forgekit-lock.json');
+    const { event, command } = lock.hooks[0];
+    await put('.claude/forgekit-lock.json', JSON.stringify({ ...lock, hooks: [{ event, command }] }));
+
+    await reinstall();
+
+    const [entry] = (await readJson('.claude/forgekit-lock.json')).hooks;
+    assert.deepStrictEqual(entry, { event, command, matcher: 'Write|Edit', timeout: 10 });
   });
 });
 
@@ -294,5 +445,21 @@ describe('applyWrites', () => {
     await assert.rejects(applyWrites(project, writes), Error);
     assert.equal(await read('a.txt'), 'before');
     assert.deepStrictEqual(await listAll(), ['a.txt', 'blocker']);
+  });
+
+  it('restores a removed file when the folder also holds a file it created', async () => {
+    await put('blocker', 'a file where a folder is needed');
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      await put('dir/old.txt', 'before');
+      const writes = [
+        { path: 'dir/old.txt', content: null },
+        { path: 'dir/new.txt', content: 'n' },
+        { path: 'blocker/c.txt', content: 'c' },
+      ];
+
+      await assert.rejects(applyWrites(project, writes), Error);
+      assert.equal(await read('dir/old.txt'), 'before');
+      await rm(join(project, 'dir'), { recursive: true });
+    }
   });
 });

@@ -1,5 +1,5 @@
 import { readIfExists } from './fs-safe.mjs';
-import { HOOK_COMMAND_PATTERN } from './settings.mjs';
+import { HOOK_COMMAND_PATTERN, isObject } from './settings.mjs';
 
 export const LOCK_PATH = '.claude/forgekit-lock.json';
 
@@ -10,7 +10,8 @@ function isValidLock(lock) {
   return (
     lock?.schemaVersion === 1 &&
     Array.isArray(lock.components) &&
-    Object.entries(lock.files ?? {}).every(([path, hash]) => FILE_PATTERN.test(path) && HASH_PATTERN.test(hash)) &&
+    isObject(lock.files) &&
+    Object.entries(lock.files).every(([path, hash]) => FILE_PATTERN.test(path) && HASH_PATTERN.test(hash)) &&
     Array.isArray(lock.hooks) &&
     lock.hooks.every((hook) => HOOK_COMMAND_PATTERN.test(hook?.command))
   );
