@@ -24,7 +24,7 @@ hooks:
     - matcher: 'Write|Edit'
       hooks:
         - type: command
-          command: 'node ${CLAUDE_PROJECT_DIR}/.claude/hooks/validate-memory-write.mjs'
+          command: 'node "${CLAUDE_PROJECT_DIR}/.claude/hooks/validate-memory-write.mjs"'
           timeout: 5
 ---
 
