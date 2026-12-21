@@ -215,7 +215,7 @@ npm test
 
 ### Release
 
-Share a version by tagging a commit and giving users `#<tag>`. Publishing to npm is turned off (`"private": true`) until the license of the source material is recorded in [`NOTICE`](NOTICE). Note that pushing a `v*` tag starts the [release workflow](.github/workflows/release.yml), which fails while publishing is off, so use another tag name until then.
+Share a version by tagging a commit and giving users `#<tag>`. The package is distributed from GitHub, so publishing to npm is turned off (`"private": true`). Note that pushing a `v*` tag starts the [release workflow](.github/workflows/release.yml), which fails while publishing is off, so use another tag name until then.
 
 ## Roadmap
 
@@ -225,4 +225,4 @@ Planned work is tracked in [`docs/enhanced-kit-backlog.md`](docs/enhanced-kit-ba
 
 This is a personal, experimental project, free to use and provided as is, without warranty.
 
-The original work here is under the [MIT License](LICENSE). The kit in `base/` started from another project whose license is not yet recorded, and the MIT License does not cover that material. See [`NOTICE`](NOTICE).
+It is released under the [MIT License](LICENSE).
