@@ -144,6 +144,22 @@ describe('install', () => {
     await rm(outside, { recursive: true, force: true });
   });
 
+  it('git-ignores the local files in a .gitignore under .claude', async () => {
+    await forgekit('--select', 'rule:go', '--yes');
+
+    assert.match(await read('.claude/.gitignore'), /^\/forgekit-backup\/\n\/logs\/\n\/settings\.local\.json$/m);
+  });
+
+  it('adds to your .gitignore after backing it up, even with --force', async () => {
+    await put('.claude/.gitignore', 'mine\n');
+
+    await forgekit('--select', 'rule:go', '--yes', '--force');
+
+    const [stamp] = await readdir(join(project, '.claude/forgekit-backup'));
+    assert.equal(await read(`.claude/forgekit-backup/${stamp}/.gitignore`), 'mine\n');
+    assert.match(await read('.claude/.gitignore'), /^mine\n\/forgekit-backup\/\n/);
+  });
+
   it('needs --yes without a terminal', async () => {
     await assert.rejects(forgekit('--all'), /--yes/);
   });
@@ -167,6 +183,15 @@ describe('uninstall', () => {
 
     assert.equal(await read('.claude/rules/go.md'), 'edited');
     assert.deepStrictEqual(await readJson('.claude/settings.json'), { model: 'x' });
+  });
+
+  it('keeps the .gitignore while a backup it hides is left', async () => {
+    await put('.claude/agents/architect.md', 'mine');
+    await forgekit('--select', 'agent:architect', '--yes', '--force');
+
+    await forgekit('uninstall', '--yes');
+
+    assert.match(await read('.claude/.gitignore'), /forgekit-backup/);
   });
 
   it('treats a CRLF checkout as unchanged', async () => {

@@ -1,6 +1,7 @@
 import { lstat, readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { hashOf, readIfExists } from './fs-safe.mjs';
+import { IGNORE_PATH, isGeneratedIgnore, LOCAL_PATHS, withIgnoreEntries } from './gitignore.mjs';
 import { LOCK_PATH, readLock, toJson } from './lock.mjs';
 import { typeOf } from './manifest.mjs';
 import { resolveDependencies } from './resolve.mjs';
@@ -193,6 +194,33 @@ async function readComponents(context, manifest, ids) {
   );
 }
 
+/** Keeps backups, logs and personal settings out of Git, backing up a file it adds to. */
+async function ignoreWrites(projectRoot, stamp) {
+  const current = await readIfExists(projectRoot, IGNORE_PATH);
+  const content = withIgnoreEntries(current);
+  if (content === null) return [];
+  const write = { path: IGNORE_PATH, content };
+  return current === null ? [write] : [{ path: `${BACKUP_DIR}/${stamp}/.gitignore`, content: current }, write];
+}
+
+async function isPresent(path) {
+  try {
+    await lstat(path);
+    return true;
+  } catch (error) {
+    if (error.code === 'ENOENT') return false;
+    throw error;
+  }
+}
+
+/** Removes the `.gitignore` the installer created, once nothing it hides is left. */
+async function ignoreRemovals(projectRoot) {
+  const current = await readIfExists(projectRoot, IGNORE_PATH);
+  if (current === null || !isGeneratedIgnore(current)) return [];
+  const left = await Promise.all(LOCAL_PATHS.map((path) => isPresent(join(projectRoot, '.claude', path))));
+  return left.includes(true) ? [] : [{ path: IGNORE_PATH, content: null }];
+}
+
 async function lockWrites(projectRoot, lock) {
   const content = toJson(lock);
   const current = await readIfExists(projectRoot, LOCK_PATH);
@@ -232,6 +260,7 @@ export async function planInstall(options) {
   const owned = Object.entries(lock?.files ?? {}).filter(([key]) => removal.keys.has(key));
   const deleted = await removals(projectRoot, owned, { settings: settings.settings, local: read.local });
   const writes = [...fileWrites(files, stamp), ...deleted.writes, ...settings.writes];
+  if (installed.length) writes.push(...(await ignoreWrites(projectRoot, stamp)));
   if (installed.length || removal.ids.size) {
     const next = nextLock({ lock, version }, { installed, files, settings, removal, deleted });
     writes.push(...(await lockWrites(projectRoot, next)));
@@ -266,6 +295,6 @@ export async function planUninstall({ projectRoot }) {
   if (current !== null && toJson(settings) !== toJson(shared)) {
     writes.push({ path: SETTINGS_PATH, content: settingsContent(settings, lock) });
   }
-  writes.push({ path: LOCK_PATH, content: null });
+  writes.push(...(await ignoreRemovals(projectRoot)), { path: LOCK_PATH, content: null });
   return { writes, kept, used };
 }

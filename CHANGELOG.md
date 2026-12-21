@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.1.0-beta.2] - 2026-12-21
+
+### Added
+
+- The installer git-ignores backups, logs and `settings.local.json` in `.claude/.gitignore`.
+
 ## [0.1.0-beta.1] - 2026-12-21
 
 ### Added

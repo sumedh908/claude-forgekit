@@ -83,14 +83,9 @@ If a short name matches more than one component, use the full name, such as `ski
 | `settings.json`                             | Hook registrations, added next to your settings   |
 | `forgekit-lock.json`                        | What was installed. Do not edit it                |
 | `forgekit-backup/`                          | Copies of anything that was overwritten or merged |
+| `.gitignore`                                | Keeps the local files out of Git                  |
 
-**Step 2.** Commit `.claude/` to share the kit with your team. Leave out the local files by adding these to `.gitignore`:
-
-```gitignore
-.claude/forgekit-backup/
-.claude/logs/
-.claude/settings.local.json
-```
+**Step 2.** Commit `.claude/` to share the kit with your team. The installer keeps the local files out of the commit: it lists `forgekit-backup/`, `logs/` and `settings.local.json` in `.claude/.gitignore`. If you already have that file, only the missing lines are added.
 
 **Step 3.** Start a new Claude Code session in the project, type `/` and check that the kit's commands, such as `/review-code`, are listed.
 
@@ -162,7 +157,7 @@ Updating also moves a hook's matcher and timeout in `settings.json` to the kit's
 npx github:sumedh908/claude-forgekit uninstall
 ```
 
-This removes the unedited files and the hook entries that the installer added. Edited files, backups and logs stay, as does any hook script that an entry you added to `settings.json` or `settings.local.json` still runs.
+This removes the unedited files and the hook entries that the installer added. Edited files, backups and logs stay, with the `.claude/.gitignore` that hides them, as does any hook script that an entry you added to `settings.json` or `settings.local.json` still runs.
 
 ## 7. Troubleshooting
 
