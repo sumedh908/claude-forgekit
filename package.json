@@ -3,7 +3,7 @@
   "version": "0.1.0-beta.0",
   "description": "Install Claude Code skills, agents, commands, rules and hooks into a project",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "bin": {
     "claude-forgekit": "bin/forgekit.mjs"
@@ -13,6 +13,7 @@
     "src/",
     "base/",
     "manifest.json",
+    "NOTICE",
     "!**/*.test.mjs"
   ],
   "engines": {

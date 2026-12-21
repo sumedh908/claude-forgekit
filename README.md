@@ -2,7 +2,7 @@
 
 A toolkit of skills, agents, commands, rules and hooks for [Claude Code](https://claude.com/claude-code). It turns engineering standards into workflows that the assistant follows, with guardrails that run automatically.
 
-It is plain Markdown and Node.js, with no build step.
+It is plain Markdown and Node.js, with no build step. This is a personal, experimental project: expect changes. See [License](#license).
 
 **Contents:** [Install](#1-before-you-start) · [Use](#4-use-the-kit) · [Update and remove](#6-update-or-remove) · [Troubleshooting](#7-troubleshooting) · [Contribute](#contributing)
 
@@ -215,8 +215,14 @@ npm test
 
 ### Release
 
-Share a version by tagging a commit and giving users `#<tag>`. Publishing to npm is turned off (`"private": true`) until the licence of the source material is settled. Note that pushing a `v*` tag starts the [release workflow](.github/workflows/release.yml), which fails while publishing is off, so use another tag name until then.
+Share a version by tagging a commit and giving users `#<tag>`. Publishing to npm is turned off (`"private": true`) until the license of the source material is recorded in [`NOTICE`](NOTICE). Note that pushing a `v*` tag starts the [release workflow](.github/workflows/release.yml), which fails while publishing is off, so use another tag name until then.
 
 ## Roadmap
 
 Planned work is tracked in [`docs/enhanced-kit-backlog.md`](docs/enhanced-kit-backlog.md).
+
+## License
+
+This is a personal, experimental project, free to use and provided as is, without warranty.
+
+The original work here is under the [MIT License](LICENSE). The kit in `base/` started from another project whose license is not yet recorded, and the MIT License does not cover that material. See [`NOTICE`](NOTICE).
