@@ -1,12 +1,13 @@
 # CLAUDE.md
 
-An AI dev kit: Claude Code skills, subagents, slash commands, path-scoped rules (Markdown) and Node hooks. No build step, no `package.json`.
+An AI dev kit: Claude Code skills, subagents, slash commands, path-scoped rules (Markdown) and Node hooks. No build step.
 
 ## Layout
 
 | Path                   | Contents                                                                                            |
 | ---------------------- | --------------------------------------------------------------------------------------------------- |
 | `base/`                | The product: `skills/`, `agents/`, `commands/`, `hooks/` (library in `hooks/lib/`), `rules/claude/` |
+| `bin/`, `src/`         | The `npx` installer. `manifest.json` lists every `base/` file and what it requires                 |
 | `docs/`                | Backlog for the enhanced kit (`enhanced-kit-backlog.md`)                                            |
 | `factory/`, `.claude/` | The software factory that builds this repo. Edit only when asked to work on the factory itself      |
 
@@ -14,7 +15,7 @@ An AI dev kit: Claude Code skills, subagents, slash commands, path-scoped rules 
 
 ## Commands
 
-Run tests from `base/` (Node 18 or later):
+Run installer and hook tests from the root with `npm test` (Node 22.12 or later). Hook tests alone, from `base/` (Node 18 or later):
 
 ```bash
 node --test hooks/*.test.mjs hooks/lib/*.test.mjs
