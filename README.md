@@ -176,46 +176,9 @@ This removes the unedited files and the hook entries that the installer added. E
 
 ## Contributing
 
-### Repository layout
-
-| Path                            | Contents                                                     |
-| ------------------------------- | ------------------------------------------------------------ |
-| [`base/`](base/)                | The kit: `skills/`, `agents/`, `commands/`, `hooks/`, `rules/claude/` |
-| [`manifest.json`](manifest.json) | Every component, what it requires, and hook registrations   |
-| `bin/`, `src/`                  | The installer and its tests                                  |
-| [`docs/`](docs/)                | The [backlog](docs/enhanced-kit-backlog.md)                  |
-| `factory/`, `.claude/`          | Tooling used to build this repository                        |
-
-### Set up and test
-
-```bash
-git clone https://github.com/sumedh908/claude-forgekit.git
-cd claude-forgekit
-npm ci --ignore-scripts
-npm test
-```
-
-### Add or change a component
-
-1. Add or edit the files under `base/`. Read [`CLAUDE.md`](CLAUDE.md) for the conventions.
-2. For a new component, add it to [`manifest.json`](manifest.json) under `<type>:<name>`, with its `path` relative to `base/`:
-
-   ```json
-   "skill:my-skill": { "path": "skills/my-skill", "requires": ["agent:my-agent"] }
-   ```
-
-   Use `requires` for what it cannot work without, and `recommends` for optional companions. A hook that goes into `settings.json` also needs `register` (`event`, `matcher`, `timeout` in seconds) and a `description`.
-3. Do not reuse the name of a built-in Claude Code command, skill or agent.
-4. Run `npm test`. It fails if a file is missing from the manifest.
-5. Try it in a throwaway project:
-
-   ```bash
-   node bin/forgekit.mjs --dir /path/to/scratch-project
-   ```
-
-### Release
-
-Share a version by tagging a commit and giving users `#<tag>`. The package is distributed from GitHub, so publishing to npm is turned off (`"private": true`). Note that pushing a `v*` tag starts the [release workflow](.github/workflows/release.yml), which fails while publishing is off, so use another tag name until then.
+- [Contributing](CONTRIBUTING.md): repository layout, tests, components, commits and releases
+- [Security policy](SECURITY.md): how to report a vulnerability
+- [Code of Conduct](CODE_OF_CONDUCT.md)
 
 ## Roadmap
 

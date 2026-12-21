@@ -55,6 +55,10 @@ Tests that need the optional search dependencies (`better-sqlite3` and others) f
 
 New features come from `docs/enhanced-kit-backlog.md`. Refer to items by ID (for example `A1`, `B1`) in specs, commits and PRs. The suggested MVP is A1, A2, A3, B1, E1 and C1.
 
+## With every change
+
+Before finishing any change, follow `CONTRIBUTING.md` § With every change (version, changelog, manifest, docs, tests).
+
 ## CLAUDE.md maintenance
 
 Do not edit any `CLAUDE.md` in this repo unless the change introduces a new module/feature. For anything else (clarifications, cross-links, restructuring), add a single-line reference to where the real documentation lives — never duplicate content across files.
