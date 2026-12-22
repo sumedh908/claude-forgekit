@@ -58,6 +58,24 @@
     "skill:explain-code": {
       "path": "skills/explain-code"
     },
+    "skill:factory": {
+      "path": "skills/factory",
+      "requires": [
+        "agent:architect",
+        "agent:code-gen-agent",
+        "agent:security-code-reviewer",
+        "agent:code-quality-reviewer",
+        "agent:test-coverage-reviewer",
+        "agent:performance-reviewer",
+        "agent:clean-code-auditor",
+        "agent:db-schema-reviewer",
+        "agent:db-query-reviewer",
+        "agent:infra-cicd-reviewer",
+        "agent:documentation-accuracy-reviewer",
+        "shared:review-calibration",
+        "shared:vertical-slices"
+      ]
+    },
     "skill:fix-issue": {
       "path": "skills/fix-issue",
       "requires": [
@@ -94,7 +112,8 @@
     "skill:prd-to-tasks": {
       "path": "skills/prd-to-tasks",
       "requires": [
-        "agent:architect"
+        "agent:architect",
+        "shared:vertical-slices"
       ],
       "recommends": [
         "skill:task-planner",
@@ -201,6 +220,7 @@
     "agent:documentation-accuracy-reviewer": {
       "path": "agents/documentation-accuracy-reviewer.md",
       "requires": [
+        "hook:validate-memory-write",
         "shared:review-calibration"
       ]
     },
@@ -245,12 +265,14 @@
     "agent:security-code-reviewer": {
       "path": "agents/security-code-reviewer.md",
       "requires": [
+        "hook:validate-memory-write",
         "shared:review-calibration"
       ]
     },
     "agent:test-coverage-reviewer": {
       "path": "agents/test-coverage-reviewer.md",
       "requires": [
+        "hook:validate-memory-write",
         "shared:review-calibration"
       ]
     },
@@ -368,6 +390,9 @@
     },
     "shared:stack-detection": {
       "path": "skills/shared/stack-detection.md"
+    },
+    "shared:vertical-slices": {
+      "path": "skills/shared/vertical-slices.md"
     },
     "hook:branch-protection": {
       "path": "hooks/branch-protection.sh",
