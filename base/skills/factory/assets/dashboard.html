@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Factory</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f6f6f4; --card: #fff; --ink: #1d1d1b; --dim: #62625c; --line: #dcdcd6;
+    --pass: #166534; --on-pass: #fff; --pass-soft: #d5ecdb; --pass-soft-ink: #14532d;
+    --changes: #b91c1c; --on-changes: #fff;
+    --pending: #1d4ed8;
+    --human: #92400e; --human-soft: #fef3c7; --human-line: #d97706;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #181816; --card: #242422; --ink: #f2f2ee; --dim: #a9a9a1; --line: #41413c;
+      --pass: #4ade80; --on-pass: #052e16; --pass-soft: #1d3a27; --pass-soft-ink: #a7e8bd;
+      --changes: #f87171; --on-changes: #2b0606;
+      --pending: #93b4fd;
+      --human: #fcd34d; --human-soft: #3a2c0b; --human-line: #f59e0b;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: baseline; margin-bottom: 20px; }
+  h1 { font-size: 18px; margin: 0; }
+  #status { margin: 0; color: var(--dim); }
+  #legend { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 0 auto; }
+  #board { display: grid; grid-template-columns: repeat(7, minmax(200px, 1fr)); gap: 12px; overflow-x: auto; padding: 4px; }
+  h2 { font-size: 12px; color: var(--dim); border-bottom: 2px solid var(--line); padding-bottom: 6px; margin: 0 0 10px; }
+  .card { display: block; width: 100%; padding: 10px; margin-bottom: 10px; text-align: left; font: inherit;
+          color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+  .card:hover { border-color: var(--dim); }
+  :focus-visible { outline: 2px solid var(--pending); outline-offset: 2px; }
+  .card b { display: block; overflow-wrap: anywhere; }
+  .small { color: var(--dim); font-size: 12px; overflow-wrap: anywhere; }
+  .needs-human .card { background: var(--human-soft); border: 2px solid var(--human-line); }
+  .needs-human .small { color: inherit; }
+  .reason { margin-top: 6px; font-weight: 600; color: var(--human); overflow-wrap: anywhere; }
+  .round { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 8px; }
+  .chip { display: inline-block; padding: 1px 7px; font-size: 11px; font-weight: 600; white-space: nowrap;
+          border: 1px solid transparent; border-radius: 99px; }
+  .chip.PASS { background: var(--pass); color: var(--on-pass); }
+  .chip.passed { background: var(--pass-soft); color: var(--pass-soft-ink); }
+  .chip.CHANGES { background: var(--changes); color: var(--on-changes); }
+  .chip.skipped { border: 1px dashed var(--dim); color: var(--dim); font-weight: 400; }
+  .chip.pending { border-color: var(--pending); color: var(--pending); }
+  dialog { width: min(860px, 94vw); max-height: 88vh; padding: 18px; border: 1px solid var(--line);
+           border-radius: 10px; background: var(--card); color: var(--ink); }
+  dialog::backdrop { background: rgb(0 0 0 / .5); }
+  dialog header { margin-bottom: 8px; }
+  dialog form { margin-left: auto; }
+  dialog button { font: inherit; padding: 4px 12px; }
+  pre { margin: 6px 0 0; padding: 12px; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg); border-radius: 6px; }
+  summary { margin-top: 10px; font-weight: 600; cursor: pointer; }
+  ul { margin: 8px 0; padding-left: 20px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Factory</h1>
+  <p id="status" role="status">Loading...</p>
+  <p id="legend" aria-label="Review results"></p>
+</header>
+<main id="board"></main>
+<dialog id="detail" aria-labelledby="title">
+  <header>
+    <h1 id="title"></h1>
+    <form method="dialog"><button>Close</button></form>
+  </header>
+  <div id="content"></div>
+</dialog>
+<script>
+const POLL_MS = 2000;
+const STAGES = [
+  ['queued', 'Queued'], ['spec', 'Spec'], ['build', 'Build'], ['review', 'Review'],
+  ['approval', 'Approval'], ['needs-human', 'Needs you'], ['merged', 'Done'],
+];
+const RESULTS = {
+  PASS: ['✓', 'passed'],
+  CHANGES: ['✗', 'changes requested'],
+  skipped: ['–', 'skipped'],
+  pending: ['…', 'running'],
+  passed: ['✓', 'passed in an earlier round'],
+};
+const finishedRounds = new Map();
+let lastRender = '';
+
+const byId = (id) => document.getElementById(id);
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+async function read(path) {
+  try {
+    const response = await fetch(path, { cache: 'no-store' });
+    return response.ok ? await response.text() : null;
+  } catch {
+    return null; // the server was stopped; the status line says so
+  }
+}
+
+const readJobFile = (job, path) => read(`jobs/${encodeURIComponent(job.id)}/${path}`);
+
+async function readVerdict(job, round, name) {
+  const text = await readJobFile(job, `round-${round}/review-${name}.md`);
+  return text?.match(/^VERDICT: (PASS|CHANGES)\s*(\n|$)/)?.[1] ?? null;
+}
+
+/** Results of a round that is over: only the reviewers that ran in it. */
+async function readFinishedRound(job, round) {
+  const key = `${job.id}/${job.attempts?.reworks ?? 0}/${round}`;
+  if (!finishedRounds.has(key)) {
+    const names = Object.keys(job.reviews);
+    const verdicts = await Promise.all(names.map((name) => readVerdict(job, round, name)));
+    const results = names.map((name, i) => ({ name, result: verdicts[i], note: '' }));
+    finishedRounds.set(key, results.filter(({ result }) => result));
+  }
+  return finishedRounds.get(key);
+}
+
+/** The latest round comes from the board, which also knows the skipped and running reviewers. */
+function currentRound(job) {
+  return Object.entries(job.reviews).map(([name, result]) => {
+    const passedIn = job.passedRound?.[name];
+    if (result === 'PASS' && passedIn < job.round) return { name, result: 'passed', note: `passed in round ${passedIn}` };
+    return { name, result, note: result === 'skipped' ? job.skipReasons?.[name] ?? '' : '' };
+  });
+}
+
+async function readRounds(job) {
+  if (!job.round) return [];
+  const numbers = Array.from({ length: job.round - 1 }, (_, i) => i + 1);
+  const earlier = await Promise.all(numbers.map((round) => readFinishedRound(job, round)));
+  return [...earlier, currentRound(job)];
+}
+
+function chip({ name, result, note }) {
+  const [icon, meaning] = RESULTS[result] ?? RESULTS.pending;
+  const node = el('span', `chip ${result}`, `${icon} ${name}`);
+  node.title = `${name}: ${note || meaning}`;
+  node.setAttribute('aria-label', node.title);
+  node.setAttribute('role', 'img');
+  return node;
+}
+
+function roundRow(results, index) {
+  const row = el('div', 'round');
+  row.append(el('span', 'small', `Round ${index + 1}`), ...results.map(chip));
+  return row;
+}
+
+function card(job, rounds) {
+  const node = el('button', 'card');
+  node.type = 'button';
+  node.dataset.id = job.id;
+  node.append(el('b', '', job.title), el('span', 'small', `${job.id} · ${job.kind}`));
+  if (job.stage === 'needs-human') node.append(el('div', 'reason', job.reason));
+  if (job.stage === 'queued' && job.after?.length) node.append(el('div', 'small', `After ${job.after.join(', ')}`));
+  node.append(...rounds.map(roundRow));
+  node.onclick = () => openJob(job, rounds);
+  return node;
+}
+
+function filesOf(job) {
+  const rounds = Array.from({ length: job.round || 0 }, (_, i) => `round-${i + 1}`);
+  return [
+    'status.md', 'request.md', 'spec.md', 'spec-decision.md', 'build.md',
+    ...rounds.flatMap((round) => [
+      ...Object.keys(job.reviews).map((name) => `${round}/review-${name}.md`),
+      `${round}/accepted.md`,
+    ]),
+    'decision.md', 'rework.md',
+  ];
+}
+
+function skippedList(rounds) {
+  const skipped = (rounds.at(-1) ?? []).filter(({ result }) => result === 'skipped');
+  if (!skipped.length) return [];
+  const list = el('ul');
+  list.append(...skipped.map(({ name, note }) => el('li', '', `${name}: ${note}`)));
+  return [el('p', '', 'Skipped reviews:'), list];
+}
+
+async function openJob(job, rounds) {
+  const paths = filesOf(job);
+  const texts = await Promise.all(paths.map((path) => readJobFile(job, path)));
+  const sections = paths.flatMap((path, i) => {
+    if (texts[i] === null) return [];
+    const section = el('details');
+    section.open = path === 'status.md';
+    section.append(el('summary', '', path), el('pre', '', texts[i]));
+    return [section];
+  });
+  byId('title').textContent = job.title;
+  byId('content').replaceChildren(...rounds.map(roundRow), ...skippedList(rounds), ...sections);
+  byId('detail').showModal();
+}
+
+function render(jobs, rounds) {
+  const focused = document.activeElement?.dataset?.id;
+  byId('board').replaceChildren(...STAGES.map(([stage, label]) => {
+    const cards = jobs.flatMap((job, i) => (job.stage === stage ? [card(job, rounds[i])] : []));
+    const column = el('section', stage);
+    column.append(el('h2', '', `${label}${cards.length ? ` (${cards.length})` : ''}`), ...cards);
+    return column;
+  }));
+  if (focused) document.querySelector(`[data-id="${CSS.escape(focused)}"]`)?.focus();
+}
+
+async function refresh() {
+  const text = await read('board.json');
+  if (text === null) {
+    byId('status').textContent = 'Cannot read the board. Is the dashboard server running?';
+    return;
+  }
+  const { jobs } = JSON.parse(text);
+  const rounds = await Promise.all(jobs.map(readRounds));
+  const waiting = jobs.filter((job) => job.stage === 'needs-human').length;
+  const count = jobs.length === 1 ? '1 job' : `${jobs.length} jobs`;
+  byId('status').textContent = jobs.length
+    ? `${count}${waiting ? `, ${waiting} waiting for you` : ''}`
+    : 'No jobs yet. Start one with /forgekit:factory <request>.';
+  const snapshot = JSON.stringify([jobs, rounds]);
+  if (snapshot === lastRender) return;
+  lastRender = snapshot;
+  render(jobs, rounds);
+}
+
+async function poll() {
+  try {
+    await refresh();
+  } catch (error) {
+    byId('status').textContent = `The board cannot be shown: ${error.message}`;
+  }
+  setTimeout(poll, POLL_MS);
+}
+
+const LEGEND = [['pass', 'PASS'], ['changes requested', 'CHANGES'], ['skipped', 'skipped'], ['running', 'pending']];
+byId('legend').append(...LEGEND.map(([name, result]) => chip({ name, result })));
+poll();
+</script>
+</body>
+</html>
