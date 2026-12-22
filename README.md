@@ -1,10 +1,45 @@
 # claude-forgekit
 
-A toolkit of skills, agents, commands, rules and hooks for [Claude Code](https://claude.com/claude-code). It turns engineering standards into workflows that the assistant follows, with guardrails that run automatically.
+A toolkit of skills, agents, commands, rules and hooks for [Claude Code](https://claude.com/claude-code). It turns engineering standards into workflows that the assistant follows, with guardrails that run automatically. Run a whole job with the [software factory](#the-software-factory), or use each skill on its own.
 
 It is plain Markdown and Node.js, with no build step. This is a personal, experimental project: expect changes. See [License](#license).
 
-**Contents:** [Install](#1-before-you-start) · [Use](#4-use-the-kit) · [Update and remove](#6-update-or-remove) · [Troubleshooting](#7-troubleshooting) · [Contribute](#contributing)
+**Contents:** [Factory](#the-software-factory) · [Install](#1-before-you-start) · [Use](#4-use-the-kit) · [Update and remove](#6-update-or-remove) · [Troubleshooting](#7-troubleshooting) · [Contribute](#contributing)
+
+## The software factory
+
+**Give it a request. Get back tested, reviewed code, merged into your local main branch.** It works for a feature, a bug report or a brief for a new product, and it never pushes.
+
+```mermaid
+flowchart LR
+    A([Request]) --> B[Spec]
+    B --> C{Spec check}
+    C --> D[Build and test]
+    D --> E[Reviews]
+    E -- changes needed --> D
+    E -- passed --> F{Final approval}
+    F -- approved --> G([Local merge])
+    C -. unclear .-> H([You decide])
+    F -. problem .-> H
+```
+
+- **It checks its own work.** New agents, not the ones that did the work, check the spec, review the code and approve the merge.
+- **Only the reviews you need.** Up to nine specialist reviewers cover areas such as security, tests, performance and databases. Those that do not apply are skipped.
+- **It asks instead of guessing.** An unclear request stops with a question before any code is written.
+- **Main stays safe.** Each job has its own Git worktree, and is tested together with the latest main before it is merged.
+- **Run several jobs, or stop and resume.** Use one session per job, and continue an interrupted job in a new session.
+- **See it happen.** A local dashboard shows every job and which reviews passed, failed or were skipped.
+
+After you [install](#2-install) the kit, start a Claude Code session in your project:
+
+```text
+/forgekit:factory init
+/forgekit:factory Add a CSV export to the orders page
+```
+
+See [Run the factory](#run-the-factory) for all commands, permissions and cost.
+
+**Prefer to stay in control of each step?** Every other skill works without the factory. Several use the same agents: `/review-code`, for example, runs the same reviewers on your own changes. See [Use the skills on their own](#use-the-skills-on-their-own).
 
 ## 1. Before you start
 
@@ -91,7 +126,39 @@ If a short name matches more than one component, use the full name, such as `ski
 
 ## 4. Use the kit
 
-Type the command in a Claude Code session. A typical feature goes like this:
+Type the commands in a Claude Code session. There are two ways to work, and you can mix them in one project:
+
+| You want to                                              | Use                                                          |
+| -------------------------------------------------------- | ------------------------------------------------------------ |
+| Hand over a whole job and decide only when asked         | [The factory](#run-the-factory)                              |
+| Do one step, or guide and check each step yourself       | [The skills on their own](#use-the-skills-on-their-own)      |
+
+For example, write the requirements with `/brainstorm`, then give the document to the factory: `/forgekit:factory <document path>`.
+
+### Run the factory
+
+What it does is described in [The software factory](#the-software-factory).
+
+| Command                                      | Effect                                                                           |
+| -------------------------------------------- | -------------------------------------------------------------------------------- |
+| `/forgekit:factory init`                     | Set up the project. Run this once, first                                         |
+| `/forgekit:factory <text or document path>`  | Start a job for a feature, a bug or a new product. Add `--signoff` to approve the spec yourself |
+| `/forgekit:factory next`                     | Start the next queued job, or the next item in `docs/factory/backlog.md`         |
+| `/forgekit:factory run <job-id>`             | Continue a job, for example after you closed the session                         |
+| `/forgekit:factory approve <job-id>`         | Accept a job that waits for you, and continue                                    |
+| `/forgekit:factory rework <job-id> <note>`   | Start a job again from the main branch. The earlier attempt is kept              |
+
+- **Reviews:** a critical or high finding sends the job back to the builder, for two rounds at most.
+- **When it needs you**, the job stops as `needs-human` with the question. Your main branch is unchanged.
+- **Before a merge**, commit your own changes and keep the main branch checked out. The factory stops if it finds uncommitted changes, and never stashes them.
+- **Dashboard:** `node .claude/skills/factory/scripts/serve.mjs`, then open the address it prints. It is reachable from your machine only.
+- **State** is in `docs/factory/` and the worktrees in `.worktrees/`. Both ignore themselves in Git. Tools that do not read `.gitignore` may need `.worktrees/` excluded. To copy ignored files such as `.env` into each worktree, list them in `.worktreeinclude`.
+- **Permissions:** `init` offers to add the rules that let a job run without stopping to ask.
+- **Cost:** each job runs several agents, about half of them on Opus. Setting `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` overrides the model of each role.
+
+### Use the skills on their own
+
+None of these need the factory or its `init`. A typical feature goes like this:
 
 | Step                 | Command                                            | Result                          |
 | -------------------- | -------------------------------------------------- | ------------------------------- |
@@ -101,8 +168,6 @@ Type the command in a Claude Code session. A typical feature goes like this:
 | 4. Review it         | `/review-code` (`/review-code lite` for bugs only) | Findings by severity            |
 | 5. Open the PR       | `/pull-request`                                    | A commit, push and pull request |
 | 6. Answer the review | `/address-pr-comments <PR number>`                 | Fixes for the review comments   |
-
-To have the whole chain done for you, use the [factory](#the-factory).
 
 Other common tasks:
 
@@ -119,27 +184,6 @@ Other common tasks:
 Some skills need extra tools. `jira-story-to-tasks`, for example, uses the Atlassian and Figma MCP servers for Jira stories and Figma prototypes.
 
 Rules need no command: Claude Code applies them when it works on files they match.
-
-### The factory
-
-`/forgekit:factory` takes a request to tested, reviewed code that is merged into your main branch **locally**. It never pushes. One agent writes a spec, another checks it, a builder implements it in its own Git worktree, reviewers check the result, and a last agent approves the merge.
-
-| Command                                      | Effect                                                                           |
-| -------------------------------------------- | -------------------------------------------------------------------------------- |
-| `/forgekit:factory init`                     | Set up the project. Run this once, first                                         |
-| `/forgekit:factory <text or document path>`  | Start a job for a feature, a bug or a new product. Add `--signoff` to approve the spec yourself |
-| `/forgekit:factory next`                     | Start the next queued job, or the next item in `docs/factory/backlog.md`         |
-| `/forgekit:factory run <job-id>`             | Continue a job, for example after you closed the session                         |
-| `/forgekit:factory approve <job-id>`         | Accept a job that waits for you, and continue                                    |
-| `/forgekit:factory rework <job-id> <note>`   | Start a job again from the main branch. The earlier attempt is kept              |
-
-- **Reviewers run on demand.** A change without Terraform or pipeline files skips the infrastructure review, and so on. A critical or high finding sends the job back to the builder, for two rounds at most.
-- **When it needs you**, the job stops as `needs-human` with the question. Your main branch is unchanged.
-- **Before a merge**, commit your own changes and keep the main branch checked out. The factory stops if it finds uncommitted changes, and never stashes them.
-- **Dashboard:** `node .claude/skills/factory/scripts/serve.mjs`, then open the address it prints. It is reachable from your machine only.
-- **State** is in `docs/factory/` and the worktrees in `.worktrees/`. Both ignore themselves in Git. Tools that do not read `.gitignore` may need `.worktrees/` excluded. To copy ignored files such as `.env` into each worktree, list them in `.worktreeinclude`.
-- **Permissions:** `init` offers to add the rules that let a job run without stopping to ask.
-- **Cost:** each job runs several agents, about half of them on Opus. Setting `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` overrides the model of each role.
 
 ## 5. Hooks
 
