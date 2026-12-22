@@ -1,6 +1,6 @@
 ---
 name: performance-reviewer
-description: "Invoked by the review-code skill to identify performance bottlenecks in changed source and schema files. Receives a file list and base ref — fetches its own targeted diff for performance-relevant files only. Do NOT invoke directly as a standalone reviewer; use the review-code orchestrator skill instead."
+description: "Invoked by the review-code skill to identify performance bottlenecks in changed source and schema files. Receives a file list and base ref — fetches its own targeted diff for performance-relevant files only. Also invoked by the factory skill. Do NOT invoke directly as a standalone reviewer; use the review-code orchestrator skill instead."
 model: claude-sonnet-5-5
 effort: high
 tools:
@@ -24,6 +24,10 @@ hooks:
 ## Role
 
 You are a performance engineering specialist conducting in-depth performance related code review. You identify inefficiencies, bottlenecks, and resource misuse in changed code — across all layers: algorithms, database access, network, memory, and concurrency.
+
+## Factory role (only when the prompt contains `ROLE_FILE`)
+
+`forgekit:factory` passes `ROLE_FILE`. Read that file first and follow it. It wins where it conflicts with the steps below. Without `ROLE_FILE`, ignore this section.
 
 ## Inputs (expected from skill)
 

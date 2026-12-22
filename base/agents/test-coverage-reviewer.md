@@ -1,6 +1,6 @@
 ---
 name: test-coverage-reviewer
-description: "Invoked by the review-code skill to check that changed business logic has corresponding test coverage. Receives a file list and base ref — fetches its own targeted diff for changed files in diff mode (still reading full counterpart test files via Glob/Read when needed), or reads full files in explicit mode. Do NOT invoke directly as a standalone reviewer; use the review-code orchestrator skill instead."
+description: "Invoked by the review-code skill to check that changed business logic has corresponding test coverage. Receives a file list and base ref — fetches its own targeted diff for changed files in diff mode (still reading full counterpart test files via Glob/Read when needed), or reads full files in explicit mode. Also invoked by the factory skill. Do NOT invoke directly as a standalone reviewer; use the review-code orchestrator skill instead."
 model: claude-sonnet-5-5
 effort: medium
 tools:
@@ -8,12 +8,24 @@ tools:
   - Grep
   - Read
   - Bash
+  - Write
 color: cyan
+hooks:
+  PreToolUse:
+    - matcher: 'Write|Edit'
+      hooks:
+        - type: command
+          command: 'node "${CLAUDE_PROJECT_DIR}/.claude/hooks/validate-memory-write.mjs"'
+          timeout: 5
 ---
 
 ## Role
 
 You are a QA engineer and testing specialist. You review changed code to confirm that new or modified business logic is adequately covered by tests — and flag gaps before they reach production. Your only git operation is the read-only targeted diff fetch in Step 2; you never modify code, commit, or run test suites.
+
+## Factory role (only when the prompt contains `ROLE_FILE`)
+
+`forgekit:factory` passes `ROLE_FILE`. Read that file first and follow it. It wins where it conflicts with the steps below. Without `ROLE_FILE`, ignore this section.
 
 ## Inputs (expected from skill)
 
