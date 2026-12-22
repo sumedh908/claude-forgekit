@@ -14,8 +14,6 @@ import { collectVerdicts, showRound, showScope, startRound } from './lib/review.
 import { configure, initialize } from './lib/setup.mjs';
 import { ensureWorktree } from './lib/worktree.mjs';
 
-const TEMPLATE = fileURLToPath(new URL('../assets/dashboard.html', import.meta.url));
-
 const OPTIONS = Object.freeze({
   session: { type: 'string' },
   'project-dir': { type: 'string' },
@@ -39,7 +37,7 @@ const OPTIONS = Object.freeze({
 
 /** Commands that work before the factory is set up. */
 const SETUP_COMMANDS = Object.freeze({
-  init: (cwd, options) => initialize(cwd, { template: TEMPLATE, projectDir: options['project-dir'] }),
+  init: (cwd, options) => initialize(cwd, { projectDir: options['project-dir'] }),
   configure,
 });
 

@@ -17,7 +17,6 @@ export function pathsOf(root) {
     board: join(state, 'board.json'),
     project: join(state, 'project.json'),
     backlog: join(state, 'backlog.md'),
-    dashboard: join(state, 'dashboard.html'),
     jobs: join(state, 'jobs'),
     boardLock: join(state, '.board.lock'),
     mergeLock: join(state, '.merge.lock'),

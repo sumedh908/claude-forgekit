@@ -27,7 +27,7 @@ The kit installs skills, agents and commands that each cover one step of deliver
 
 The skill is `forgekit:factory`; its first argument selects the action.
 
-- R32. `init` sets the factory up in the project: its directories and state files, git-ignore entries (R26) and the dashboard, and tells the person how to open it. Running it again changes nothing that already exists. Other commands run before `init` say to run it first.
+- R32. `init` sets the factory up in the project: its directories and state files, and git-ignore entries (R26), and tells the person how to open the dashboard. Running it again changes nothing that already exists. Other commands run before `init` say to run it first.
 - R33. A spec or requirement, given as text or as a path to a document, creates a new job and starts it. The job keeps its own copy of the input.
 - R34. `run <job-id>` runs that job, or resumes it from where it stopped (R12, R31).
 - R35. `next` starts the next queued job that no session owns. The queue holds the jobs of a new-product plan (R6) and items in the factory's backlog file. If nothing is queued, it says so.
@@ -74,7 +74,7 @@ The skill is `forgekit:factory`; its first argument selects the action.
 
 - R24. Every job is built, tested and reviewed in its own git worktree on its own branch. Jobs never edit files or switch branches in the main checkout.
 - R25. A new worktree is made ready before the build (for example dependencies installed), using what was detected for the project (R3). A failure here is handled as in R16.
-- R26. Factory state (board, jobs, backlog, dashboard) is kept under `docs/factory/` in the main checkout, so every session and the dashboard see all jobs. Nothing the factory maintains is inside `.claude/`. The factory makes sure `docs/factory/` and worktrees are git-ignored in the installed project.
+- R26. Factory state (board, jobs, backlog) is kept under `docs/factory/` in the main checkout, so every session and the dashboard see all jobs. Nothing the factory maintains is inside `.claude/`. The factory makes sure `docs/factory/` and worktrees are git-ignored in the installed project.
 - R27. A worktree is removed after its job merges and is kept while the job is unfinished or `needs-human`. A session that resumes a job reuses its worktree, or recreates it from the job branch if it is missing. Uncommitted work is never deleted silently.
 - R29. The kit's installed hooks, agents, skills, rules and the project's Claude guidelines apply inside a job's worktree as they do in the main checkout, including files that are not committed.
 - R30. If the main checkout has uncommitted changes or another branch checked out when a job is ready to merge, the job stops at once as `needs-human` and asks the person to commit or switch back. The factory never stashes or discards their work.
@@ -114,7 +114,7 @@ The skill is `forgekit:factory`; its first argument selects the action.
 - AE16. Given a job running in a worktree, a kit hook that would block an action in the main checkout blocks it there too.
 - AE17. Given saved state that says a step finished but its commit or output file is missing, when the job is resumed, the factory records the mismatch and redoes that step.
 - AE18. Given a job recorded as running in another session, when A1 resumes it elsewhere, nothing runs until the factory has verified the owner stopped or A1 has confirmed it.
-- AE19. Given a project without the factory set up, when A1 runs `init`, the directories, state and dashboard exist, and a second `init` leaves existing jobs untouched.
+- AE19. Given a project without the factory set up, when A1 runs `init`, the directories and state exist, and a second `init` leaves existing jobs untouched.
 - AE20. Given a path to a requirements document, when A1 passes it to the skill, a job is created from its content and started.
 - AE21. Given a `needs-human` job, when A1 runs `rework <job-id>`, it restarts from the current main branch, and the earlier attempt can still be inspected.
 - AE22. Given two queued jobs, when two sessions each run `next`, they start different jobs.
@@ -168,7 +168,6 @@ The kit's skill and agents install into `.claude/` as usual, because Claude Code
 ```
 docs/factory/
   board.json                  durable state, drives the dashboard
-  dashboard.html              visual board, polls board.json
   backlog.md                  queue for `next`: "- [ ] <feature>"
   jobs/003-rate-limiting/     one folder per job
     request.md                copy of the input
@@ -219,7 +218,7 @@ docs/factory/
 
 ### Dashboard
 
-One self-contained HTML file. Jobs are cards moving across the loop's stages. Each review round is a row of reviewer chips that fill in as verdicts arrive. `needs-human` jobs stand out. Clicking a card opens its markdown files. Clean and minimal.
+One self-contained HTML file, served from the installed skill so that a kit update also updates it. It polls `board.json`. Jobs are cards moving across the loop's stages. Each review round is a row of reviewer chips that fill in as verdicts arrive. `needs-human` jobs stand out. Clicking a card opens its markdown files. Clean and minimal.
 
 ## Open Questions
 

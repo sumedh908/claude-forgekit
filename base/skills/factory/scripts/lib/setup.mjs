@@ -1,5 +1,4 @@
-import { constants } from 'node:fs';
-import { copyFile, mkdir, realpath } from 'node:fs/promises';
+import { mkdir, realpath } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { DEFAULT_LIMITS, findRoot, pathsOf } from './context.mjs';
 import { FactoryError } from './errors.mjs';
@@ -59,7 +58,7 @@ export async function detectProject(root) {
   return found;
 }
 
-async function createState(paths, template) {
+async function createState(paths) {
   const files = [
     [join(paths.state, '.gitignore'), IGNORE_ALL],
     [join(paths.worktrees, '.gitignore'), IGNORE_ALL],
@@ -70,12 +69,6 @@ async function createState(paths, template) {
   for (const [path, content] of files) {
     if (await writeIfMissing(path, content)) created.push(path);
   }
-  try {
-    await copyFile(template, paths.dashboard, constants.COPYFILE_EXCL);
-    created.push(paths.dashboard);
-  } catch (error) {
-    if (error.code !== 'EEXIST') throw error;
-  }
   await mkdir(paths.jobs, { recursive: true });
   return created.map((path) => relative(paths.root, path).replaceAll('\\', '/'));
 }
@@ -83,14 +76,14 @@ async function createState(paths, template) {
 /**
  * Creates what is missing and never changes what exists.
  * @param {string} cwd
- * @param {{template: string, projectDir?: string}} options the dashboard file, and where Claude Code was started
+ * @param {{projectDir?: string}} options where Claude Code was started
  */
-export async function initialize(cwd, { template, projectDir }) {
+export async function initialize(cwd, { projectDir }) {
   const paths = pathsOf(await findRoot(cwd));
   if (projectDir && relative(await realpath(paths.root), await realpath(projectDir)) !== '') {
     throw new FactoryError(`Start Claude Code in the main checkout, ${paths.root}. It was started in ${projectDir}.`);
   }
-  const created = await createState(paths, template);
+  const created = await createState(paths);
   const project = await readText(paths.project);
   return {
     root: paths.root,

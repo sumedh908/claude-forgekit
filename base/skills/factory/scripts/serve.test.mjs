@@ -1,6 +1,6 @@
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -26,7 +26,7 @@ before(async () => {
   folder = await mkdtemp(join(tmpdir(), 'forgekit serve-'));
   await mkdir(join(folder, 'factory'));
   await writeFile(join(folder, 'secret.md'), 'secret');
-  await writeFile(join(folder, 'factory/dashboard.html'), '<title>Board</title>');
+  await writeFile(join(folder, 'factory/dashboard.html'), 'an old copy');
   await writeFile(join(folder, 'factory/board.json'), '{"jobs":[]}');
   await writeFile(join(folder, 'factory/tool.mjs'), 'code');
   server = await createDashboardServer(join(folder, 'factory'));
@@ -38,10 +38,11 @@ after(async () => {
 });
 
 describe('dashboard server', () => {
-  it('serves the dashboard at the root and the board without caching', async () => {
+  it('serves the page of the installed skill, not an old copy in the project, and the board without caching', async () => {
     const [page, board] = [await get('/'), await get('/board.json')];
 
-    assert.match(page.body, /Board/);
+    assert.match(page.headers['content-type'], /^text\/html/);
+    assert.equal(page.body, await readFile(new URL('../assets/dashboard.html', import.meta.url), 'utf8'));
     assert.equal(board.body, '{"jobs":[]}');
     assert.equal(board.headers['cache-control'], 'no-store');
   });
@@ -57,6 +58,7 @@ describe('dashboard server', () => {
     ['an encoded path that climbs out', '/..%2fsecret.md', {}, 404],
     ['an encoded backslash path that climbs out', '/..%5csecret.md', {}, 404],
     ['a file type it does not know', '/tool.mjs', {}, 404],
+    ['an HTML file of the project', '/dashboard.html', {}, 404],
     ['a missing file', '/jobs/001/spec.md', {}, 404],
     ['a malformed URL', '/%zz', {}, 404],
   ]) {

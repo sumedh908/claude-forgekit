@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Serves the factory dashboard on this machine only. Read-only, and only files of docs/factory.
+// Serves the factory dashboard on this machine only. Read-only: the page that ships with
+// this skill, and the files of docs/factory.
 // Usage: node serve.mjs [--port <number>]
 
 import { readFile, realpath } from 'node:fs/promises';
@@ -13,8 +14,10 @@ const HOST = '127.0.0.1';
 const DEFAULT_PORT = 4780;
 const PORT_ATTEMPTS = 10;
 const HOST_NAMES = Object.freeze(['127.0.0.1', 'localhost']);
+// Not a copy in the project, which would stay behind when the kit is updated
+const PAGE = fileURLToPath(new URL('../assets/dashboard.html', import.meta.url));
+const PAGE_TYPE = 'text/html; charset=utf-8';
 const CONTENT_TYPES = Object.freeze({
-  '.html': 'text/html; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.md': 'text/plain; charset=utf-8',
   '.log': 'text/plain; charset=utf-8',
@@ -30,15 +33,17 @@ const HEADERS = Object.freeze({
 /** Rejects a web page that reaches this server through a host name of its own (DNS rebinding). */
 const isLocalHost = (header) => HOST_NAMES.includes(String(header ?? '').replace(/:\d+$/, ''));
 
-/** @returns {Promise<string|null>} the real file for a URL, or null when it is not one to serve */
-async function resolveFile(folder, url) {
-  let path;
+function decodePath(url) {
   try {
-    path = decodeURIComponent(new URL(url, `http://${HOST}`).pathname);
+    return decodeURIComponent(new URL(url, `http://${HOST}`).pathname);
   } catch {
     return null; // not a valid URL
   }
-  const name = path === '/' ? 'dashboard.html' : path.slice(1);
+}
+
+/** @returns {Promise<string|null>} the real file for a path, or null when it is not one to serve */
+async function resolveFile(folder, path) {
+  const name = path.slice(1);
   if (name.includes('\0') || !Object.hasOwn(CONTENT_TYPES, extname(name))) return null;
   // The real path, so that a link inside the folder cannot lead out of it
   const file = await realpath(join(folder, name)).catch(() => null);
@@ -55,7 +60,9 @@ function reply(response, status, body, type = CONTENT_TYPES['.md']) {
 async function handle(folder, request, response) {
   if (!isLocalHost(request.headers.host)) return reply(response, 403, 'Forbidden');
   if (request.method !== 'GET') return reply(response, 405, 'Method not allowed');
-  const file = await resolveFile(folder, request.url);
+  const path = decodePath(request.url);
+  if (path === '/') return reply(response, 200, await readFile(PAGE), PAGE_TYPE);
+  const file = path && (await resolveFile(folder, path));
   if (!file) return reply(response, 404, 'Not found');
   return reply(response, 200, await readFile(file), CONTENT_TYPES[extname(file)]);
 }
