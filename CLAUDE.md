@@ -7,9 +7,11 @@ An AI dev kit: Claude Code skills, subagents, slash commands, path-scoped rules 
 | Path                   | Contents                                                                                            |
 | ---------------------- | --------------------------------------------------------------------------------------------------- |
 | `base/`                | The product: `skills/`, `agents/`, `commands/`, `hooks/` (library in `hooks/lib/`), `rules/claude/` |
-| `bin/`, `src/`         | The `npx` installer. `manifest.json` lists every `base/` file and what it requires                 |
+| `bin/`, `src/`         | The `npx` installer. `manifest.json` lists every `base/` file and what it requires                  |
 | `docs/`                | Backlog for the enhanced kit (`enhanced-kit-backlog.md`)                                            |
-| `factory/`, `.claude/` | The software factory that builds this repo. Edit only when asked to work on the factory itself      |
+| `.claude/`             | Rules and skills for work on this repo itself                                                       |
+
+The software factory that the kit ships is documented in `base/skills/factory/SKILL.md`.
 
 `base/` starts from the existing `ai-devkit`. It has no installer (`scripts/`), `config/` or `templates/`, so backlog text that mentions them describes the source kit, not files here.
 
@@ -50,10 +52,6 @@ Tests that need the optional search dependencies (`better-sqlite3` and others) f
 
 - Keep each fact in one place. Do not hand-write component counts in new files.
 - Before editing code or Markdown, read the matching rule in `base/rules/claude/` (`javascript.md`, `testing.md`, `security.md`, `clean-code.md`, `documentation.md`).
-
-## Planning work
-
-New features come from `docs/enhanced-kit-backlog.md`. Refer to items by ID (for example `A1`, `B1`) in specs, commits and PRs. The suggested MVP is A1, A2, A3, B1, E1 and C1.
 
 ## With every change
 

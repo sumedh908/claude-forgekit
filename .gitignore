@@ -1,6 +1,3 @@
-# Software factory runtime state
-factory/board.json
-factory/jobs/
 .worktrees/
 node_modules/
 *.tgz

@@ -1,0 +1,90 @@
+import { join } from 'node:path';
+import { readText, writeAtomic } from './files.mjs';
+
+const TIMELINE = '## Timeline';
+
+const STAGE_TEXT = Object.freeze({
+  queued: 'Waiting in the queue',
+  spec: 'Writing and checking the spec',
+  build: 'Building the change',
+  review: 'Being reviewed',
+  approval: 'In final approval and merge',
+  'needs-human': 'Stopped, waiting for a person',
+  merged: 'Done',
+});
+
+const NEXT_TEXT = Object.freeze({
+  spec: 'The architect writes the spec.',
+  gate: 'The spec is judged against the request and the codebase.',
+  build: 'The builder works on the job branch.',
+  review: 'The reviewers report on the change.',
+  approval: 'The final approver checks the change against the spec.',
+  merge: 'The branch is tested with the latest main branch and merged locally.',
+  queue: 'The jobs in the product spec are added to the queue.',
+});
+
+/** Keeps text from an agent or a person on one line, so that it cannot add its own headings. */
+export const oneLine = (text) => String(text ?? '').replace(/\s+/g, ' ').trim();
+
+function nextText(job) {
+  if (job.stage === 'merged') return 'Nothing. The job is finished.';
+  if (job.stage === 'needs-human') {
+    return [
+      'A person decides:',
+      '',
+      `- \`/forgekit:factory approve ${job.id}\` accepts and continues from here`,
+      `- \`/forgekit:factory rework ${job.id} <note>\` starts again from the main branch`,
+    ].join('\n');
+  }
+  if (job.stage === 'queued') {
+    return job.after.length ? `It can start when these are done: ${job.after.join(', ')}.` : 'It can start now.';
+  }
+  return NEXT_TEXT[job.next] ?? 'The next step starts.';
+}
+
+function reviewTable(job) {
+  const rows = Object.entries(job.reviews).map(
+    ([name, verdict]) => `| ${name} | ${verdict} | ${oneLine(job.skipReasons[name])} |`,
+  );
+  if (!rows.length) return [];
+  const header = ['| Review | Result | Note |', '| --- | --- | --- |'];
+  return ['## Reviews', '', `Round ${job.round}.`, '', ...header, ...rows, ''];
+}
+
+function render(job, timeline) {
+  return [
+    `# ${oneLine(job.title)}`,
+    '',
+    `- **Job:** ${job.id} (${job.kind})`,
+    `- **Stage:** ${STAGE_TEXT[job.stage]}`,
+    ...(job.reason ? [`- **Why it stopped:** ${oneLine(job.reason)}`] : []),
+    `- **Branch:** ${job.branch}`,
+    `- **Owning session:** ${job.owner || 'none'}`,
+    `- **Last update:** ${job.updated}`,
+    '',
+    'What was asked is in `request.md`.',
+    '',
+    '## What happens next',
+    '',
+    nextText(job),
+    '',
+    ...reviewTable(job),
+    TIMELINE,
+    '',
+    ...timeline,
+    '',
+  ].join('\n');
+}
+
+/**
+ * Rebuilds a job's `status.md`, keeping its timeline and adding the new entries.
+ * @param {string} folder the job folder
+ * @param {object} job
+ * @param {string[]} notes what happened
+ */
+export async function writeStatus(folder, job, notes) {
+  const path = join(folder, 'status.md');
+  const [, earlier = ''] = ((await readText(path)) ?? '').split(`${TIMELINE}\n`);
+  const entries = notes.map((note) => `- ${job.updated}: ${oneLine(note)}`);
+  await writeAtomic(path, render(job, [...earlier.split('\n').filter(Boolean), ...entries]));
+}

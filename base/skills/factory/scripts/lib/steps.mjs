@@ -1,0 +1,112 @@
+import { join } from 'node:path';
+import { firstLine, hasContent } from './files.mjs';
+import { commitOf, git, isAncestor } from './git.mjs';
+
+export const STEPS = Object.freeze({
+  change: Object.freeze(['spec', 'gate', 'build', 'review', 'approval', 'merge']),
+  product: Object.freeze(['spec', 'gate', 'queue']),
+});
+
+const STAGES = Object.freeze({
+  spec: 'spec',
+  gate: 'spec',
+  queue: 'spec',
+  build: 'build',
+  review: 'review',
+  approval: 'approval',
+  merge: 'approval',
+});
+
+export const VERDICT_PASS = 'PASS';
+export const VERDICT_CHANGES = 'CHANGES';
+export const APPROVE = 'APPROVE';
+export const ESCALATE = 'ESCALATE';
+/** The file that holds the decision of each step an approver judges. */
+export const DECISION_FILES = Object.freeze({ gate: 'spec-decision.md', approval: 'decision.md' });
+
+export const stepsOf = (job) => STEPS[job.kind === 'product' ? 'product' : 'change'];
+export const roundFolder = (paths, job, round = job.round) => join(paths.job(job.id), `round-${round}`);
+export const acceptedFile = (paths, job) => join(roundFolder(paths, job), 'accepted.md');
+
+/** Moves a job to a step, dropping what it had completed from there on. Edits the job in place. */
+export function goTo(job, step) {
+  const steps = stepsOf(job);
+  const position = steps.indexOf(step);
+  job.completed = steps.slice(0, position).filter((name) => job.completed.includes(name));
+  Object.assign(job, { next: step, stage: STAGES[step], status: 'running', reason: '', stoppedAt: null });
+}
+
+/** Marks a step as done and moves on. Edits the job in place. */
+export function complete(job, step) {
+  const steps = stepsOf(job);
+  const next = steps[steps.indexOf(step) + 1];
+  job.completed = [...new Set([...job.completed, step])];
+  if (next) goTo(job, next);
+  else Object.assign(job, { next: null, stage: 'merged', status: 'done', reason: '', stoppedAt: null });
+}
+
+/** Stops a job until a person decides. Edits the job in place. */
+export function stop(job, reason, cause) {
+  Object.assign(job, { stage: 'needs-human', status: 'waiting', reason, stoppedAt: { step: job.next, cause } });
+}
+
+async function checkBuild({ paths }, job) {
+  const head = await commitOf(paths.root, job.branch);
+  if (!head) return `the branch ${job.branch} does not exist`;
+  if (!(await hasContent(join(paths.job(job.id), 'build.md')))) return 'build.md is missing or empty';
+  const count = await git(paths.root, ['rev-list', '--count', `${job.base}..${head}`]);
+  return Number(count) > 0 ? null : 'the job branch has no commit of its own';
+}
+
+async function hasReport(paths, job, name) {
+  for (let round = job.round; round >= 1; round--) {
+    const line = await firstLine(join(roundFolder(paths, job, round), `review-${name}.md`));
+    if (line === `VERDICT: ${VERDICT_PASS}`) return true;
+  }
+  return false;
+}
+
+async function checkReview({ paths }, job) {
+  if (await hasContent(acceptedFile(paths, job))) return null;
+  const verdicts = Object.entries(job.reviews);
+  if (!verdicts.length) return 'no review round has been run';
+  for (const [name, verdict] of verdicts) {
+    if (verdict === 'skipped') continue;
+    if (verdict !== VERDICT_PASS || !(await hasReport(paths, job, name))) return `there is no passing ${name} review`;
+  }
+  return null;
+}
+
+async function checkDecision({ paths }, job, step) {
+  const line = await firstLine(join(paths.job(job.id), DECISION_FILES[step]));
+  return line === APPROVE ? null : `${DECISION_FILES[step]} does not start with ${APPROVE}`;
+}
+
+async function checkApproval(context, job) {
+  const problem = await checkDecision(context, job, 'approval');
+  if (problem) return problem;
+  const head = await commitOf(context.paths.root, job.branch);
+  return head && head === job.approvedSha ? null : 'the branch has changed since it was approved';
+}
+
+async function checkMerge({ paths, project }, job) {
+  const isMerged = job.approvedSha && (await isAncestor(paths.root, job.approvedSha, project.main));
+  return isMerged ? null : `the approved commit is not in ${project.main}`;
+}
+
+const CHECKS = Object.freeze({
+  spec: async ({ paths }, job) =>
+    (await hasContent(join(paths.job(job.id), 'spec.md'))) ? null : 'spec.md is missing or empty',
+  gate: (context, job) => checkDecision(context, job, 'gate'),
+  build: checkBuild,
+  review: checkReview,
+  approval: checkApproval,
+  merge: checkMerge,
+  queue: async () => null,
+});
+
+/**
+ * Compares a step with the files and commits it should have left.
+ * @returns {Promise<string|null>} what is missing, or null when the step is really done
+ */
+export const missingEvidence = (context, job, step) => CHECKS[step](context, job);

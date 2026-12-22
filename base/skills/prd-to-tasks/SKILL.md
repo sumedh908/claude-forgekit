@@ -119,30 +119,13 @@ at the top of the slice list (before T1) so they are implemented first.
 
 Study the PRD and `CODEBASE_CONTEXT`. Produce a draft list of tracer-bullet tasks.
 
-<vertical-slice-rules>
-- **End-to-end, not horizontal**: each slice delivers a narrow but COMPLETE path through every layer (DB → Service → API → UI, with tests).
-- **Walking skeleton first**: T1 (or T0-prefactor if architect flagged one) is the thinnest possible end-to-end path that exercises all integration layers — limited in scope but fully working.
-- **Demoable / verifiable in isolation**: a completed slice can be shown to a stakeholder or verified by a test without needing other slices merged.
-- **Prefactoring comes first**: if `CODEBASE_CONTEXT` Section B listed refactors, create those as T0-prefactor tasks before T1 so the implementation lands on clean foundations.
-- **AI-agent-sized**: roughly 1–5 files per task. Tasks estimated Large (L) must be flagged for splitting in Step 3.
-</vertical-slice-rules>
+Follow [vertical-slices.md](../shared/vertical-slices.md): the slice rules and the layer vocabulary. In addition:
+
+- **Prefactoring tasks**: if `CODEBASE_CONTEXT` Section B listed refactors, create them as T0-prefactor tasks before T1.
+- Tasks estimated Large (L) must be flagged for splitting in Step 3.
 
 Ask the user with `AskUserQuestion` whether to group backend and frontend tasks separately. This STEP is very important!, since a team is combination of multiple engineers.
-**If "NO"**: Never group "all UI tasks" or "all endpoints". Use this as part of `vertical-slice-rules`.
-
-### Layer vocabulary (adapt to the detected stack)
-
-| Layer             | Examples                                                                             |
-| ----------------- | ------------------------------------------------------------------------------------ |
-| UI                | Component, page, form, route (React / Vue / Next.js / Angular / Svelte / CLI output) |
-| API               | Endpoint, controller, handler, resolver (REST / GraphQL / gRPC / tRPC)               |
-| Service           | Business logic, validation, orchestration, use-case class                            |
-| Repository / DAO  | Data access, ORM queries, DB client calls                                            |
-| DB                | Migration, schema change, index, seed                                                |
-| Infra             | Queue producer/consumer, cron job, background worker, webhook                        |
-| Auth / Middleware | Guards, interceptors, auth checks, rate-limiting                                     |
-
-List only the layers each task actually touches.
+**If "NO"**: Never group "all UI tasks" or "all endpoints". Use this as part of the slice rules.
 
 Produce the complete draft before proceeding to Step 3.
 

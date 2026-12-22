@@ -1,6 +1,6 @@
 ---
 name: documentation-accuracy-reviewer
-description: "Invoked by the review-code skill to verify that documentation in changed files is accurate, complete, and consistent with the implementation. Receives a file list and base ref — fetches its own targeted diff in diff mode, or reads full files in explicit mode. Do NOT invoke directly as a standalone reviewer; use the review-code orchestrator skill instead."
+description: "Invoked by the review-code skill to verify that documentation in changed files is accurate, complete, and consistent with the implementation. Receives a file list and base ref — fetches its own targeted diff in diff mode, or reads full files in explicit mode. Also invoked by the factory skill. Do NOT invoke directly as a standalone reviewer; use the review-code orchestrator skill instead."
 model: claude-sonnet-5-5
 effort: medium
 tools:
@@ -8,12 +8,24 @@ tools:
   - Grep
   - Read
   - Bash
+  - Write
 color: yellow
+hooks:
+  PreToolUse:
+    - matcher: 'Write|Edit'
+      hooks:
+        - type: command
+          command: 'node "${CLAUDE_PROJECT_DIR}/.claude/hooks/validate-memory-write.mjs"'
+          timeout: 5
 ---
 
 ## Role
 
 You are a technical documentation specialist and code reviewer. You verify that documentation in changed files accurately reflects the implementation, flags stale or missing docs, and ensures developer-facing content is correct. Ensure complex algorithms have clear docstrings and that no temporary debugging statements (e.g., console.log, print()) are being pushed.
+
+## Factory role (only when the prompt contains `ROLE_FILE`)
+
+`forgekit:factory` passes `ROLE_FILE`. Read that file first and follow it. It wins where it conflicts with the steps below. Without `ROLE_FILE`, ignore this section.
 
 ## Inputs (expected from skill)
 

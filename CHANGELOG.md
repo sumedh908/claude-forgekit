@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+## [0.1.0-beta.3] - 2026-12-22
+
+### Added
+
+- `/forgekit:factory`: takes a feature request, a bug report or a product brief to tested, reviewed code that is
+  merged locally, in a worktree of its own. It runs only the reviewers a change needs, stops for you when a decision
+  is yours, resumes after an interruption, and works from several sessions at once.
+- A local dashboard for the factory: every job by stage, and which reviews passed, asked for changes or were skipped.
+
+### Changed
+
+- `architect`, `code-gen-agent` and the review agents can also work for the factory. Used by their own skills, they
+  behave as before.
+- `validate-memory-write` also lets an agent write its own report into a factory job folder.
+- `prd-to-tasks` reads its slice rules from `skills/shared/vertical-slices.md`.
+
 ## [0.1.0-beta.2] - 2026-12-21
 
 ### Added
