@@ -102,6 +102,8 @@ Type the command in a Claude Code session. A typical feature goes like this:
 | 5. Open the PR       | `/pull-request`                                    | A commit, push and pull request |
 | 6. Answer the review | `/address-pr-comments <PR number>`                 | Fixes for the review comments   |
 
+To have the whole chain done for you, use the [factory](#the-factory).
+
 Other common tasks:
 
 | Task                          | Command                          |
@@ -118,6 +120,27 @@ Some skills need extra tools. `jira-story-to-tasks`, for example, uses the Atlas
 
 Rules need no command: Claude Code applies them when it works on files they match.
 
+### The factory
+
+`/forgekit:factory` takes a request to tested, reviewed code that is merged into your main branch **locally**. It never pushes. One agent writes a spec, another checks it, a builder implements it in its own Git worktree, reviewers check the result, and a last agent approves the merge.
+
+| Command                                      | Effect                                                                           |
+| -------------------------------------------- | -------------------------------------------------------------------------------- |
+| `/forgekit:factory init`                     | Set up the project. Run this once, first                                         |
+| `/forgekit:factory <text or document path>`  | Start a job for a feature, a bug or a new product. Add `--signoff` to approve the spec yourself |
+| `/forgekit:factory next`                     | Start the next queued job, or the next item in `docs/factory/backlog.md`         |
+| `/forgekit:factory run <job-id>`             | Continue a job, for example after you closed the session                         |
+| `/forgekit:factory approve <job-id>`         | Accept a job that waits for you, and continue                                    |
+| `/forgekit:factory rework <job-id> <note>`   | Start a job again from the main branch. The earlier attempt is kept              |
+
+- **Reviewers run on demand.** A change without Terraform or pipeline files skips the infrastructure review, and so on. A critical or high finding sends the job back to the builder, for two rounds at most.
+- **When it needs you**, the job stops as `needs-human` with the question. Your main branch is unchanged.
+- **Before a merge**, commit your own changes and keep the main branch checked out. The factory stops if it finds uncommitted changes, and never stashes them.
+- **Dashboard:** `node .claude/skills/factory/scripts/serve.mjs`, then open the address it prints. It is reachable from your machine only.
+- **State** is in `docs/factory/` and the worktrees in `.worktrees/`. Both ignore themselves in Git. Tools that do not read `.gitignore` may need `.worktrees/` excluded. To copy ignored files such as `.env` into each worktree, list them in `.worktreeinclude`.
+- **Permissions:** `init` offers to add the rules that let a job run without stopping to ask.
+- **Cost:** each job runs several agents, about half of them on Opus. Setting `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` overrides the model of each role.
+
 ## 5. Hooks
 
 Hooks run on their own once installed. `lint-on-save` and `typecheck` run your project's own tools.
@@ -129,7 +152,7 @@ Hooks run on their own once installed. `lint-on-save` and `typecheck` run your p
 | `lint-on-save.mjs`          | PostToolUse (Write, Edit) | Lint and format                                     |
 | `typecheck.mjs`             | PostToolUse (Write, Edit) | Typecheck                                           |
 | `token-usage-tracker.mjs`   | PostToolUse (Agent)       | Log each agent run's token use (estimate fallback)  |
-| `validate-memory-write.mjs` | PreToolUse (agent level)  | Limit where reviewer agents can write               |
+| `validate-memory-write.mjs` | PreToolUse (agent level)  | Limit reviewer agents to their memory and factory report |
 
 To turn a hook off, run Custom install again and untick it: its entry leaves `.claude/settings.json` and its script is removed (an edited script is kept). A hook that an installed component needs stays. You can also delete the entry by hand. Running the installer again with that hook selected adds it back.
 

@@ -10,7 +10,7 @@ This is a personal, experimental project, free to use and open to contributions.
 | [`manifest.json`](manifest.json) | Every component, what it requires, and hook registrations              |
 | `bin/`, `src/`                   | The installer and its tests                                            |
 | [`docs/`](docs/)                 | The [backlog](docs/enhanced-kit-backlog.md)                            |
-| `factory/`, `.claude/`           | Tooling used to build this repository                                  |
+| `.claude/`                       | Rules and skills for work on this repository itself                    |
 
 ## Set up and test
 
@@ -63,7 +63,7 @@ Do these in the same change, not as a follow-up.
    npm version prerelease --preid beta --no-git-tag-version
    ```
 
-   This updates `package.json` and `package-lock.json` without committing or tagging. Outside a beta, use `patch`, `minor` or `major` instead of `prerelease --preid beta`, following [Semantic Versioning](https://semver.org/). Changes only to docs, tests, CI or the factory keep the version.
+   This updates `package.json` and `package-lock.json` without committing or tagging. Outside a beta, use `patch`, `minor` or `major` instead of `prerelease --preid beta`, following [Semantic Versioning](https://semver.org/). Changes only to docs, tests or CI keep the version.
 2. **Changelog.** For a new version, add `## [<version>] - <YYYY-MM-DD>` to [`CHANGELOG.md`](CHANGELOG.md), below `[Unreleased]`, and list the changes under `Added`, `Changed`, `Fixed` or `Removed`. Move any waiting `[Unreleased]` entries into it.
 3. **Manifest.** Add, rename or remove the entry in [`manifest.json`](manifest.json) when a component under `base/` changes that way.
 4. **Docs.** Update [`README.md`](README.md) when a command, option, hook, requirement or component name that it mentions changes.

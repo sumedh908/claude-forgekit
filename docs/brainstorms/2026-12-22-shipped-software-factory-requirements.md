@@ -1,7 +1,7 @@
 # Requirements: Shipped Software Factory
 
 **Date:** 2026-12-22
-**Status:** draft
+**Status:** implemented in 0.1.0-beta.3
 
 ## Problem Statement
 
@@ -149,7 +149,7 @@ request
 | Role                         | Agent                             | Model  | Writes                            | Runs when                       |
 | ---------------------------- | --------------------------------- | ------ | --------------------------------- | ------------------------------- |
 | spec                         | `architect`                       | opus   | `spec.md`                         | every job                       |
-| spec gate and final approval | approver (new)                    | opus   | `spec-decision.md`, `decision.md` | every job                       |
+| spec gate and final approval | `architect`, a new spawn each     | opus   | `spec-decision.md`, `decision.md` | every job                       |
 | builder                      | `code-gen-agent`, builder role    | opus   | code, commits, `build.md`         | every job                       |
 | security review              | `security-code-reviewer`          | opus   | `review-security.md`              | code or config changed          |
 | code quality review          | `code-quality-reviewer`           | sonnet | `review-code.md`                  | source changed                  |
@@ -245,7 +245,17 @@ Answered:
 
 For planning:
 
-- [ ] Reused agents each pin one model. How does the factory use a stronger one (for example opus for security review) without changing it for `review-code`?
+- [x] Reused agents each pin one model. The factory passes the model when it spawns an agent, which takes precedence over the pin.
+
+## Decisions made in planning
+
+- **No new agent.** `architect` writes the spec and also acts as approver, each time as a new spawn.
+- **R17:** no skill needed a non-interactive mode. The architect reads the slice rules of `prd-to-tasks` from a shared file.
+- **Review bar:** `CRITICAL` and `HIGH` findings give `CHANGES`. The final approval uses the same bar: lesser problems are listed as known limits and reported at the merge.
+- **R22:** the main branch is merged into the job branch and tested in the worktree first. The main branch changes only when that passes, so there is no broken merge to undo.
+- **R26:** `docs/factory/` and `.worktrees/` each hold a `.gitignore` that ignores everything, so that `init` leaves no uncommitted change.
+- **Added state:** `project.json` (main branch, commands, limits), `logs/` and `attempt-<n>/` in a job folder, and more fields per job in `board.json`. The script `scripts/factory.mjs` is the only writer of `board.json` and `status.md`.
+- **R21:** Claude Code has no documented way to tell whether another session is alive, so the person is always asked before a takeover.
 
 ## Ideas from community factories
 
