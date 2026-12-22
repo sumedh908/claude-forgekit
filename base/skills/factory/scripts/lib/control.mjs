@@ -1,0 +1,312 @@
+import { mkdir, readdir, rename } from 'node:fs/promises';
+import { join } from 'node:path';
+import { assertOwner, findJob, readBoard, record, updateBoard, updateJob } from './board.mjs';
+import { FactoryError } from './errors.mjs';
+import { firstLine, readText, writeAtomic } from './files.mjs';
+import { commitOf, git, isAncestor } from './git.mjs';
+import { oneLine } from './status.mjs';
+import {
+  APPROVE,
+  DECISION_FILES,
+  ESCALATE,
+  acceptedFile,
+  complete,
+  goTo,
+  missingEvidence,
+  stepsOf,
+  stop,
+} from './steps.mjs';
+import { uncommittedFiles } from './worktree.mjs';
+
+const KEPT_ON_REWORK = Object.freeze(['request.md', 'rework.md', 'status.md']);
+const EARLIER_ATTEMPT = /^attempt-\d+$/;
+
+const describe = (paths, job) => ({
+  job,
+  next: job.next,
+  stage: job.stage,
+  reason: job.reason,
+  folder: paths.job(job.id),
+  worktree: paths.worktree(job.id),
+});
+
+/** The first step that the board calls done but that left no evidence, with what is missing. */
+async function findMismatch(context, job) {
+  for (const step of stepsOf(job).filter((name) => job.completed.includes(name))) {
+    const problem = await missingEvidence(context, job, step);
+    if (problem) return { step, problem };
+  }
+  return null;
+}
+
+/** Whether the merge happened but its session ended before the board said so. */
+const isAlreadyMerged = async (context, job) =>
+  job.next === 'merge' && (await missingEvidence(context, job, 'merge')) === null;
+
+function assertCanTake(job, session, takeover) {
+  if (job.stage === 'merged') throw new FactoryError(`Job ${job.id} is already merged.`);
+  if (job.stage === 'needs-human') {
+    throw new FactoryError(`Job ${job.id} waits for a person: ${job.reason} Use approve or rework.`);
+  }
+  if (job.status === 'running' && job.owner !== session && !takeover) {
+    throw new FactoryError(
+      `Job ${job.id} is running in session ${job.owner}, last update ${job.updated}. ` +
+        'Ask the person whether that session has stopped, then use --takeover.',
+    );
+  }
+}
+
+/**
+ * Takes a job for this session and checks its saved state against its files and commits.
+ * A step without evidence is done again.
+ */
+export async function claimJob(context, id, { takeover = false } = {}) {
+  const { paths, session } = context;
+  const before = findJob(await readBoard(paths), id);
+  assertCanTake(before, session, takeover);
+  const mismatch = await findMismatch(context, before);
+  const isMerged = !mismatch && (await isAlreadyMerged(context, before));
+  const job = await updateBoard(paths, async (board) => {
+    const current = findJob(board, id);
+    assertCanTake(current, session, takeover);
+    if (current.updated !== before.updated) throw new FactoryError(`Job ${id} changed meanwhile. Try again.`);
+    const isTaken = current.owner && current.owner !== session;
+    const notes = [`Resumed by session ${session}${isTaken ? `, taken over from ${current.owner}` : ''}.`];
+    current.owner = session;
+    if (current.stage === 'queued') goTo(current, 'spec');
+    if (mismatch) {
+      goTo(current, mismatch.step);
+      notes.push(`Saved state did not match: ${mismatch.problem}. Repeating from the ${mismatch.step} step.`);
+    }
+    if (isMerged) {
+      complete(current, 'merge');
+      notes.push('The branch was already merged.');
+    }
+    await record(paths, current, notes);
+    return current;
+  });
+  return { ...describe(paths, job), mismatch, fix: job.fix };
+}
+
+/** The first text after the verdict line: the approver's reason in one line. */
+async function readReason(path) {
+  const lines = ((await readText(path)) ?? '').split(/\r?\n/).slice(1).map(oneLine).filter(Boolean);
+  return lines.find((line) => !line.startsWith('#')) ?? 'The approver gave no reason.';
+}
+
+async function finishDecision(context, job, step) {
+  const path = join(context.paths.job(job.id), DECISION_FILES[step]);
+  const verdict = await firstLine(path);
+  if (![APPROVE, ESCALATE].includes(verdict)) {
+    throw new FactoryError(`${DECISION_FILES[step]} must start with ${APPROVE} or ${ESCALATE}, not "${verdict}".`);
+  }
+  const reason = await readReason(path);
+  if (verdict === ESCALATE) {
+    return (current) => {
+      stop(current, reason, 'escalated');
+      return `Escalated to a person: ${reason}`;
+    };
+  }
+  const approvedSha = step === 'approval' ? await commitOf(context.paths.root, job.branch) : job.approvedSha;
+  return (current) => {
+    current.approvedSha = approvedSha;
+    complete(current, step);
+    return `${step === 'gate' ? 'Spec' : 'Change'} approved: ${reason}`;
+  };
+}
+
+async function assertFixAnswered(context, job) {
+  if (!job.fix) return;
+  const { paths, project } = context;
+  if (job.fix.kind === 'review') {
+    const heading = `## Round ${job.fix.round}`;
+    const report = (await readText(join(paths.job(job.id), 'build.md'))) ?? '';
+    if (!report.includes(heading)) {
+      throw new FactoryError(`build.md has no "${heading}" section answering the findings.`);
+    }
+  } else if (!(await isAncestor(paths.root, project.main, job.branch))) {
+    throw new FactoryError(`The job branch does not contain the latest ${project.main}.`);
+  }
+}
+
+async function finishBuild(context, job) {
+  const files = await uncommittedFiles(context.paths.worktree(job.id));
+  if (files.length) throw new FactoryError(`The builder left uncommitted files: ${files.join(', ')}`);
+  await assertFixAnswered(context, job);
+  return (current) => {
+    current.fix = null;
+    complete(current, 'build');
+    return 'Build finished.';
+  };
+}
+
+function finishSpec(current) {
+  complete(current, 'spec');
+  if (!current.signoff) return 'Spec written.';
+  stop(current, 'The spec is ready. Approve it, or have it reworked with a note.', 'signoff');
+  return 'Spec written. It waits for sign-off.';
+}
+
+/**
+ * Ends a step after checking what its agent left behind.
+ * @throws {FactoryError} when something is missing, so that the caller can retry the step
+ */
+export async function finishStep(context, id, step) {
+  const job = findJob(await readBoard(context.paths), id);
+  assertOwner(job, context.session);
+  if (job.next !== step || job.stage === 'needs-human') {
+    throw new FactoryError(`Job ${id} is not at the ${step} step. Its next step is ${job.next} (${job.stage}).`);
+  }
+  let change;
+  if (DECISION_FILES[step]) change = await finishDecision(context, job, step);
+  else if (step === 'spec' || step === 'build') {
+    const problem = await missingEvidence(context, job, step);
+    if (problem) throw new FactoryError(`The ${step} step is not finished: ${problem}.`);
+    change = step === 'spec' ? finishSpec : await finishBuild(context, job);
+  } else throw new FactoryError(`The ${step} step has its own command.`);
+  return describe(context.paths, await updateJob(context, id, change));
+}
+
+/** Records a failed step. Returns whether it may be tried again; after the last retry the job stops. */
+export async function failStep(context, id, note) {
+  let canRetry = false;
+  const job = await updateJob(context, id, (current) => {
+    const step = current.next;
+    const failures = (current.attempts.steps[step] ?? 0) + 1;
+    current.attempts.steps[step] = failures;
+    canRetry = failures <= context.project.limits.retries;
+    if (canRetry) return `The ${step} step failed: ${note} Retry ${failures} of ${context.project.limits.retries}.`;
+    stop(current, `The ${step} step failed ${failures} times. Last problem: ${oneLine(note)}`, 'retries');
+    return `The ${step} step failed: ${note} No retries left.`;
+  });
+  return { canRetry, ...describe(context.paths, job) };
+}
+
+/** Stops a job for a question that only a person can answer. */
+export async function stopJob(context, id, reason) {
+  if (!reason?.trim()) throw new FactoryError('Say what the person has to decide: --reason "<text>"');
+  const job = await updateJob(context, id, (current) => {
+    stop(current, oneLine(reason), 'blocked');
+    return `Stopped: ${reason}`;
+  });
+  return describe(context.paths, job);
+}
+
+async function writeApproval(path, note) {
+  const earlier = await readText(path);
+  const text = [APPROVE, '', `Approved by the person on ${new Date().toISOString()}.${note ? ` Note: ${note}` : ''}`];
+  if (earlier) text.push('', '## Earlier decision', '', earlier.trim());
+  await writeAtomic(path, `${text.join('\n')}\n`);
+}
+
+/** What an approval changes, by the reason the job stopped for. Edits the job in place. */
+async function applyApproval(context, job, note) {
+  const { paths } = context;
+  const { step, cause } = job.stoppedAt;
+  if (['escalated', 'signoff'].includes(cause)) {
+    await writeApproval(join(paths.job(job.id), DECISION_FILES[step]), note);
+    if (step === 'approval') job.approvedSha = await commitOf(paths.root, job.branch);
+    complete(job, step);
+    return;
+  }
+  if (cause === 'rounds') {
+    const text = `The person accepted the open findings of round ${job.round}.${note ? ` Note: ${note}` : ''}\n`;
+    await writeAtomic(acceptedFile(paths, job), text);
+    complete(job, 'review');
+    return;
+  }
+  job.attempts.steps[step] = 0;
+  if (cause === 'merges') job.attempts.merges = 0;
+  goTo(job, step);
+}
+
+/** The person approves a stopped job. It continues from the step where it stopped, in this session. */
+export async function approveJob(context, id, note) {
+  const { paths, session } = context;
+  const job = await updateBoard(paths, async (board) => {
+    const current = findJob(board, id);
+    if (current.stage !== 'needs-human') {
+      throw new FactoryError(`Job ${id} does not wait for approval. Its stage is ${current.stage}.`);
+    }
+    await applyApproval(context, current, oneLine(note));
+    current.owner = session;
+    await record(paths, current, `Approved by the person${note ? `: ${note}` : '.'}`);
+    return current;
+  });
+  return { ...describe(paths, job), fix: job.fix };
+}
+
+/** Moves the files of the attempt into their own folder, so they stay readable. */
+async function archiveFiles(folder, attempt) {
+  const target = join(folder, `attempt-${attempt}`);
+  await mkdir(target, { recursive: true });
+  for (const name of await readdir(folder)) {
+    if (KEPT_ON_REWORK.includes(name) || EARLIER_ATTEMPT.test(name)) continue;
+    await rename(join(folder, name), join(target, name));
+  }
+}
+
+/** Frees the job's branch name and worktree folder. Uncommitted work moves along and is not deleted. */
+async function archiveBranch({ paths }, job, attempt) {
+  const worktree = paths.worktree(job.id);
+  const notes = [];
+  await git(paths.root, ['worktree', 'prune']);
+  const listed = await git(paths.root, ['worktree', 'list', '--porcelain']);
+  if (listed.split('\n').includes(`branch refs/heads/${job.branch}`)) {
+    if ((await uncommittedFiles(worktree)).length) {
+      await git(paths.root, ['worktree', 'move', worktree, `${worktree}-attempt-${attempt}`]);
+      notes.push(`Uncommitted work is kept in .worktrees/${job.id}-attempt-${attempt}.`);
+    } else await git(paths.root, ['worktree', 'remove', worktree]);
+  }
+  if (await commitOf(paths.root, job.branch)) {
+    await git(paths.root, ['branch', '-m', job.branch, `${job.branch}-attempt-${attempt}`]);
+    notes.push(`The earlier branch is ${job.branch}-attempt-${attempt}.`);
+  }
+  return notes;
+}
+
+function reset(job, attempt) {
+  Object.assign(job, {
+    round: 0,
+    reviews: {},
+    skipReasons: {},
+    passedRound: {},
+    completed: [],
+    base: null,
+    approvedSha: null,
+    baseline: null,
+    trial: null,
+    fix: null,
+    needsFullReview: false,
+    attempts: { steps: {}, rounds: 0, merges: 0, reworks: attempt },
+  });
+  goTo(job, 'spec');
+}
+
+/** Starts a job again from the current main branch. The earlier branch and files are kept. */
+export async function reworkJob(context, id, { note, takeover = false }) {
+  const { paths, session } = context;
+  const job = await updateBoard(paths, async (board) => {
+    const current = findJob(board, id);
+    if (current.stage === 'merged') throw new FactoryError(`Job ${id} is already merged. Start a new job instead.`);
+    if (current.status === 'running') assertCanTake(current, session, takeover);
+    const attempt = current.attempts.reworks + 1;
+    const kept = await archiveBranch(context, current, attempt);
+    await archiveFiles(paths.job(id), attempt);
+    if (note) {
+      const path = join(paths.job(id), 'rework.md');
+      await writeAtomic(path, `${(await readText(path)) ?? ''}## Rework ${attempt}\n\n${note.trim()}\n\n`);
+    }
+    reset(current, attempt);
+    current.owner = session;
+    await record(paths, current, [`Rework ${attempt} started${note ? `: ${note}` : '.'}`, ...kept]);
+    return current;
+  });
+  return describe(paths, job);
+}
+
+/** Adds a line to the timeline. */
+export async function addNote(context, id, note) {
+  if (!note?.trim()) throw new FactoryError('Give the text: --note "<text>"');
+  return describe(context.paths, await updateJob(context, id, () => note));
+}
