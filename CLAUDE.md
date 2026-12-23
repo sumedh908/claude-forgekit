@@ -4,12 +4,12 @@ An AI dev kit: Claude Code skills, subagents, slash commands, path-scoped rules 
 
 ## Layout
 
-| Path                   | Contents                                                                                            |
-| ---------------------- | --------------------------------------------------------------------------------------------------- |
-| `base/`                | The product: `skills/`, `agents/`, `commands/`, `hooks/` (library in `hooks/lib/`), `rules/claude/` |
-| `bin/`, `src/`         | The `npx` installer. `manifest.json` lists every `base/` file and what it requires                  |
-| `docs/`                | Backlog for the enhanced kit (`enhanced-kit-backlog.md`)                                            |
-| `.claude/`             | Rules and skills for work on this repo itself                                                       |
+| Path           | Contents                                                                                            |
+| -------------- | --------------------------------------------------------------------------------------------------- |
+| `base/`        | The product: `skills/`, `agents/`, `commands/`, `hooks/` (library in `hooks/lib/`), `rules/claude/` |
+| `bin/`, `src/` | The `npx` installer. `manifest.json` lists every `base/` file and what it requires                  |
+| `docs/`        | Backlog for the enhanced kit (`enhanced-kit-backlog.md`)                                            |
+| `.claude/`     | Rules and skills for work on this repo itself                                                       |
 
 The software factory that the kit ships is documented in `base/skills/factory/SKILL.md`.
 
@@ -52,6 +52,17 @@ Tests that need the optional search dependencies (`better-sqlite3` and others) f
 
 - Keep each fact in one place. Do not hand-write component counts in new files.
 - Before editing code or Markdown, read the matching rule in `base/rules/claude/` (`javascript.md`, `testing.md`, `security.md`, `clean-code.md`, `documentation.md`).
+
+## Worktrees for big changes
+
+Make a big change in its own worktree, not in the main checkout. A change is big if it adds or removes a component (skill, agent, command, hook), spans several areas of the repo or needs more than one commit. From the repo root:
+
+```bash
+git worktree add .worktrees/<name> -b <type>/<name> main
+```
+
+- Run every command and edit inside `.worktrees/<name>`.
+- Remove it only after the branch is merged, with `git worktree remove .worktrees/<name>`. Perform clean-up when done.
 
 ## With every change
 
