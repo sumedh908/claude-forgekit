@@ -2,10 +2,11 @@
 // ForgeKit — static security pattern scanner
 // Event: PreToolUse(Write|Edit)
 // Pure regex scan — zero external tools, zero external dependencies.
-// Outputs WARN lines only. NEVER blocks (always exits 0).
+// Denies a write that adds a hardcoded secret; every other finding is a warning.
+// The decision goes through permissionDecision, so the exit code is always 0.
 
 import { readFileSync } from 'fs';
-import { extname } from 'path';
+import { extname, relative } from 'path';
 
 const SCANNABLE_EXTS = new Set([
   '.ts',
@@ -32,6 +33,12 @@ const SCANNABLE_EXTS = new Set([
 // Bound worst-case scan duration on huge generated/data files — regular
 // source files never approach this size
 const MAX_SCAN_BYTES = 500_000;
+const MAX_LISTED_FINDINGS = 10;
+
+const SECRET_LABEL = 'HARDCODED_SECRET';
+// Fixtures often hold fake credentials, so findings there only warn
+const TEST_FILE =
+  /(?:^|\/)(?:tests?|__tests__|mocks?|__mocks__|fixtures)\/|[._](?:test|spec|mock)\.[^/]+$|(?:^|\/)test_[^/]+\.py$/i;
 
 function readStdin() {
   return new Promise((resolve) => {
@@ -47,15 +54,15 @@ function readStdin() {
 
 // Patterns: [label, regex, languages it applies to (null = all)]
 const PATTERNS = [
-  // Hardcoded secrets — not in comments, not in test/mock files
+  // Hardcoded secrets — group 1 is the value
   [
-    'HARDCODED_SECRET',
-    /(?:api_key|apikey|api_secret|auth_token|access_token|secret_key|private_key|password|passwd|pwd)\s*[:=]\s*['"`][A-Za-z0-9+/=_\-]{8,}['"`]/i,
+    SECRET_LABEL,
+    /(?:api_key|apikey|api_secret|auth_token|access_token|secret_key|private_key|password|passwd|pwd)\s*[:=]\s*['"`]([A-Za-z0-9+/=_\-]{8,})['"`]/i,
     null,
   ],
   [
-    'HARDCODED_SECRET',
-    /(?:AWS_SECRET|GITHUB_TOKEN|STRIPE_SECRET|TWILIO_AUTH|SENDGRID_API_KEY)\s*=\s*['"`][A-Za-z0-9+/=_\-]{16,}['"`]/i,
+    SECRET_LABEL,
+    /(?:AWS_SECRET|GITHUB_TOKEN|STRIPE_SECRET|TWILIO_AUTH|SENDGRID_API_KEY)\s*=\s*['"`]([A-Za-z0-9+/=_\-]{16,})['"`]/i,
     null,
   ],
 
@@ -167,76 +174,83 @@ function isComment(line) {
   );
 }
 
-function scanFile(filePath, content, ext) {
-  const warnings = [];
+/**
+ * Whether the line adds a secret that the file does not hold yet. Values without a digit are
+ * mostly labels and placeholders ("Password", "your-api-key"), so they do not count.
+ */
+function addsSecret(line, pattern, previousText) {
+  const matches = [...line.matchAll(new RegExp(pattern.source, `${pattern.flags}g`))];
+  return matches.some(([text, value]) => /\d/.test(value) && !previousText.includes(text));
+}
+
+/** Returns one { label, line, text, isNewSecret } per pattern and matching line. */
+function scanText(content, ext, previousText) {
   const lines = content.split('\n');
+  return PATTERNS.filter(([, , exts]) => !exts || exts.has(ext)).flatMap(([label, pattern]) =>
+    lines.flatMap((line, idx) => {
+      if (isComment(line) || !pattern.test(line)) return [];
+      const isNewSecret = label === SECRET_LABEL && addsSecret(line, pattern, previousText);
+      return [{ label, line: idx + 1, text: line.trim().slice(0, 120), isNewSecret }];
+    })
+  );
+}
 
-  for (const [label, pattern, applicableExts] of PATTERNS) {
-    if (applicableExts && !applicableExts.has(ext)) continue;
+function isTestFile(filePath, projectDir) {
+  // Relative, so that a project inside a folder named "test" is still protected
+  return TEST_FILE.test(relative(projectDir, filePath).replace(/\\/g, '/'));
+}
 
-    lines.forEach((line, idx) => {
-      if (isComment(line)) return;
-      if (pattern.test(line)) {
-        warnings.push(
-          `WARN [${label}] ${filePath}:${idx + 1} — ${line.trim().slice(0, 120)}`
-        );
-      }
-    });
+/** The file as it is before this write, or '' when it cannot be read (usually a new file). */
+function readPrevious(filePath) {
+  try {
+    return readFileSync(filePath, 'utf8');
+  } catch {
+    return '';
   }
+}
 
-  return warnings;
+function denial(filePath, secrets) {
+  // Leaves the matched text out, so that the secret is not repeated in the transcript
+  const lines = [...new Set(secrets.map(({ line }) => line))].join(', ');
+  return {
+    permissionDecision: 'deny',
+    permissionDecisionReason:
+      `[security-scan] BLOCKED: hardcoded secret in ${filePath}, line ${lines} of the new text. ` +
+      'Read it from an environment variable or a secrets manager instead. ' +
+      'If it is not a real secret, ask the user how to proceed.',
+  };
+}
+
+function warning(filePath, findings) {
+  const lines = findings
+    .slice(0, MAX_LISTED_FINDINGS)
+    .map(({ label, line, text }) => `WARN [${label}] ${filePath}:${line} — ${text}`);
+  const hidden = findings.length - lines.length;
+  if (hidden > 0) lines.push(`... (${hidden} more warnings — review carefully)`);
+  return { additionalContext: lines.join('\n') };
 }
 
 async function main() {
-  const raw = await readStdin();
-  let filePath, content;
-  try {
-    const data = JSON.parse(raw);
-    const toolName = data?.tool_name;
-    filePath = data?.tool_input?.file_path;
-    // Write tool exposes the new file as file_text; Edit tool exposes the replacement as new_string
-    content =
-      toolName === 'Write'
-        ? data?.tool_input?.file_text
-        : data?.tool_input?.new_string;
-  } catch {
-    process.exit(0);
-  }
-  if (!filePath) process.exit(0);
+  const { tool_name: toolName, tool_input: input, cwd } = JSON.parse(await readStdin());
+  const filePath = input?.file_path;
+  if (!filePath) return;
 
   const ext = extname(filePath).toLowerCase();
-  if (!SCANNABLE_EXTS.has(ext)) process.exit(0);
+  if (!SCANNABLE_EXTS.has(ext)) return;
 
-  // Fallback: read existing file (e.g. empty new_string deletion edits)
-  if (!content) {
-    try {
-      content = readFileSync(filePath, 'utf8');
-    } catch {
-      process.exit(0);
-    }
-  }
+  const previousText = readPrevious(filePath);
+  // An edit that only deletes has no new text: warn about what the file already holds
+  const content = (toolName === 'Write' ? input.content : input.new_string) || previousText;
+  if (content.length > MAX_SCAN_BYTES) return;
 
-  if (!content || content.length > MAX_SCAN_BYTES) process.exit(0);
+  const findings = scanText(content, ext, previousText);
+  if (findings.length === 0) return;
 
-  const warnings = scanFile(filePath, content, ext);
-  if (warnings.length > 0) {
-    const lines = warnings.slice(0, 10);
-    if (warnings.length > 10)
-      lines.push(
-        `... (${warnings.length - 10} more warnings — review carefully)`
-      );
-    // additionalContext must be nested under hookSpecificOutput — top-level additionalContext is silently ignored
-    console.log(
-      JSON.stringify({
-        hookSpecificOutput: {
-          hookEventName: 'PreToolUse',
-          additionalContext: lines.join('\n'),
-        },
-      })
-    );
-  }
-
-  process.exit(0); // security scan NEVER blocks writes
+  const projectDir = process.env.CLAUDE_PROJECT_DIR ?? cwd ?? process.cwd();
+  const secrets = isTestFile(filePath, projectDir) ? [] : findings.filter(({ isNewSecret }) => isNewSecret);
+  const output = secrets.length > 0 ? denial(filePath, secrets) : warning(filePath, findings);
+  console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', ...output } }));
 }
 
+// Unreadable input must not stop the user's work
 main().catch(() => process.exit(0));
