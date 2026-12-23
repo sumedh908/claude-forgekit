@@ -1,6 +1,6 @@
 {
   "name": "claude-forgekit",
-  "version": "0.1.0-beta.7",
+  "version": "0.1.0-beta.8",
   "description": "Install Claude Code skills, agents, commands, rules and hooks into a project",
   "private": true,
   "license": "MIT",

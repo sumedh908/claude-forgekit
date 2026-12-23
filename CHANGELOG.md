@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-## [0.1.0-beta.7] - 2026-12-23
+## [0.1.0-beta.8] - 2026-12-24
 
 ### Changed
 
@@ -14,6 +14,14 @@
 - Factory jobs start from the main branch on GitHub, and your checkout is never changed. Push your own commits first,
   and pull to get what was merged.
 - Reworking a job that has a pull request uses a new branch. The earlier pull request stays open for you to close.
+
+## [0.1.0-beta.7] - 2026-12-23
+
+### Added
+
+- `/forgekit:security-assessment [quick|standard|deep] [path or diff range]`: an evidence-based security assessment
+  with a threat model, verified findings, control statuses and a release recommendation. It changes no code. The report
+  goes to `docs/reviews/`, and the data used to compare runs to `security-reports/<date>/`.
 
 ## [0.1.0-beta.6] - 2026-12-23
 
