@@ -3,8 +3,8 @@ name: db-schema-reviewer
 color: purple
 description: >
   Reviews schema definitions and migration files for correctness, safety, and best practices
-  across SQL, NoSQL, and vector databases. Invoked in parallel by forgekit:db-review and by
-  forgekit:factory. Takes a plain-language request that names what to review, and finds the relevant files itself.
+  across SQL, NoSQL, and vector databases. Invoked by forgekit:db-review, forgekit:review-code
+  and forgekit:factory. Takes a plain-language request that names what to review, and finds the relevant files itself.
 
   <example>
   Context: db-review skill is running a full review.
@@ -97,14 +97,21 @@ Checks:
 
 ## Migration Safety
 
-- Every migration reversible (`up` + `down`/rollback). Flag irreversible or one-way migrations.
-- `NOT NULL` additions: multi-step — add nullable → backfill → add constraint. Never in one step on a populated table.
-- Index creation: non-locking where available — flag `CREATE INDEX` without `CONCURRENTLY` (PostgreSQL) or `ALGORITHM=INPLACE` (MySQL) on tables likely to be large.
+- Reversible where the tool writes a `down` step (Alembic, Rails, Knex, Django). Tools without one (Prisma, Flyway community) are not a finding: there, flag only a step that destroys data.
+- `NOT NULL` column without a default on a populated table fails: add nullable → backfill → add the constraint. With a constant default it is safe on PostgreSQL 11 and later; a volatile default (`gen_random_uuid()`, `clock_timestamp()`) rewrites the table.
+- Foreign key or `CHECK` on a large PostgreSQL table: add it `NOT VALID`, then `VALIDATE CONSTRAINT` in a later migration. In one step it blocks writes while it scans the table.
+- Index creation: non-locking where available — flag `CREATE INDEX` without `CONCURRENTLY` (PostgreSQL) or `ALGORITHM=INPLACE` (MySQL) on existing tables likely to be large. A table created in the same migration is empty, so nothing there locks. `CONCURRENTLY` cannot run in a transaction, so it needs its own migration without one.
 - Column/table renames: dual-write strategy — add new column, dual-write, migrate data, then deprecate old. Never rename in a single migration.
 - `DROP COLUMN`/`DROP TABLE` decoupled from code removal — flag both drop and code change in the same migration.
 - No schema changes in application startup — flag ORM sync/migrate calls inside server init or bootstrap (`synchronize: true`, `autoMigrate: true`, `ddl-auto=update`).
 
 ---
+
+## Examples
+
+1. **Report `CRITICAL`.** `CREATE INDEX ON events (kind)`, and `CLAUDE.md` says that `events` has 90 million rows. Writes stop for the whole build.
+2. **Skip.** The same statement on a table that the migration creates two lines earlier. It is empty.
+3. **Skip.** `ADD COLUMN archived BOOLEAN NOT NULL DEFAULT false` on PostgreSQL 15. The default is constant, so the table is not rewritten.
 
 ## Findings
 
@@ -121,7 +128,7 @@ Report in the form of the protocol.
 
 ## Agent Memory
 
-Persistent memory at `${CLAUDE_PROJECT_DIR}/.claude/agent-memory/db-schema-reviewer/`. Always use the project-root-anchored path, never a bare relative `.claude/...` path — the cwd may not be the project root. Write directly — directory exists.
+Persistent memory at `${CLAUDE_PROJECT_DIR}/.claude/agent-memory/db-schema-reviewer/`. Always use the project-root-anchored path, never a bare relative `.claude/...` path — the cwd may not be the project root. Write directly — the Write tool creates the directory on first use.
 
 Types: `user` (role/preferences), `feedback` (corrections/confirmations), `project` (goals/decisions), `reference` (external locations). Don't save code patterns, file paths, git history, or fix recipes.
 

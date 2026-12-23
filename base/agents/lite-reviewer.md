@@ -30,13 +30,15 @@ For `SOURCE=explicit`, `RAW_FILES` is `EXPLICIT_PATHS`. Otherwise:
 ```bash
 WORK_DIR="${WORK_DIR:-.}"
 if [ -z "$BASE_REF" ]; then
-  UPSTREAM=$(git rev-parse --abbrev-ref @{upstream} 2>/dev/null); BASE_REF="${UPSTREAM:-origin/HEAD}"
+  BASE_REF=$(git rev-parse --abbrev-ref @{upstream} 2>/dev/null)
+  # A pushed branch tracks its own remote copy, which would hide every pushed commit
+  if [ -z "$BASE_REF" ] || [ "${BASE_REF#*/}" = "$(git branch --show-current)" ]; then BASE_REF=origin/HEAD; fi
 fi
-RAW_FILES=$(git -C "$WORK_DIR" diff --name-only "${BASE_REF}..HEAD" 2>/dev/null)
-DELETED_FILES=$(git -C "$WORK_DIR" diff --name-only --diff-filter=D "${BASE_REF}..HEAD" 2>/dev/null)
+RAW_FILES=$(git -C "$WORK_DIR" diff --name-only "${BASE_REF}...HEAD" 2>/dev/null)
+DELETED_FILES=$(git -C "$WORK_DIR" diff --name-only --diff-filter=D "${BASE_REF}...HEAD" 2>/dev/null)
 ```
 
-`BASE_REF..HEAD` is the **whole PR/branch**, never just the latest commit (an incremental diff hides unresolved issues). `RAW_FILES` empty → output `No changed files found — nothing to review.` and stop. Never diff or read `DELETED_FILES`.
+`BASE_REF...HEAD` is the **whole PR/branch**, never just the latest commit (an incremental diff hides unresolved issues). `RAW_FILES` empty → output `No changed files found — nothing to review.` and stop. Never diff or read `DELETED_FILES`.
 
 ## Step 2 — Filter and bound
 
@@ -53,7 +55,7 @@ When `PRIOR_REVIEW_FOUND=true`, report only **new** issues or prior ones **still
 Process **one file at a time, in order**. For each file fetch only its diff:
 
 ```bash
-git -C "$WORK_DIR" diff -U10 "${BASE_REF}..HEAD" -- "<file>"
+git -C "$WORK_DIR" diff -U10 "${BASE_REF}...HEAD" -- "<file>"
 ```
 
 `SOURCE=explicit` has no diff: `Read` the file (first 400 lines; note `truncated` if longer). Cap a diff at ~400 changed lines; beyond that review hunks in order and note `truncated`.

@@ -23,6 +23,7 @@ const SKILLS = ['review-code', 'db-review', 'clean-code-audit'];
 const FINDING = /^- \S+:\d+ — (CRITICAL|HIGH|MEDIUM|LOW) — .+ — .+$/;
 
 const protocol = await read('skills/shared/review-protocol.md');
+const exampleFindings = protocol.split('### Form: wrong and right')[1].match(/^- src\/upload.*$/gm);
 const example = protocol.match(/```\n(VERDICT: [\s\S]*?)\n```/)[1].split('\n');
 
 describe('review agents', () => {
@@ -58,9 +59,39 @@ describe('review protocol', () => {
     findings.forEach((line) => assert.match(line, FINDING));
     assert.equal(example[3], `COUNTS: ${counts.join(' | ')}`);
   });
+
+  it('shows one wrong finding, then findings in the right form', () => {
+    const [wrong, ...right] = exampleFindings;
+
+    assert.doesNotMatch(wrong, FINDING);
+    assert.ok(right.length > 1);
+    right.forEach((line) => assert.match(line, FINDING));
+  });
+});
+
+describe('base of a branch review', () => {
+  for (const path of ['skills/review-code/SKILL.md', 'skills/db-review/SKILL.md', 'agents/lite-reviewer.md']) {
+    it(`${path} does not compare a pushed branch with its own remote copy`, async () => {
+      const text = await read(path);
+
+      assert.match(text, /\[ "\$\{BASE_REF#\*\/\}" = "\$\(git branch --show-current\)" \]; then BASE_REF=origin\/HEAD/);
+      assert.doesNotMatch(text, /BASE_REF\}?\.\.HEAD/);
+    });
+  }
 });
 
 describe('skills that start review agents', () => {
+  it('every agent that a skill starts is in its manifest entry', async () => {
+    const { components } = JSON.parse(await read('../manifest.json'));
+    for (const skill of SKILLS) {
+      const text = await read(`skills/${skill}/SKILL.md`);
+      const agents = [...text.matchAll(/@agents\/([\w-]+)/g)].map(([, agent]) => `agent:${agent}`);
+
+      assert.ok(agents.length > 0);
+      agents.forEach((agent) => assert.ok(components[`skill:${skill}`].requires.includes(agent), `${skill}: ${agent}`));
+    }
+  });
+
   for (const skill of SKILLS) {
     it(`${skill} briefs its agents as in review-report.md`, async () => {
       const text = await read(`skills/${skill}/SKILL.md`);

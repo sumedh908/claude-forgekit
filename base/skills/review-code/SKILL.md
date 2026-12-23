@@ -50,7 +50,7 @@ Option 3: label="Current branch"       description="Review all changes on this b
 
 ## Role
 
-Orchestrator only: never analyze code inline. Every finding comes verbatim from a subagent; the only permitted changes are Phase 2.75 merges/drops.
+Orchestrator only: never analyze code inline. Every finding comes verbatim from a subagent; the only permitted changes are correcting line numbers and merging duplicates.
 
 ## Phase 0 — Parse arguments
 
@@ -79,7 +79,9 @@ The agents find their own files and diffs. Collect only what you need to choose 
 ```bash
 WORK_DIR="${WORKTREE_DIR:-$(git rev-parse --show-toplevel)}"
 if [ -z "$BASE_REF" ]; then
-  BASE_REF=$(git rev-parse --abbrev-ref @{upstream} 2>/dev/null) || BASE_REF=origin/HEAD
+  BASE_REF=$(git rev-parse --abbrev-ref @{upstream} 2>/dev/null)
+  # A pushed branch tracks its own remote copy, which would hide every pushed commit
+  if [ -z "$BASE_REF" ] || [ "${BASE_REF#*/}" = "$(git branch --show-current)" ]; then BASE_REF=origin/HEAD; fi
 fi
 git -C "$WORK_DIR" diff --name-only "$BASE_REF...HEAD"
 git -C "$WORK_DIR" diff --shortstat "$BASE_REF...HEAD"
@@ -87,7 +89,7 @@ git -C "$WORK_DIR" diff --shortstat "$BASE_REF...HEAD"
 
 If the command fails because the base does not exist, ask the user which branch to compare with. No files → output `No changed files found — nothing to review.` and stop.
 
-Take `FILE_COUNT` and `ADDITIONS_COUNT` from that output. `MODEL_TIER` is the display name of the `model` pinned in the reviewer agents' frontmatter (all six share one pin).
+Take `FILE_COUNT` and `ADDITIONS_COUNT` from that output. `MODEL_TIER` is the display name of the `model` pinned in the reviewer agents' frontmatter (they all share one pin).
 
 **Large-change question** (never for `SOURCE=explicit`): if `FILE_COUNT > 100`, call `AskUserQuestion` — `Question: "<FILE_COUNT> files changed — continue with the full review, or stop?"`, `Option 1: label="Continue"`, `Option 2: label="Stop"`. **"Stop"** → clean up the worktree if there is one ([pr-review-workflow.md](../shared/pr-review-workflow.md) § Cleanup), output `Review cancelled — no agents were started.` and stop.
 
@@ -101,22 +103,15 @@ From the file names, leave out agents that clearly have nothing to review, such 
 - **`@agents/security-code-reviewer`**
 - **`@agents/test-coverage-reviewer`**
 - **`@agents/infra-cicd-reviewer`**
+- **`@agents/db-schema-reviewer`**: only when a schema, migration or model file changed
 
 Brief them and check their replies as in [review-report.md](../shared/review-report.md). Do not wait between launches.
 
 **Completion criterion:** every agent you started has a valid reply, or failed twice.
 
-## Phase 2.75 — Cross-agent dedup
-
-Once, after all dispatched agents return: group finding lines sharing the same `file` + (same `line`, or
-within ±3) + the same root cause (both name the same defect on the same symbol/expression —
-co-location alone never qualifies). Per group of 2+ lines from different agents, keep one — highest severity, most
-detailed wording verbatim, original section — tagged ` — 🔒 Cross-validated by N reviewers (also:
-<agent2>, <agent3>)`; drop the rest so counts don't double. Unmatched lines pass through unchanged. On a severity tie prefer the line without the `⚠️ Unverified` prefix; if every line in a group is Unverified, tag only Unverified.
-
 ## Final output
 
-Combine the reports as in [review-report.md](../shared/review-report.md), with these areas in this order: Code Quality, Documentation, Performance, Security, Test Coverage, Infrastructure & CI/CD. Fill the table with the counts **after Phase 2.75**, so a cross-validated finding counts once.
+Merge duplicates and combine the reports as in [review-report.md](../shared/review-report.md), with these areas in this order: Code Quality, Documentation, Performance, Security, Test Coverage, Infrastructure & CI/CD, Database Schema.
 
 **Header** (omit `, <ADDITIONS_COUNT>+ lines` when `SOURCE=explicit`):
 

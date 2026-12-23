@@ -73,7 +73,9 @@ The agents find their own files and diffs. Collect only what the header needs.
 ```bash
 WORK_DIR="${WORKTREE_DIR:-$(git rev-parse --show-toplevel)}"
 if [ -z "$BASE_REF" ]; then
-  BASE_REF=$(git rev-parse --abbrev-ref @{upstream} 2>/dev/null) || BASE_REF=origin/HEAD
+  BASE_REF=$(git rev-parse --abbrev-ref @{upstream} 2>/dev/null)
+  # A pushed branch tracks its own remote copy, which would hide every pushed commit
+  if [ -z "$BASE_REF" ] || [ "${BASE_REF#*/}" = "$(git branch --show-current)" ]; then BASE_REF=origin/HEAD; fi
 fi
 git -C "$WORK_DIR" diff --name-only "$BASE_REF...HEAD"
 git -C "$WORK_DIR" diff --shortstat "$BASE_REF...HEAD"
@@ -99,7 +101,7 @@ Brief them and check their replies as in [review-report.md](../shared/review-rep
 
 ## Final output
 
-Combine the reports as in [review-report.md](../shared/review-report.md), with these areas in this order: Schema, Query Review, Query Architecture.
+Merge duplicates and combine the reports as in [review-report.md](../shared/review-report.md), with these areas in this order: Schema, Query Review, Query Architecture.
 
 **Header** (omit `, <ADDITIONS_COUNT>+ lines` when `SOURCE=explicit`):
 

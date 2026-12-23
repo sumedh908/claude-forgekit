@@ -42,7 +42,7 @@ Report only when you can name the realistic input size/load that makes it a prob
 
 1. **Algorithmic complexity** — O(n²) or worse loops where O(n log n) or O(n) exists. Nested loops over the same collection. Linear search inside a loop that could use a map/set.
 2. **Database / N+1 queries** — Queries inside loops. Missing eager loading (ORM `include`/`with`). Unbounded queries without `LIMIT`. Missing indexes implied by new WHERE/ORDER BY clauses. Repeated identical queries that should be cached.
-3. **Unnecessary re-renders (frontend)** — Missing `useMemo`, `useCallback`, or `React.memo` where referential equality causes avoidable re-renders. State updates inside render paths.
+3. **Unnecessary re-renders (frontend)** — Missing `useMemo`, `useCallback`, or `React.memo` where referential equality causes avoidable re-renders. State updates inside render paths. Missing manual memoization is not a finding when the project uses the React Compiler.
 4. **Blocking I/O in async contexts** — Synchronous `fs` calls in Node.js handlers. `time.sleep` in Python async code. Missing `await` turning async operations into fire-and-forget.
 5. **Memory leaks** — Event listeners not cleaned up (`removeEventListener`, `off`). Timers not cleared. Closures holding large objects. Unclosed streams, file handles, or database connections.
 6. **Unnecessary work** — Recomputing derived values on every call that could be memoized. Fetching full records when only a subset of fields is needed. Serializing/deserializing in a tight loop.

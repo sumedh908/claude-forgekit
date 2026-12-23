@@ -55,6 +55,7 @@ Read the review protocol first: the path in the prompt, otherwise `.claude/skill
 - No `SELECT *` / full-document fetch; explicit field projection on hot paths
 - No `UPDATE`/`DELETE`/`deleteMany` without a `WHERE`/filter clause
 - `LIMIT`/`take`/`top_k` on all unbounded queries
+- For each new or changed filter, join and sort column, look up its index in the schema. Report a missing one at the query, when the table is large or grows without limit
 - For document stores: no raw filter object from user input (operator injection — e.g. `find(req.body)`, MongoDB `$where`, Prisma raw filter objects)
 
 ## Performance
@@ -88,6 +89,12 @@ Read the review protocol first: the path in the prompt, otherwise `.claude/skill
 - Least-privilege connections — flag a single admin connection string used for all operations; reads and writes should use appropriately scoped credentials
 - PII and sensitive fields must not appear in logs — flag queries or repository methods that log full row contents including email, password hash, or payment data
 
+## Examples
+
+1. **Report `HIGH`.** `db.event.findMany({ where: { kind }, take: 20 })` where `events` has 90 million rows and only `accountId` is indexed. The `take` does not help: without an index on `kind` the database may scan the table to find 20 rows.
+2. **Skip.** `` db.$queryRaw`SELECT id FROM events WHERE kind = ${kind}` ``. The tagged template binds `kind` as a parameter. Only `$queryRawUnsafe` and string building are injection.
+3. **Skip.** `db.country.findMany()` without a limit. The table is small and fixed, so no load makes it a problem.
+
 ## Findings
 
 Report in the form of the protocol.
@@ -96,14 +103,14 @@ Report in the form of the protocol.
 
 **Severity:**
 
-- `CRITICAL`: Injection or credential exposure
-- `HIGH`: Data loss risk, missing rollback, N+1 on a hot path, database errors in HTTP responses
-- `MEDIUM`: Unbounded query, missing pooling, lazy loading
+- `CRITICAL`: Injection or credential exposure; a multi-step write of money or other important data without a transaction
+- `HIGH`: Other multi-step writes without a transaction, missing rollback, N+1 on a hot path, unbounded query or missing index on a large table, database errors in HTTP responses
+- `MEDIUM`: Unbounded query on a table of moderate size, missing pooling, lazy loading
 - `LOW`: Improvement opportunity
 
 ## Agent Memory
 
-Persistent memory at `${CLAUDE_PROJECT_DIR}/.claude/agent-memory/db-query-reviewer/`. Always use the project-root-anchored path, never a bare relative `.claude/...` path — the cwd may not be the project root. Write directly — directory exists.
+Persistent memory at `${CLAUDE_PROJECT_DIR}/.claude/agent-memory/db-query-reviewer/`. Always use the project-root-anchored path, never a bare relative `.claude/...` path — the cwd may not be the project root. Write directly — the Write tool creates the directory on first use.
 
 Types: `user` (role/preferences), `feedback` (corrections/confirmations), `project` (goals/decisions), `reference` (external locations). Don't save code patterns, file paths, git history, or fix recipes.
 

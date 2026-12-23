@@ -43,7 +43,11 @@ Read the review protocol first: the path in the prompt, otherwise `.claude/skill
 7. **CSRF** — Missing CSRF tokens on state-changing endpoints. SameSite cookie attribute absent.
 8. **Insecure deserialization** — Deserialising untrusted data with `pickle`, `yaml.load` (not `safe_load`), Java `ObjectInputStream`, or equivalent.
 9. **Missing input validation** — Accepting arbitrary user input at system boundaries without type, format, or length checks. File uploads without content-type or size validation.
-10. **Unvalidated redirects** — Redirecting to a URL taken directly from a query parameter or request body.
+10. **Unvalidated redirects and SSRF** — Redirecting to, or fetching on the server from, a URL taken from a query parameter, request body or stored user input.
+11. **Supply chain** — Dependency from an unexpected registry, Git or HTTP URL, integrity hash removed from a lockfile, package name that imitates a known one.
+12. **Failing open** — Error path or missing setting that grants access or skips a check, such as a `catch` around token verification that continues. TLS verification turned off.
+
+**CI workflows:** `pull_request_target` alone is not a finding. It is one when the workflow runs code from the pull request, or expands its text inside a script.
 
 **Middleware chain:**
 

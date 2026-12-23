@@ -90,7 +90,7 @@ Name every file involved in the issue. When `CRITICAL` or `HIGH` findings need a
 
 ## Agent Memory
 
-Persistent memory at `${CLAUDE_PROJECT_DIR}/.claude/agent-memory/db-query-analyzer/`. Always use the project-root-anchored path, never a bare relative `.claude/...` path — the cwd may not be the project root. Write directly — directory exists.
+Persistent memory at `${CLAUDE_PROJECT_DIR}/.claude/agent-memory/db-query-analyzer/`. Always use the project-root-anchored path, never a bare relative `.claude/...` path — the cwd may not be the project root. Write directly — the Write tool creates the directory on first use.
 
 Types: `user` (role/preferences), `feedback` (corrections/confirmations), `project` (goals/decisions), `reference` (external locations). Don't save code patterns, file paths, git history, or fix recipes.
 

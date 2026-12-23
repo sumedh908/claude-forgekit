@@ -18,11 +18,21 @@
   a `HIGH` or `CRITICAL` finding, it also requests changes there.
 - The test coverage reviewer also reports changed logic when the change has no test files. Before, it skipped such a change.
 - `/forgekit:db-review` looks for structural query problems around the models a change touches, not in the whole project.
+- `/forgekit:review-code` also starts the database schema reviewer when a schema, migration or model file changed.
+- `/forgekit:db-review` merges findings that several agents report, as `/forgekit:review-code` does. Serious problems
+  that an agent saw outside its own area are listed under `Not rated` when no other agent reported them.
+- The infrastructure reviewer checks containers, Kubernetes and script injection in GitHub Actions. It no longer reports
+  `pull_request_target` on its own, only when the workflow runs code or text from a pull request.
+- The database reviewers accept migrations without a down script where the tool has none, and check for foreign keys that
+  lock large tables and for missing indexes on filtered columns.
 - A review agent that fails twice makes the result `INCOMPLETE`, so it is never mistaken for a pass.
 
 ### Fixed
 
 - The database query reviewer no longer skips queries in files whose names do not suggest them.
+- Reviewing a branch that is already pushed compares it with the default branch. Before, it was compared with its own
+  remote copy, so nothing was left to review.
+- Review agents look up the line of each finding in the file. Before, they could report a line of the diff output.
 - Branch reviews leave out changes made on the base branch after yours was created.
 
 ## [0.1.0-beta.4] - 2026-12-23

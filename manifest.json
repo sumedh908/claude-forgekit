@@ -141,6 +141,7 @@
         "agent:security-code-reviewer",
         "agent:test-coverage-reviewer",
         "agent:infra-cicd-reviewer",
+        "agent:db-schema-reviewer",
         "shared:pr-review-workflow",
         "shared:review-protocol",
         "shared:review-report"

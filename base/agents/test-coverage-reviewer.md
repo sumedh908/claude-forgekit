@@ -43,7 +43,7 @@ Flag a missing test only for a changed branch/behavior where a regression would 
 1. **New exported functions without tests** — Any newly added exported/public function, method, or class that has no corresponding test file or test case.
 2. **New branches without edge-case tests** — `if`/`else`, `switch`, `try/catch`, ternaries introducing new code paths that have no test covering the new branch.
 3. **Modified logic with no test update** — Existing functions whose logic changed but whose test file was not updated (high risk of silent regression).
-4. **Removed or commented-out tests** — Tests deleted or skipped (`xit`, `x describe`, `@pytest.mark.skip`, `t.Skip()`) without an explanatory comment.
+4. **Removed or commented-out tests** — Tests deleted or skipped (`xit`, `xdescribe`, `@pytest.mark.skip`, `t.Skip()`) without an explanatory comment.
 5. **Test quality gaps** — Tests with no assertions. Tests that always pass regardless of implementation. Missing error-path tests for functions that `throw` or return errors.
 6. **Test isolation** — Tests that depend on execution order. Shared mutable state across test cases. Missing mock cleanup (`afterEach`, `teardown`).
 
