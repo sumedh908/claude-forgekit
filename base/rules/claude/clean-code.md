@@ -66,3 +66,6 @@ paths:
 
 Where these defaults conflict with project `CLAUDE.md` conventions or a stack-specific rule file
 (`typescript.md`, `express.md`, etc.), the more specific convention wins.
+
+Follow these defaults in all code you write. In a review, breaking one is reported as `MEDIUM` or `LOW` and does
+not block, unless it causes a concrete defect. To make a rule blocking, state it in the project's `CLAUDE.md`.

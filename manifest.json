@@ -14,7 +14,9 @@
       "path": "skills/clean-code-audit",
       "requires": [
         "agent:clean-code-auditor",
-        "shared:pr-review-workflow"
+        "shared:pr-review-workflow",
+        "shared:review-protocol",
+        "shared:review-report"
       ]
     },
     "skill:code-gen": {
@@ -37,7 +39,9 @@
         "agent:db-schema-reviewer",
         "agent:db-query-reviewer",
         "agent:db-query-analyzer",
-        "shared:pr-review-workflow"
+        "shared:pr-review-workflow",
+        "shared:review-protocol",
+        "shared:review-report"
       ],
       "recommends": [
         "skill:task-planner"
@@ -72,8 +76,8 @@
         "agent:db-query-reviewer",
         "agent:infra-cicd-reviewer",
         "agent:documentation-accuracy-reviewer",
-        "shared:review-calibration",
-        "shared:vertical-slices"
+        "shared:vertical-slices",
+        "shared:review-protocol"
       ]
     },
     "skill:fix-issue": {
@@ -137,8 +141,10 @@
         "agent:security-code-reviewer",
         "agent:test-coverage-reviewer",
         "agent:infra-cicd-reviewer",
+        "agent:db-schema-reviewer",
         "shared:pr-review-workflow",
-        "shared:review-calibration"
+        "shared:review-protocol",
+        "shared:review-report"
       ],
       "recommends": [
         "skill:task-planner"
@@ -177,7 +183,8 @@
     "agent:clean-code-auditor": {
       "path": "agents/clean-code-auditor.md",
       "requires": [
-        "hook:validate-memory-write"
+        "hook:validate-memory-write",
+        "shared:review-protocol"
       ]
     },
     "agent:code-gen-agent": {
@@ -187,25 +194,28 @@
       "path": "agents/code-quality-reviewer.md",
       "requires": [
         "hook:validate-memory-write",
-        "shared:review-calibration"
+        "shared:review-protocol"
       ]
     },
     "agent:db-query-analyzer": {
       "path": "agents/db-query-analyzer.md",
       "requires": [
-        "hook:validate-memory-write"
+        "hook:validate-memory-write",
+        "shared:review-protocol"
       ]
     },
     "agent:db-query-reviewer": {
       "path": "agents/db-query-reviewer.md",
       "requires": [
-        "hook:validate-memory-write"
+        "hook:validate-memory-write",
+        "shared:review-protocol"
       ]
     },
     "agent:db-schema-reviewer": {
       "path": "agents/db-schema-reviewer.md",
       "requires": [
-        "hook:validate-memory-write"
+        "hook:validate-memory-write",
+        "shared:review-protocol"
       ]
     },
     "agent:devops-agent": {
@@ -221,7 +231,7 @@
       "path": "agents/documentation-accuracy-reviewer.md",
       "requires": [
         "hook:validate-memory-write",
-        "shared:review-calibration"
+        "shared:review-protocol"
       ]
     },
     "agent:eval-auditor": {
@@ -237,7 +247,7 @@
       "path": "agents/infra-cicd-reviewer.md",
       "requires": [
         "hook:validate-memory-write",
-        "shared:review-calibration"
+        "shared:review-protocol"
       ]
     },
     "agent:lite-reviewer": {
@@ -247,7 +257,7 @@
       "path": "agents/performance-reviewer.md",
       "requires": [
         "hook:validate-memory-write",
-        "shared:review-calibration"
+        "shared:review-protocol"
       ]
     },
     "agent:refactor-agent": {
@@ -266,14 +276,14 @@
       "path": "agents/security-code-reviewer.md",
       "requires": [
         "hook:validate-memory-write",
-        "shared:review-calibration"
+        "shared:review-protocol"
       ]
     },
     "agent:test-coverage-reviewer": {
       "path": "agents/test-coverage-reviewer.md",
       "requires": [
         "hook:validate-memory-write",
-        "shared:review-calibration"
+        "shared:review-protocol"
       ]
     },
     "agent:wiki-agent": {
@@ -387,6 +397,18 @@
     },
     "shared:review-calibration": {
       "path": "skills/shared/review-calibration.md"
+    },
+    "shared:review-protocol": {
+      "path": "skills/shared/review-protocol.md",
+      "requires": [
+        "shared:review-calibration"
+      ]
+    },
+    "shared:review-report": {
+      "path": "skills/shared/review-report.md",
+      "requires": [
+        "shared:review-protocol"
+      ]
     },
     "shared:stack-detection": {
       "path": "skills/shared/stack-detection.md"

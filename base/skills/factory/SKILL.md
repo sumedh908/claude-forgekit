@@ -106,7 +106,7 @@ Spawn a **new** `architect` with `GATE: spec`. Then `F done <id> --step gate`.
 
 1. `F scope <id>` shows the changed files, which reviewers apply and why the others do not. Look at the diff where file names cannot settle it, such as queries inside a service file. If in doubt, include the reviewer.
 2. `F round <id>`, with `--include <name>` or `--exclude '<name>: <reason>'` if you decided differently. If a round is already running, use `F round <id> --current`.
-3. Spawn **only the returned `reviewers`, all in one message**. The others are skipped and never spawned. Each gets `WORK_DIR`, `REPORT` (its `report`), `FILES`, `DELETED_FILES`, `BASE_REF` (the `base`), `SOURCE: git-diff`, `REVIEW_CALIBRATION_PATH: ${CLAUDE_SKILL_DIR}/../shared/review-calibration.md` and, after round 1, `EARLIER_REPORT` if it has one.
+3. Spawn **only the returned `reviewers`, all in one message**. The others are skipped and never spawned. Each gets `WORK_DIR`, `BASE_REF` (the `base`), `REPORT` (its `report`), `PROTOCOL: ${CLAUDE_SKILL_DIR}/../shared/review-protocol.md` and, after round 1, `EARLIER_REPORT` if it has one. Do not list files or findings for them: they find their own scope.
 4. Run `F verdicts <id>` as reviewers finish. The round ends when `isComplete`. **Never message the builder before that.** For a reviewer that has finished but is still in `waitingFor`, run `F fail`, then spawn that one again.
 5. The result is in `next`: `build` (changes requested), `approval`, or the job stopped because no rounds are left.
 
