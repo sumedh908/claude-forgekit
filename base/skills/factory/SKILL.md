@@ -127,7 +127,18 @@ Spawn a **new** `architect` with `GATE: final`, `WORK_DIR`, `BASE_REF`, `TEST_CO
 
 For a product, or a feature that the spec splits into jobs: `F queue <id>`. The plan job is then done, and its jobs are queued in their order.
 
-For a product, continue as in [product.md](product.md). For a feature, run its jobs: `F next`, then **Continue**, until `F next` returns none of the queued ids.
+For a product, read [product.md](product.md) too. Then do **Several jobs** with the queued ids.
+
+### Several jobs
+
+Jobs that do not block each other run at the same time, each in its own worktree. Every `F` command names its job.
+
+1. **Fill.** While fewer than 3 jobs are running, run `F next --queued`. It starts one job whose blockers are merged. Stop when `job` is null. Run only 1 at a time if the project's tests share a database, a port or other state.
+2. **Advance.** Do the `next` step of each running job as in **Continue**, with agents in the background. Act on whichever finishes first, and do not wait for the others. The reviewers of one job still go out in one message.
+3. Run `F worktree` for one job at a time. `F merge` waits its turn by itself.
+4. When a job is `merged` or `needs-human`, **Fill** again.
+
+End when nothing is running and `F next --queued` returns no job. Report the jobs that are not merged and what each waits for.
 
 ## Needs human
 

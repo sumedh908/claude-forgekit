@@ -108,8 +108,11 @@ async function findBacklogItem(paths, board) {
   return lines.map((line) => line.match(OPEN_ITEM)?.[1].trim()).find((item) => item && !taken.has(item));
 }
 
-/** Starts the next queued job, or the next backlog item, for this session. Two sessions never get the same one. */
-export async function startNext({ paths, session }, { signoff } = {}) {
+/**
+ * Starts the next queued job, or the next backlog item, for this session. Two sessions never get the same one.
+ * With `queued`, the backlog is left alone.
+ */
+export async function startNext({ paths, session }, { signoff, queued } = {}) {
   return updateBoard(paths, async (board) => {
     const ready = findReady(board);
     if (ready) {
@@ -118,7 +121,7 @@ export async function startNext({ paths, session }, { signoff } = {}) {
       await record(paths, ready, 'Taken from the queue.');
       return describeJob(paths, ready);
     }
-    const item = await findBacklogItem(paths, board);
+    const item = queued ? undefined : await findBacklogItem(paths, board);
     if (item) {
       const job = await addJob(paths, board, { title: item, kind: 'feature', signoff, backlogItem: item });
       await writeFile(join(paths.job(job.id), 'request.md'), `${item}\n`);

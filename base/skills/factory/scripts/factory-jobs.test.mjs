@@ -144,6 +144,18 @@ describe('product plan', CONCURRENT, () => {
     assert.match(await read(jobFile(queued[0], 'request.md')), /- \[ \] runs/);
   });
 
+  projectTest('starts every unblocked job for one session and leaves the backlog alone', async () => {
+    await appendFile(at('docs/factory/backlog.md'), '\n- [ ] Unrelated\n');
+    const id = await plan('## Jobs\n\n### J1: A\n\n### J2: B\n\n### J3: C\n\nBlocked by: J1, J2\n');
+    const { queued } = await factory('queue', id);
+
+    const taken = [];
+    for (let count = 0; count < 3; count++) taken.push(await factory('next', '--queued'));
+
+    assert.deepStrictEqual(taken.map(({ job }) => job?.id ?? null), [queued[0], queued[1], null]);
+    assert.equal((await board()).jobs.length, 4);
+  });
+
   projectTest('rejects a job that is blocked by a later one', async () => {
     const id = await plan('### J1: A\n\nBlocked by: J2\n\n### J2: B\n\nBlocked by: none\n');
 
