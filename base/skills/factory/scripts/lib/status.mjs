@@ -14,13 +14,13 @@ const STAGE_TEXT = Object.freeze({
 });
 
 const NEXT_TEXT = Object.freeze({
-  spec: 'The architect writes the spec.',
+  spec: 'The spec writer writes the spec.',
   gate: 'The spec is judged against the request and the codebase.',
   build: 'The builder works on the job branch.',
   review: 'The reviewers report on the change.',
   approval: 'The final approver checks the change against the spec.',
   merge: 'The branch is tested with the latest main branch and merged locally.',
-  queue: 'The jobs in the product spec are added to the queue.',
+  queue: 'The jobs in the spec are added to the queue.',
 });
 
 /** Keeps text from an agent or a person on one line, so that it cannot add its own headings. */

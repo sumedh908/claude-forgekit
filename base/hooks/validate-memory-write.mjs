@@ -12,7 +12,8 @@ const JOB_FOLDER = String.raw`^docs/factory/jobs/\d{3,}-[a-z0-9-]+/`;
 const REVIEW_REPORT = new RegExp(String.raw`${JOB_FOLDER}round-\d+/review-[a-z0-9-]+\.md$`);
 /** Agents whose job files are not review reports. */
 const JOB_FILES_BY_AGENT = new Map([
-  ['architect', new RegExp(`${JOB_FOLDER}(spec|spec-decision|decision)\\.md$`)],
+  ['architect', new RegExp(`${JOB_FOLDER}(spec-decision|decision)\\.md$`)],
+  ['spec-writer', new RegExp(`${JOB_FOLDER}spec\\.md$`)],
 ]);
 
 function readStdin() {

@@ -99,7 +99,7 @@ async function mergeIntoMain(context, job) {
     if (await commitOf(paths.root, 'MERGE_HEAD')) await tryGit(paths.root, ['merge', '--abort']);
     return stopMerge(context, job.id, `Git refused the merge: ${oneLine(stderr || stdout)}`);
   }
-  await tickBacklog(context, job.backlogItem);
+  await tickBacklog(context, job);
   const cleanup = await removeWorktree(paths, job.id);
   const merged = await updateJob(context, job.id, (current) => {
     complete(current, 'merge');

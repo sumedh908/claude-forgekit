@@ -47,6 +47,29 @@ describe('merge', CONCURRENT, () => {
     assert.match(await read(jobFile(job.id, 'status.md')), /\*\*Stage:\*\* Done/);
   });
 
+  projectTest('ticks the backlog only when every job of a split item is merged', async () => {
+    await appendFile(at('docs/factory/backlog.md'), '\n- [ ] Big item\n');
+    const { job } = await factory('next');
+    await put(jobFile(job.id, 'spec.md'), '## Jobs\n\n### J1: A\n\n### J2: B\n');
+    await factory('done', job.id, '--step', 'spec');
+    await put(jobFile(job.id, 'spec-decision.md'), 'APPROVE\n\nFine.');
+    await factory('done', job.id, '--step', 'gate');
+    await factory('queue', job.id);
+    const ticked = [];
+
+    for (const name of ['one', 'two']) {
+      const { job: part } = await factory('next');
+      await passSpec(part.id);
+      await build(part.id, { [`src/${name}.mjs`]: 'const x = 1;\n' });
+      await passReview(part.id);
+      await approve(part.id);
+      await factory('merge', part.id);
+      ticked.push((await read(at('docs/factory/backlog.md'))).includes('- [x] Big item'));
+    }
+
+    assert.deepStrictEqual(ticked, [false, true]);
+  });
+
   projectTest('merges two jobs from two sessions one after the other', async () => {
     const [one, two] = [
       await readyJob('One', { 'src/one.mjs': 'const one = 1;\n' }, 's1'),

@@ -27,7 +27,8 @@ flowchart LR
 - **Only the reviews you need.** Up to nine specialist reviewers cover areas such as security, tests, performance and databases. Those that do not apply are skipped.
 - **It asks instead of guessing.** An unclear request stops with a question before any code is written.
 - **Main stays safe.** Each job has its own Git worktree, and is tested together with the latest main before it is merged.
-- **Run several jobs, or stop and resume.** Use one session per job, and continue an interrupted job in a new session.
+- **Splits large work.** A product or a large feature becomes several jobs in order. Those that do not depend on each other run at the same time.
+- **Run several jobs, or stop and resume.** Start more sessions for unrelated work, and continue an interrupted job in a new session.
 - **See it happen.** A local dashboard shows every job and which reviews passed, failed or were skipped.
 
 After you [install](#2-install) the kit, start a Claude Code session in your project:

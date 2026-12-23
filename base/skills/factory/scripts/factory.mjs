@@ -24,6 +24,7 @@ const OPTIONS = Object.freeze({
   kind: { type: 'string' },
   request: { type: 'string' },
   signoff: { type: 'boolean' },
+  queued: { type: 'boolean' },
   takeover: { type: 'boolean' },
   step: { type: 'string' },
   note: { type: 'string' },

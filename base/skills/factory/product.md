@@ -19,8 +19,8 @@ For a job of kind `product`. The person answers questions once, before the loop 
 
 ## Build
 
-Run the jobs one after another in this session: `F next`, then **Continue** in `SKILL.md`, until `F next` returns no job.
+Run the jobs as in **Several jobs** in `SKILL.md`. The first job runs alone, because every other job is blocked by it.
 
-- A job that becomes `needs-human` does not end the run. `F next` returns the jobs that do not depend on it.
+- A job that becomes `needs-human` does not end the run. `F next --queued` returns the jobs that do not depend on it.
 - When only jobs that wait for it are left, stop and tell the person which decision they are waiting for.
 - At the end, say what works, how to start the product, and which jobs are not merged.

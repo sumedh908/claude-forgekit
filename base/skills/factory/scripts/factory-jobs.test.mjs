@@ -144,10 +144,89 @@ describe('product plan', CONCURRENT, () => {
     assert.match(await read(jobFile(queued[0], 'request.md')), /- \[ \] runs/);
   });
 
+  projectTest('starts every unblocked job for one session and leaves the backlog alone', async () => {
+    await appendFile(at('docs/factory/backlog.md'), '\n- [ ] Unrelated\n');
+    const id = await plan('## Jobs\n\n### J1: A\n\n### J2: B\n\n### J3: C\n\nBlocked by: J1, J2\n');
+    const { queued } = await factory('queue', id);
+
+    const taken = [];
+    for (let count = 0; count < 3; count++) taken.push(await factory('next', '--queued'));
+
+    assert.deepStrictEqual(taken.map(({ job }) => job?.id ?? null), [queued[0], queued[1], null]);
+    assert.equal((await board()).jobs.length, 4);
+  });
+
   projectTest('rejects a job that is blocked by a later one', async () => {
     const id = await plan('### J1: A\n\nBlocked by: J2\n\n### J2: B\n\nBlocked by: none\n');
 
     await fails(factory('queue', id), /J1 is blocked by J2/);
     assert.equal((await board()).jobs.length, 1);
+  });
+});
+
+describe('split feature', CONCURRENT, () => {
+  const SPEC = `# Export\n\n## Jobs\n\n### J1: Model\n\nBlocked by: none\n\n### J2: Screen\n\nBlocked by: J1\n`;
+
+  async function specDone(id, spec = SPEC) {
+    await put(jobFile(id, 'spec.md'), spec);
+    return factory('done', id, '--step', 'spec');
+  }
+
+  async function approveGate(id) {
+    await put(jobFile(id, 'spec-decision.md'), 'APPROVE\n\nFine.');
+    return factory('done', id, '--step', 'gate');
+  }
+
+  projectTest('queues the jobs of a feature whose spec lists them', async () => {
+    const id = await newJob('Export');
+    await specDone(id);
+
+    const { next } = await approveGate(id);
+    const { queued } = await factory('queue', id);
+
+    assert.equal(next, 'queue');
+    assert.equal((await jobOf(id)).stage, 'merged');
+    assert.deepStrictEqual((await jobOf(queued[1])).after, [queued[0]]);
+    assert.match(await read(jobFile(queued[0], 'request.md')), /Part of the feature in/);
+  });
+
+  projectTest('splits after the person signs off the spec', async () => {
+    const id = await newJob('Export', 's1', '--signoff');
+    await specDone(id);
+
+    const { next } = await factory('approve', id);
+
+    assert.equal(next, 'queue');
+  });
+
+  projectTest('builds a feature without a job list as one job', async () => {
+    const id = await newJob('Small');
+    await specDone(id, '# Spec');
+
+    const { next } = await approveGate(id);
+
+    assert.equal(next, 'build');
+  });
+
+  projectTest('rejects a job list in a bug', async () => {
+    const { job } = await factory('new', '--title', 'Crash', '--kind', 'bug');
+
+    await fails(specDone(job.id), /A bug is built as one job/);
+  });
+
+  projectTest('does not split a queued job again', async () => {
+    const id = await newJob('Export');
+    await specDone(id);
+    await approveGate(id);
+    const { queued } = await factory('queue', id);
+    await factory('next');
+
+    await fails(specDone(queued[0]), /A queued job is built as one job/);
+  });
+
+  projectTest('rejects a list that cannot be queued when the spec is written', async () => {
+    const id = await newJob('Export');
+
+    await fails(specDone(id, '## Jobs\n\n### J1: A\n\nBlocked by: J2\n'), /J1 is blocked by J2/);
   });
 });

@@ -23,7 +23,8 @@ Compare `spec.md` with `request.md`, `rework.md` and the code. Escalate when:
 - the request can be read in ways that lead to different results and the codebase does not settle it, or an assumption is `DOUBTFUL`
 - a criterion cannot be checked, contradicts the code, or something that was asked is missing
 - it plans something risky that was not asked for: deleting data, changing access rights, a new paid service
-- for a product: the job order cannot work, or the first job does not set up a working test command
+- the spec has a `## Jobs` list and: the order cannot work, a criterion belongs to no job, two jobs that do not block each other change the same files, or a job would leave the main branch broken
+- for a product: the first job does not set up a working test command
 
 ## Gate `final`: write `JOB/decision.md`
 
