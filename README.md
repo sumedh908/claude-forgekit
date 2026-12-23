@@ -191,7 +191,7 @@ Hooks run on their own once installed. `lint-on-save` and `typecheck` run your p
 
 | Hook                        | Event                     | Purpose                                             |
 | --------------------------- | ------------------------- | --------------------------------------------------- |
-| `security-scan.mjs`         | PreToolUse (Write, Edit)  | Warn about secrets and unsafe code patterns         |
+| `security-scan.mjs`         | PreToolUse (Write, Edit)  | Block new hardcoded secrets; warn about unsafe code |
 | `branch-protection.sh`      | PreToolUse (Bash)         | Block destructive Git commands; needs a POSIX shell |
 | `lint-on-save.mjs`          | PostToolUse (Write, Edit) | Lint and format                                     |
 | `typecheck.mjs`             | PostToolUse (Write, Edit) | Typecheck                                           |
@@ -200,7 +200,7 @@ Hooks run on their own once installed. `lint-on-save` and `typecheck` run your p
 
 To turn a hook off, run Custom install again and untick it: its entry leaves `.claude/settings.json` and its script is removed (an edited script is kept). A hook that an installed component needs stays. You can also delete the entry by hand. Running the installer again with that hook selected adds it back.
 
-> **Limitation:** do not rely on `security-scan` to stop secrets. It only warns, and it does not check the new content of files written with the `Write` tool.
+> **Limitation:** `security-scan` is a safety net, not a guarantee. It blocks quoted values with a digit that are assigned to names such as `api_key` or `password`. It only warns in test files, for values without a digit and for secrets already in the file. It does not check comments, very large files, files that are not source code (such as `.env`, JSON and YAML) or files written through the shell.
 
 The search hooks are not included yet, because the indexer and setup scripts they need are not in this repository.
 

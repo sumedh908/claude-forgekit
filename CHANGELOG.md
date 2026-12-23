@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-## [0.1.0-beta.4] - 2026-12-23
+## [0.1.0-beta.5] - 2026-12-23
 
 ### Changed
 
@@ -24,6 +24,17 @@
 
 - The database query reviewer no longer skips queries in files whose names do not suggest them.
 - Branch reviews leave out changes made on the base branch after yours was created.
+
+## [0.1.0-beta.4] - 2026-12-23
+
+### Changed
+
+- `security-scan` blocks a write that adds a hardcoded secret, where it only warned before. Test files, values
+  without a digit and secrets already in the file still get a warning, as do other unsafe patterns.
+
+### Fixed
+
+- `security-scan` checks the content of files written with the `Write` tool.
 
 ## [0.1.0-beta.3] - 2026-12-22
 
