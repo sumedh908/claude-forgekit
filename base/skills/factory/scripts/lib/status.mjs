@@ -14,7 +14,7 @@ const STAGE_TEXT = Object.freeze({
 });
 
 const NEXT_TEXT = Object.freeze({
-  spec: 'The architect writes the spec.',
+  spec: 'The spec writer writes the spec.',
   gate: 'The spec is judged against the request and the codebase.',
   build: 'The builder works on the job branch.',
   review: 'The reviewers report on the change.',

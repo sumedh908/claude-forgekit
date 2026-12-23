@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.1.0-beta.6] - 2026-12-23
+
+### Changed
+
+- In the factory, a new `spec-writer` agent writes the spec. The `architect` still checks the spec and approves the merge.
+
 ## [0.1.0-beta.5] - 2026-12-23
 
 ### Changed

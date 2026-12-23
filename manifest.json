@@ -65,6 +65,7 @@
     "skill:factory": {
       "path": "skills/factory",
       "requires": [
+        "agent:spec-writer",
         "agent:architect",
         "agent:code-gen-agent",
         "agent:security-code-reviewer",
@@ -172,6 +173,12 @@
       "requires": [
         "agent:architect",
         "shared:stack-detection"
+      ]
+    },
+    "agent:spec-writer": {
+      "path": "agents/spec-writer.md",
+      "requires": [
+        "hook:validate-memory-write"
       ]
     },
     "agent:architect": {

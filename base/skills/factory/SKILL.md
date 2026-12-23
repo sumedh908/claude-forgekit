@@ -22,7 +22,7 @@ Arguments: `$ARGUMENTS`
 
 ```
 request
-  -> architect (spec) -> spec gate (a second architect, or the person with --signoff)
+  -> spec-writer (spec) -> spec gate (an architect, or the person with --signoff)
   -> builder (code-gen-agent) <---------------------------------+
   -> the reviewers this change needs, in parallel               |
   -> wait for all -- any CHANGES, rounds remain ----------------+
@@ -32,7 +32,7 @@ request
 
 | Step                      | Agent                             | Model  | Role file     |
 | ------------------------- | --------------------------------- | ------ | ------------- |
-| `spec`                    | `architect`                       | opus   | `spec.md`     |
+| `spec`                    | `spec-writer`                     | opus   | `spec.md`     |
 | `gate`, `approval`        | `architect`, always a new one     | opus   | `approver.md` |
 | `build`                   | `code-gen-agent`                  | opus   | `builder.md`  |
 | `review` by `security`    | `security-code-reviewer`          | opus   | `reviewer.md` |
@@ -89,7 +89,7 @@ Do the step in `next` until the job is `merged` or `needs-human`. When you resum
 
 ### spec
 
-Spawn `architect` with `KIND`. For a product add `SLICE_RULES: ${CLAUDE_SKILL_DIR}/../shared/vertical-slices.md`. Then `F done <id> --step spec`.
+Spawn `spec-writer` with `KIND`. For a product add `SLICE_RULES: ${CLAUDE_SKILL_DIR}/../shared/vertical-slices.md`. Then `F done <id> --step spec`.
 
 ### gate
 

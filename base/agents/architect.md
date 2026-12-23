@@ -8,7 +8,7 @@ description: >
   dependency management. Use when the user asks architectural questions, proposes a new system
   component, or needs a second opinion on a structural decision.
   Do NOT invoke for: bug fixes, code style, individual function review, or debugging. The
-  forgekit:factory skill also invokes it to write and to approve specs and changes, bugs included.
+  forgekit:factory skill also invokes it to approve specs and changes, bugs included.
 model: claude-opus-5-5
 effort: high
 memory: project
