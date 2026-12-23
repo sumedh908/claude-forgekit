@@ -89,7 +89,7 @@ Do the step in `next` until the job is `merged` or `needs-human`. When you resum
 
 ### spec
 
-Spawn `spec-writer` with `KIND`. For a product add `SLICE_RULES: ${CLAUDE_SKILL_DIR}/../shared/vertical-slices.md`. Then `F done <id> --step spec`.
+Spawn `spec-writer` with `KIND` and, except for a bug, `SLICE_RULES: ${CLAUDE_SKILL_DIR}/../shared/vertical-slices.md`. Then `F done <id> --step spec`.
 
 ### gate
 
@@ -125,7 +125,9 @@ Spawn a **new** `architect` with `GATE: final`, `WORK_DIR`, `BASE_REF`, `TEST_CO
 
 ### queue
 
-Only for a product: `F queue <id>`, then see [product.md](product.md).
+For a product, or a feature that the spec splits into jobs: `F queue <id>`. The plan job is then done, and its jobs are queued in their order.
+
+For a product, continue as in [product.md](product.md). For a feature, run its jobs: `F next`, then **Continue**, until `F next` returns none of the queued ids.
 
 ## Needs human
 

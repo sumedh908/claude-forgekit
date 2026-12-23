@@ -24,7 +24,8 @@ export const ESCALATE = 'ESCALATE';
 /** The file that holds the decision of each step an approver judges. */
 export const DECISION_FILES = Object.freeze({ gate: 'spec-decision.md', approval: 'decision.md' });
 
-export const stepsOf = (job) => STEPS[job.kind === 'product' ? 'product' : 'change'];
+/** A product, or a feature whose approved spec lists jobs, is only planned: its jobs do the building. */
+export const stepsOf = (job) => STEPS[job.kind === 'product' || job.isSplit ? 'product' : 'change'];
 export const roundFolder = (paths, job, round = job.round) => join(paths.job(job.id), `round-${round}`);
 export const acceptedFile = (paths, job) => join(roundFolder(paths, job), 'accepted.md');
 

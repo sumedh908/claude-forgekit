@@ -7,6 +7,8 @@
 ### Changed
 
 - In the factory, a new `spec-writer` agent writes the spec. The `architect` still checks the spec and approves the merge.
+- The factory splits a large feature into several jobs with their order, as it already did for a product. A bug is
+  always one job. The backlog line of a split feature is ticked when all its jobs are merged.
 
 ## [0.1.0-beta.5] - 2026-12-23
 
