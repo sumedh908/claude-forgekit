@@ -1,6 +1,6 @@
-# Review Calibration — shared by all code-review reviewers
+# Review Calibration — shared by the review agents
 
-Goal: catch real bugs and vulnerabilities; report nothing speculative. Output format is unchanged — this file only governs _what_ qualifies as a finding. Stay inside your own agent's Review Scope; this file narrows it to concrete defects.
+Goal: catch real bugs and vulnerabilities; report nothing speculative. This file governs only _what_ qualifies as a finding; [review-protocol.md](review-protocol.md) governs how you explore and report. Stay inside your own agent's Review Scope; this file narrows it to concrete defects. The clean code audit applies only [Precision rules](#precision-rules).
 
 ## Pass 1 — one file at a time
 
@@ -12,7 +12,7 @@ Review each domain file individually: finish it, record its findings, then move 
 
 **SKIP**: naming, formatting, local idioms, variable shadowing, magic values, typing gaps, SOLID/size smells — unless they cause a concrete defect **or violate an explicit rule in the project's CLAUDE.md/AGENTS.md (quote the rule)**. Also skip anything a linter/formatter would catch.
 
-**Scope of lines:** lines the change adds, modifies, or **removes** (report a removal — e.g. dropped auth middleware, validation, `await`, test — at the nearest surviving line). With `SOURCE=explicit` every line is in scope. Untouched pre-existing code is out of scope unless the change makes it newly wrong.
+**Scope of lines:** lines the change adds, modifies, or **removes** (report a removal — e.g. dropped auth middleware, validation, `await`, test — at the nearest surviving line). When the request names files, a folder or the project, every line is in scope. Untouched pre-existing code is out of scope unless the change makes it newly wrong.
 
 ## Pass 2 — cross-file sweep (no re-reading)
 
@@ -24,6 +24,7 @@ After Pass 1 keep **internal** one-line notes per file (never output them): what
 - performance: N+1 / unbounded work across a call boundary
 - tests: behavior moved or changed with no covering test
 - infra: a config/pipeline change that breaks a dependent file
+- database: a schema change that breaks a query, or a query without the index it needs
 
 `Read`/`Grep` only to verify one specific call site; never re-read whole files. Report a cross-file finding once, at the changed (callee) line.
 
@@ -32,7 +33,7 @@ After Pass 1 keep **internal** one-line notes per file (never output them): what
 - Evidence is domain-specific: a failing input/state (bugs), the contradicting doc line, an uncovered changed branch, the offending secret/permission/config line, a named load size (performance), or a traced source→sink path (injection-class security). No "might", "consider", "could potentially".
 - Before output, re-open the cited lines of every CRITICAL/HIGH finding and try to disprove it: look for a guard, a caller that handles it, or a type that rules it out. Drop or downgrade if disproved.
 - Confidence scale: ≥ 0.8 = you checked the guard/caller/type; 0.6–0.79 = plausible but the guard is outside your lookup budget; < 0.6 = drop.
-- 0.6–0.79 → keep, start the description with `⚠️ Unverified (confidence 0.xx) —` and **cap severity at LOW** (infra: 🟢 Suggestion). Unverified findings never change the verdict. If a prior-review prefix (`🔁`/`⚠️ Previously reported`) also applies, put it first and use the lower of the original severity and the cap unless you re-verified at ≥ 0.8.
+- 0.6–0.79 → keep, start the description with `⚠️ Unverified (confidence 0.xx) —` and **cap severity at LOW**. Unverified findings never change the verdict. If a prior-review prefix (`🔁`/`⚠️ Previously reported`) also applies, put it first and use the lower of the original severity and the cap unless you re-verified at ≥ 0.8.
 - One finding per root cause; do not repeat it per call site.
 - Verify before flagging: if a guard may exist outside the diff, check it (bounded lookup) or lower confidence.
 

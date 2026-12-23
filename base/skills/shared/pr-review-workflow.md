@@ -1,6 +1,6 @@
 # PR-URL Workflow
 
-Reference for `review-code`, `db-review`, and `clean-code-audit` when `SOURCE=pr-url`. Follow in order: Tool Detection (always, regardless of `SOURCE`), then — when `SOURCE=pr-url` — Worktree Setup and Prior Review Deduplication, before Phase 1. After the final report is saved, follow Post-Review Steps.
+Reference for `review-code`, `db-review`, and `clean-code-audit` when `SOURCE=pr-url`. Follow it in order: Tool Detection (always, regardless of `SOURCE`), then — when `SOURCE=pr-url` — Worktree Setup and Prior Review Deduplication, before Phase 1. After the final report is saved, follow Post-Review Steps.
 
 ---
 
@@ -35,7 +35,7 @@ elif echo "$PR_URL" | grep -qE '/pull-requests/[0-9]+'; then
   PROVIDER=bitbucket; PR_NUM=$(echo "$PR_URL" | grep -oE '[0-9]+$'); FETCH_REFSPEC="refs/pull-requests/${PR_NUM}/from"
 fi
 BRANCH_NAME="forgekit-pr-${PR_NUM}"
-WORKTREE_DIR="$(git rev-parse --git-dir)/project-worktrees/${BRANCH_NAME}"
+WORKTREE_DIR="$(git rev-parse --path-format=absolute --git-common-dir)/project-worktrees/${BRANCH_NAME}"
 ```
 
 ### Step 2 — Resolve base branch
@@ -87,7 +87,7 @@ git worktree add "$WORKTREE_DIR" "$BRANCH_NAME"
 
 On failure: `ERROR: Could not set up worktree for PR ${PR_NUM}.`
 
-Set `WORKTREE_DIR` as the `WORK_DIR` for this run — agents prefix git commands with `git -C "$WORK_DIR" ...`.
+Set `WORKTREE_DIR` as the `WORK_DIR` for this run. It is an absolute path, because the agents get it in their prompt.
 
 ---
 
@@ -115,25 +115,20 @@ Scan each comment body in `COMMENTS_JSON` for the exact string `Generated with [
 
 ### Step 2.5 — Summarize into `PRIOR_FINDINGS_SUMMARY`
 
-Computed once here, regardless of how many agents consume it downstream. `review-code`'s Phase 2 passes this single summary to all 6 agents in place of a `PRIOR_FINDINGS_RAW` copy per agent. `PRIOR_FINDINGS_RAW` itself is unchanged and still available — `db-review`'s three DB agents continue to read it directly.
+Computed once here, for every agent of the run.
 
 Skip this step entirely when `PRIOR_REVIEW_FOUND=false` — leave `PRIOR_FINDINGS_SUMMARY` empty/unset, matching today's first-pass-review behavior.
 
 For each line in `PRIOR_FINDINGS_RAW` that looks like a finding entry (a bullet point or a line starting with a file path):
 
-- **Matches** `<path>/<file>.<ext>:<digits> — (CRITICAL|HIGH|MEDIUM|LOW) — <description>` → emit one line: `<path>/<file>.<ext>:<digits> — <SEVERITY> — <description>`, with `<description>` collapsed to a single line (strip embedded newlines/markdown).
+- **Matches** `<path>/<file>.<ext>:<digits> — (CRITICAL|HIGH|MEDIUM|LOW) — <description>`, or the form of older clean code audits, `<path>/<file>.<ext>:<digits> — [CATEGORY] <description>` → emit one line in the same form, without the leading bullet, with `<description>` collapsed to a single line (strip embedded newlines/markdown).
 - **Does not match** (freeform or malformed finding line) → emit the line truncated to its first ~120 characters, unchanged otherwise. Never drop it silently — agents still need to know something was previously flagged there even when it can't be cleanly parsed.
 
 Join every emitted line, one finding per line, into `PRIOR_FINDINGS_SUMMARY`.
 
 ### Step 3 — Extract reviewed file paths
 
-**Finding-line pattern** — defaults to the severity-tagged shape `<path>/<file>.<ext>:<digits> — (CRITICAL|HIGH|MEDIUM|LOW) — <description>` (Step 2.5's shape); `review-code` and `db-review` use this default unchanged. A consumer without severity-tagged findings declares its own pattern instead — e.g. `clean-code-audit` uses `<path>/<file>.<ext>:<digits> — \[CATEGORY\]`.
-
-- **Step 2.5 ran** (default pattern, consumer uses `PRIOR_FINDINGS_SUMMARY`): reuse its already-matched structured entries — do not re-parse `PRIOR_FINDINGS_RAW` from scratch with a second copy of the pattern.
-- **Step 2.5 was skipped** (consumer reads `PRIOR_FINDINGS_RAW` directly, e.g. `db-review`, `clean-code-audit`): match each line of `PRIOR_FINDINGS_RAW` against the consumer's own finding-line pattern directly.
-
-Either way, take the file path part of each match (everything before `:<digits>`). Deduplicate. Store as `PRIOR_FINDING_FILES` (newline-separated).
+Take the file path (everything before `:<digits>`) of each line that matched in Step 2.5. Deduplicate. Store as `PRIOR_FINDING_FILES` (newline-separated).
 
 If `PRIOR_FINDING_FILES` is empty → `PRIOR_REVIEW_FOUND=false`, return to Phase 1.
 
@@ -150,9 +145,30 @@ If `POST_REVIEW_COMMITS` is empty: `POST_REVIEW_FILES=""` — nothing changed si
 
 ```bash
 FIRST_NEW=$(echo "$POST_REVIEW_COMMITS" | awk '{print $1}')
-POST_REVIEW_FILES=$(git diff --name-only "${FIRST_NEW}^1..HEAD" 2>/dev/null \
-  || git diff --name-only "${FIRST_NEW}..HEAD" 2>/dev/null)
+POST_REVIEW_FILES=$(git -C "$WORKTREE_DIR" diff --name-only "${FIRST_NEW}^1..HEAD" 2>/dev/null \
+  || git -C "$WORKTREE_DIR" diff --name-only "${FIRST_NEW}..HEAD" 2>/dev/null)
 ```
+
+### Step 6 — Write the prior-review file
+
+The agents get one path instead of the lists. Write it only when `PRIOR_REVIEW_FOUND=true`:
+
+```bash
+PRIOR_REVIEW_FILE="${WORKTREE_DIR}.prior-review.md"
+cat > "$PRIOR_REVIEW_FILE" <<'PRIOR_REVIEW_END'
+## Reported before
+
+<PRIOR_FINDINGS_SUMMARY>
+
+## Files changed since
+
+<POST_REVIEW_FILES, or "none">
+PRIOR_REVIEW_END
+```
+
+Fill in the two values. Keep the quotes around the end marker: the text comes from a PR comment, and the shell must not expand it.
+
+`review-code lite` does not use this file: its agent gets the values themselves.
 
 ---
 
@@ -166,7 +182,7 @@ Call `AskUserQuestion` with:
 
 ```
 Question: "Post this review as a comment on PR #${PR_NUM}?"
-Option 1: label="Yes, post it"   description="Add the review as a GitHub PR comment now"
+Option 1: label="Yes, post it"   description="Add the review as a PR comment now. With CRITICAL or HIGH findings, also request changes on the PR"
 Option 2: label="No, skip"       description="Keep the report local only"
 ```
 
@@ -201,11 +217,9 @@ GitHub rejects requesting review from the PR author — the fallback message cov
 
 ### Mark PR review state
 
-Skip this entire subsection for consumers whose report has no CRITICAL/HIGH/MEDIUM/LOW severity summary table (e.g. `clean-code-audit`) — there is nothing to sum.
-
 Only runs when the user chose **"Yes, post it"** above.
 
-Sum `CRITICAL + HIGH + MEDIUM` across all rows of the severity summary table → `BLOCKING_COUNT`. This is intentionally broader than the report's own APPROVED/CHANGES REQUESTED/BLOCKED verdict banner (CRITICAL/HIGH only, unchanged) — this GitHub-side action also treats MEDIUM findings as blocking.
+Sum `CRITICAL + HIGH` across all rows of the severity summary table → `BLOCKING_COUNT`, the same limit as the report's own result.
 
 If `BLOCKING_COUNT > 0`:
 
@@ -221,5 +235,6 @@ Always run after the post-comment prompt, regardless of errors:
 
 ```bash
 git worktree remove "$WORKTREE_DIR" --force
+rm -f "${WORKTREE_DIR}.prior-review.md"
 git branch -D "$BRANCH_NAME"
 ```

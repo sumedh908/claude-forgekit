@@ -3,8 +3,8 @@ name: forgekit:clean-code-audit
 description: >
   Audits and optionally applies clean code principles across any scope: PR URL, file(s), glob pattern,
   or git diff. Tech-stack agnostic — covers Naming, Function Design, Comments, Formatting,
-  Error Handling, SOLID, DRY/Duplication, and Code Structure regardless of language. Reads
-  CLAUDE.md for project-specific conventions, then delegates analysis to the clean-code-auditor
+  Error Handling, SOLID, DRY/Duplication, and Code Structure regardless of language. Applies
+  the project-specific conventions in CLAUDE.md, by delegating the analysis to the clean-code-auditor
   subagent to keep verbose file output out of the main context. Always presents a structured
   findings report first, then waits for the user to confirm before applying any fix.
   Triggers on: "clean up this code", "audit clean code", "naming looks off", "this function is
@@ -49,78 +49,35 @@ Option 4 : label="Entire project"
 ```
 
 - **"A pull request"** → ask `"Please paste the PR URL:"`, treat reply as `$0`, re-enter Step 1
-- **"Current git diff"** → run `{ git diff --name-only HEAD 2>/dev/null; git status --porcelain 2>/dev/null | awk '/^\?\?/ {print $2}'; } | sort -u | head -30`; set `SOURCE=git-diff`, `SCOPE=diff`, `FILES=<listed files>`
-- **"Specific file or glob"** → reply `"Enter the file path or glob pattern:"` and wait; set `SOURCE=glob`, `SCOPE=glob`, `FILES=<user response>`
-- **"Entire project"** → set `SOURCE=project`, `SCOPE=project`, `FILES=.`
+- **"Current git diff"** → `SOURCE=uncommitted`
+- **"Specific file or glob"** → reply `"Enter the file path or glob pattern:"` and wait; set `SOURCE=explicit` with the reply
+- **"Entire project"** → `SOURCE=project`
 
 **When `$0` is provided:**
 
 - Any token matching `^https?://` → `SOURCE=pr-url`, `PR_URL=<token>`; proceed to Phase 0.5
-- `--diff` → `SOURCE=git-diff`, `SCOPE=diff`; run `{ git diff --name-only HEAD 2>/dev/null; git status --porcelain 2>/dev/null | awk '/^\?\?/ {print $2}'; } | sort -u | head -30` for file list (working tree vs last commit, so it also catches uncommitted edits — e.g. files a `code-gen` run just wrote)
-- Any other value → `SOURCE=glob`, `SCOPE=glob`; treat `$0` as a file path or glob; `FILES=$0`
+- `--diff` → `SOURCE=uncommitted`: the working tree against the last commit, with untracked files, so it includes what a `code-gen` run just wrote
+- Any other value → `SOURCE=explicit`; treat `$0` as a file path or glob
+
+Nothing in scope → output `Nothing to audit.` and stop. Check with `git status --porcelain` for uncommitted changes, and with Glob for paths.
 
 ---
 
-## Phase 0.5 — Worktree setup (only when `SOURCE=pr-url`)
+## Phase 0.5 / 0.75 — PR-URL setup (only when `SOURCE=pr-url`)
 
-Follow [pr-review-workflow.md](../shared/pr-review-workflow.md) § Worktree Setup. After it completes, derive this skill's diff inputs from the worktree:
-
-```bash
-FILES=$(git -C "$WORKTREE_DIR" diff --name-only "${BASE_REF}..HEAD" 2>/dev/null)
-DIFF_CONTEXT=$(git -C "$WORKTREE_DIR" diff "${BASE_REF}..HEAD" --no-color --diff-algorithm=histogram -U10 2>/dev/null)
-```
-
-- `DIFF_CONTEXT` > 50 KB → truncate to 50 KB. Preserve all `diff --git a/... b/...` file-header lines. Prepend `⚠️ Diff truncated at 50 KB — scope with file paths for full coverage.`
-- `FILES` empty → output `No changed files found in this PR — nothing to audit.` and stop.
-
-Set `SCOPE=diff`. Proceed to Phase 0.75.
+Follow [pr-review-workflow.md](../shared/pr-review-workflow.md) in full — Worktree Setup then Prior Review Deduplication. Skip neither.
 
 ---
 
-## Phase 0.75 — Prior review deduplication (only when `SOURCE=pr-url`)
+## Step 2 — Delegate to clean-code-auditor
 
-**Skip this entire phase when `SOURCE` is not `pr-url`. Set `PRIOR_REVIEW_FOUND=false` immediately and proceed to Step 2.**
-
-Follow [pr-review-workflow.md](../shared/pr-review-workflow.md) § Prior Review Deduplication, Steps 1, 2, 4, 5 — skip Step 2.5 (this skill passes `PRIOR_FINDINGS_RAW` straight to its single agent, like `db-review`). For Step 3, use this skill's own finding-line pattern in place of the severity-tagged default:
-
-```
-<file_path>:<line_number> — [
-```
-
-Collect everything before `:<line_number>` as the file path.
-
-Proceed to Step 2.
+Brief `@agents/clean-code-auditor` and check its reply as in [review-report.md](../shared/review-report.md). It reads the project's conventions itself. Run it as a single Agent call and wait for the full report.
 
 ---
 
-## Step 2 — Read project context
+## Step 3 — Present findings and wait
 
-`Read` the first 80 lines of `CLAUDE.md`, or of `.claude/CLAUDE.md` when there is no root file. Neither exists → `NO_CLAUDE_MD`.
-
-Extract project-specific naming conventions, architectural rules, and style preferences. Pass these to the auditor as overrides to universal defaults.
-
----
-
-## Step 3 — Delegate to clean-code-auditor
-
-Pass to `@agents/clean-code-auditor`:
-
-- `SCOPE` — `diff` | `glob` | `project`
-- `FILES` — resolved file list, glob pattern, or `.`
-- `CLAUDE_MD_CONTEXT` — relevant excerpts from CLAUDE.md (naming rules, architecture constraints, style choices); omit if `NO_CLAUDE_MD`
-- `SOURCE` — `pr-url` | `git-diff` | `glob` | `project`
-- `DIFF_CONTEXT` — full unified diff; provided only when `SOURCE=pr-url`; empty string otherwise
-- `PRIOR_REVIEW_FOUND` — `true` | `false`
-- `PRIOR_FINDINGS_RAW` — verbatim prior audit body; empty string when `PRIOR_REVIEW_FOUND=false`
-- `POST_REVIEW_FILES` — post-review changed file paths; empty string when `PRIOR_REVIEW_FOUND=false`
-
-Run as a single Agent call. Wait for the full report before proceeding.
-
----
-
-## Step 4 — Present findings and wait
-
-Set `ASSEMBLED_REPORT` to the subagent's report, verbatim — do not summarize or modify; the grouped structure is the deliverable.
+Set `ASSEMBLED_REPORT` as in [review-report.md](../shared/review-report.md), with one area, Clean Code, and the header `_Clean Code Audit — <what was audited>, <number of files from the agent's REVIEWED line>_`.
 
 **Save report to file (always):**
 
@@ -135,7 +92,7 @@ Display the path: `Report saved to: $REPORT_FILE`
 
 After presenting, remain active for follow-up:
 
-- **Filter by category** — "show only Naming findings", "list all SOLID violations"
+- **Filter** by category or severity — "show only Naming findings", "list all SOLID violations"
 - **Drill down** — "explain the issue at src/auth.ts:42"
 - **Apply a specific fix** — apply the change directly using the Edit tool; confirm the file and line before editing
 - **Apply all findings in a category** — apply each fix in the category one by one; pause and describe each change before making it
@@ -147,4 +104,4 @@ After presenting, remain active for follow-up:
 - After all fixes are applied, summarize: N changes across M files
 - When `SOURCE=pr-url`, fixes target files inside `$WORKTREE_DIR`; after applying, inform the user: `git -C "$WORKTREE_DIR" push origin HEAD` to push changes to the PR branch
 
-**PR post-comment, reviewer-add, and cleanup** (only `SOURCE=pr-url`): follow [pr-review-workflow.md](../shared/pr-review-workflow.md) § Post-Review Steps — skip § Mark PR review state (this report has no severity table to sum).
+**PR post-comment, reviewer-add, and cleanup** (only `SOURCE=pr-url`): follow [pr-review-workflow.md](../shared/pr-review-workflow.md) § Post-Review Steps.

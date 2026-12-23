@@ -2,6 +2,29 @@
 
 ## [Unreleased]
 
+## [0.1.0-beta.4] - 2026-12-23
+
+### Changed
+
+- The review agents take a short request, such as which worktree, branch or paths to review. They find the files
+  themselves and read step by step, only what the review needs. The skills no longer send them file lists and diffs.
+- Every review agent returns the same report: a verdict, counts by severity, and one line per finding.
+  `/forgekit:review-code`, `/forgekit:db-review`, `/forgekit:clean-code-audit` and the factory all read it the same way.
+- All reviews request changes from `HIGH` up. In `/forgekit:review-code`, `MEDIUM` findings are listed but no longer
+  request changes.
+- A broken convention blocks a review or a factory job only when the project's `CLAUDE.md` states it. Breaking a rule in
+  `.claude/rules/` is reported as `MEDIUM` or `LOW`, unless it causes a defect.
+- `/forgekit:clean-code-audit` gives each finding a severity and shows a result. If you post it to a pull request with
+  a `HIGH` or `CRITICAL` finding, it also requests changes there.
+- The test coverage reviewer also reports changed logic when the change has no test files. Before, it skipped such a change.
+- `/forgekit:db-review` looks for structural query problems around the models a change touches, not in the whole project.
+- A review agent that fails twice makes the result `INCOMPLETE`, so it is never mistaken for a pass.
+
+### Fixed
+
+- The database query reviewer no longer skips queries in files whose names do not suggest them.
+- Branch reviews leave out changes made on the base branch after yours was created.
+
 ## [0.1.0-beta.3] - 2026-12-22
 
 ### Added

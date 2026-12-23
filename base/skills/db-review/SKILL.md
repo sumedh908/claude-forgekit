@@ -62,112 +62,49 @@ Follow [pr-review-workflow.md](../shared/pr-review-workflow.md) in full — Work
 
 ---
 
-## Phase 1 — Collect diff
+## Phase 1 — Scope
 
-Set `WORK_DIR` before collecting files:
+The agents find their own files and diffs. Collect only what the header needs.
 
-```bash
-WORK_DIR="${WORKTREE_DIR:-.}"   # pr-url: worktree path; git-diff/explicit: current dir
-```
+**Paths** (`EXPLICIT_PATHS` non-empty) → `SOURCE=explicit`. Resolve them with Glob; there is no base and no line count. Nothing matches → output `No files found — nothing to review.` and stop.
 
-**`EXPLICIT_PATHS` non-empty** → `SOURCE=explicit`: collect the provided paths as `FILES`. Agents will `Read` these files directly. `BASE_REF` is not applicable.
-
-**`EXPLICIT_PATHS` empty** → `SOURCE=git-diff`:
+**Current branch** (`SOURCE=git-diff`): set `WORK_DIR` to the repository root and resolve the base once, so that every agent reviews the same range. For a pull request, `WORK_DIR` is `WORKTREE_DIR` and `BASE_REF` is already set.
 
 ```bash
-# For SOURCE=pr-url, BASE_REF already set from Phase 0.5. For git-diff, detect from tracking branch:
+WORK_DIR="${WORKTREE_DIR:-$(git rev-parse --show-toplevel)}"
 if [ -z "$BASE_REF" ]; then
-  UPSTREAM=$(git rev-parse --abbrev-ref @{upstream} 2>/dev/null)
-  BASE_REF="${UPSTREAM:-origin/HEAD}"
+  BASE_REF=$(git rev-parse --abbrev-ref @{upstream} 2>/dev/null) || BASE_REF=origin/HEAD
 fi
-
-FILES=$(git -C "$WORK_DIR" diff --name-only "${BASE_REF}..HEAD" 2>/dev/null \
-  || git -C "$WORK_DIR" diff --name-only HEAD~5..HEAD 2>/dev/null)
-DELETED_FILES=$(git -C "$WORK_DIR" diff --name-only --diff-filter=D "${BASE_REF}..HEAD" 2>/dev/null)
+git -C "$WORK_DIR" diff --name-only "$BASE_REF...HEAD"
+git -C "$WORK_DIR" diff --shortstat "$BASE_REF...HEAD"
 ```
 
-**Guard:** `FILES` empty → output `No changed files found — nothing to review.` and stop.
+If the command fails because the base does not exist, ask the user which branch to compare with. No files → output `No changed files found — nothing to review.` and stop.
 
----
-
-## Phase 1.5 — Compute metadata
-
-```bash
-FILE_COUNT=$(echo "$FILES" | wc -l)
-ADDITIONS_COUNT=$(git -C "$WORK_DIR" diff --shortstat "${BASE_REF}..HEAD" 2>/dev/null | grep -oE '[0-9]+ insertion' | grep -oE '[0-9]+' || echo 0)
-```
-
-`MODEL_TIER`: `claude-sonnet-5-5`. `FILE_COUNT` and `ADDITIONS_COUNT` are used only in the skill's own output header — they are NOT sent to agents.
+Take `FILE_COUNT` and `ADDITIONS_COUNT` from that output. `MODEL_TIER` is the display name of the `model` pinned in the agents' frontmatter.
 
 ---
 
 ## Phase 2 — Delegate (parallel — all 3 agents in one message)
 
-Always dispatch all 3 agents in a single parallel message — do NOT wait between launches. No conditional routing.
-
-**Payloads (use Phase 1 / Phase 0.75 values verbatim):**
-
-| Variable             | `db-schema-reviewer` | `db-query-reviewer`  | `db-query-analyzer` |
-| -------------------- | :------------------: | :------------------: | :-----------------: |
-| `FILES`              |          ✓           |          ✓           |          —          |
-| `DELETED_FILES`      |          ✓           |          ✓           |          —          |
-| `SOURCE`             |          ✓           |          ✓           |          ✓          |
-| `BASE_REF`           | ✓ (omit if explicit) | ✓ (omit if explicit) |          —          |
-| `WORK_DIR`           | ✓ (N/A if explicit)  | ✓ (N/A if explicit)  |          —          |
-| `PRIOR_REVIEW_FOUND` |          ✓           |          ✓           |          ✓          |
-| `PRIOR_FINDINGS_RAW` |          ✓           |          ✓           |          ✓          |
-| `POST_REVIEW_FILES`  |          ✓           |          ✓           |          —          |
-
-Analyzer omits FILES/DELETED_FILES/BASE_REF/WORK_DIR/POST_REVIEW_FILES — it uses Glob/Grep discovery and dedupes on PRIOR_FINDINGS_RAW only.
-
-Agents (launched in a single parallel message):
+Always start all 3. Each checks its own area first and stops early when nothing is in it.
 
 - **`@agents/db-schema-reviewer`**
 - **`@agents/db-query-reviewer`**
-- **`@agents/db-query-analyzer`**
+- **`@agents/db-query-analyzer`** — starts from the models in the change and follows their other uses
 
-Wait for all 3 before proceeding.
+Brief them and check their replies as in [review-report.md](../shared/review-report.md). Wait for all 3 before proceeding.
 
 ---
 
 ## Final output
 
-Collect all 3 agent outputs after Phase 2 completes. Assemble the final report in this **fixed order** regardless of which agent finished first:
+Combine the reports as in [review-report.md](../shared/review-report.md), with these areas in this order: Schema, Query Review, Query Architecture.
 
-**Header (always):**
+**Header** (omit `, <ADDITIONS_COUNT>+ lines` when `SOURCE=explicit`):
 
 ```
 _DB Review — <MODEL_TIER> (<FILE_COUNT> files, <ADDITIONS_COUNT>+ lines)_
-```
-
-Immediately after the header line, insert a severity summary table. Count occurrences of `CRITICAL`, `HIGH`, `MEDIUM`, `LOW` in each agent's output and fill the table:
-
-```
-| Area               | CRITICAL | HIGH | MEDIUM | LOW |
-|--------------------|----------|------|--------|-----|
-| Schema             | N        | N    | N      | N   |
-| Query Review       | N        | N    | N      | N   |
-| Query Architecture | N        | N    | N      | N   |
-```
-
-If an agent emitted "No relevant files found" or "No query patterns found", use `—` in its row and omit its section from the body.
-
-**Sections (verbatim — do NOT summarize or reformat):**
-
-1. `### Schema Review` — output from `@agents/db-schema-reviewer`
-2. `### Query Review` — output from `@agents/db-query-reviewer`
-3. `### Query Architecture` — output from `@agents/db-query-analyzer`
-
-**Verdict:**
-
-- `✅ APPROVED` — no CRITICAL or HIGH findings across all sections
-- `⚠️ CHANGES REQUESTED` — one or more HIGH present
-- `🚫 BLOCKED` — one or more CRITICAL present
-
-**Footer:** (always at the end)
-
-```
-🤖 Generated with [Claude Code]
 ```
 
 **Save report to file (always):**
