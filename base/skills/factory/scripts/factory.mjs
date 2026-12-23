@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Keeps the state of the software factory: jobs, ids, locks, worktrees and merges.
-// It prints JSON. It never decides what to build or whether work is good, and it never pushes.
+// It prints JSON. It never decides what to build or whether work is good.
+// Only `merge` pushes, and only after the person has allowed it with `configure --pull-requests yes`.
 
 import { realpath } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -10,6 +11,7 @@ import { addNote, approveJob, claimJob, failStep, finishStep, reworkJob, stopJob
 import { FactoryError } from './lib/errors.mjs';
 import { createJob, listJobs, queueJobs, startNext } from './lib/jobs.mjs';
 import { mergeJob } from './lib/merge.mjs';
+import { syncPullRequests } from './lib/pull-requests.mjs';
 import { collectVerdicts, showRound, showScope, startRound } from './lib/review.mjs';
 import { configure, initialize } from './lib/setup.mjs';
 import { ensureWorktree } from './lib/worktree.mjs';
@@ -20,6 +22,8 @@ const OPTIONS = Object.freeze({
   main: { type: 'string' },
   setup: { type: 'string' },
   test: { type: 'string' },
+  remote: { type: 'string' },
+  'pull-requests': { type: 'string' },
   title: { type: 'string' },
   kind: { type: 'string' },
   request: { type: 'string' },
@@ -41,15 +45,22 @@ const SETUP_COMMANDS = Object.freeze({
   configure,
 });
 
+/** Looks first at what happened to the open pull requests on GitHub. */
+const afterSync = (command) => async (context, ...rest) => {
+  const pullRequestProblem = await syncPullRequests(context);
+  const answer = await command(context, ...rest);
+  return pullRequestProblem ? { ...answer, pullRequestProblem } : answer;
+};
+
 const COMMANDS = Object.freeze({
-  list: (context) => listJobs(context),
+  list: afterSync((context) => listJobs(context)),
   new: (context, id, options) => createJob(context, options),
-  next: (context, id, options) => startNext(context, options),
+  next: afterSync((context, id, options) => startNext(context, options)),
 });
 
 /** Commands that need a job id. */
 const JOB_COMMANDS = Object.freeze({
-  claim: claimJob,
+  claim: afterSync(claimJob),
   worktree: ensureWorktree,
   done: (context, id, { step }) => finishStep(context, id, step),
   fail: (context, id, { note }) => failStep(context, id, note ?? 'no details.'),
@@ -62,7 +73,7 @@ const JOB_COMMANDS = Object.freeze({
     mergeJob(context, id, { hasNoNewFailures: options['no-new-failures'], failure: options['new-failure'] }),
   queue: queueJobs,
   approve: (context, id, { note }) => approveJob(context, id, note),
-  rework: reworkJob,
+  rework: afterSync(reworkJob),
 });
 
 async function runCommand(cwd, command, id, options) {

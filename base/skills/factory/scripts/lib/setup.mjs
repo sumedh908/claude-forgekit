@@ -1,9 +1,10 @@
 import { mkdir, realpath } from 'node:fs/promises';
 import { join, relative } from 'node:path';
-import { DEFAULT_LIMITS, findRoot, pathsOf } from './context.mjs';
+import { DEFAULT_LIMITS, DEFAULT_REMOTE, findRoot, pathsOf } from './context.mjs';
 import { FactoryError } from './errors.mjs';
 import { readText, writeAtomic, writeIfMissing } from './files.mjs';
 import { tryGit } from './git.mjs';
+import { checkRepository } from './github.mjs';
 
 const IGNORE_ALL = '# Local state of the software factory. This file also ignores itself.\n*\n';
 const BACKLOG = `# Factory backlog
@@ -84,26 +85,45 @@ export async function initialize(cwd, { projectDir }) {
     throw new FactoryError(`Start Claude Code in the main checkout, ${paths.root}. It was started in ${projectDir}.`);
   }
   const created = await createState(paths);
-  const project = await readText(paths.project);
-  return {
-    root: paths.root,
-    created,
-    project: project && JSON.parse(project),
-    detected: project ? undefined : await detectProject(paths.root),
-  };
+  const text = await readText(paths.project);
+  const project = text && JSON.parse(text);
+  const detected = project ? undefined : await detectProject(paths.root);
+  const { main } = project ?? detected;
+  const { repository, problem } = main
+    ? await checkRepository(paths.root, { remote: project?.remote ?? DEFAULT_REMOTE, main })
+    : { repository: null, problem: 'The main branch is not known yet.' };
+  const agreed = project?.pullRequests;
+  const isAllowed = Boolean(agreed?.allowed && agreed.repository === repository);
+  return { root: paths.root, created, project, detected, pullRequests: { repository, problem, isAllowed } };
 }
 
-/** Saves what the person confirmed. An option that is not given keeps its value; '' clears a command. */
-export async function configure(cwd, { main, setup, test }) {
+/** The person's answer about pull requests. It holds only for the repository that they were shown. */
+async function readConsent(paths, project, answer) {
+  if (answer === 'no') return { allowed: false };
+  if (answer !== 'yes') throw new FactoryError('Say yes or no: --pull-requests yes|no');
+  const { repository, problem } = await checkRepository(paths.root, project);
+  if (problem) throw new FactoryError(`No pull request is possible: ${problem}`);
+  return { allowed: true, repository };
+}
+
+/**
+ * Saves what the person confirmed. An option that is not given keeps its value; '' clears a command.
+ * @param {string} cwd
+ * @param {{main?: string, setup?: string, test?: string, remote?: string, 'pull-requests'?: 'yes'|'no'}} options
+ * @throws {FactoryError} when pull requests are allowed but not possible
+ */
+export async function configure(cwd, { main, setup, test, remote, 'pull-requests': pullRequests }) {
   const paths = pathsOf(await findRoot(cwd));
   if ((await readText(paths.board)) === null) throw new FactoryError('Run "/forgekit:factory init" first.');
   const text = await readText(paths.project);
   const current = text
     ? JSON.parse(text)
-    : { main: null, setup: null, test: null, limits: DEFAULT_LIMITS };
+    : { main: null, setup: null, test: null, remote: DEFAULT_REMOTE, limits: DEFAULT_LIMITS };
   const given = Object.entries({ main, setup, test }).filter(([, value]) => value !== undefined);
   const project = { ...current, ...Object.fromEntries(given.map(([key, value]) => [key, value || null])) };
   if (!project.main) throw new FactoryError('Say which branch is the main one: --main <branch>');
+  project.remote = remote || project.remote || DEFAULT_REMOTE;
+  if (pullRequests !== undefined) project.pullRequests = await readConsent(paths, project, pullRequests);
   await writeAtomic(paths.project, `${JSON.stringify(project, null, 2)}\n`);
   return { project };
 }

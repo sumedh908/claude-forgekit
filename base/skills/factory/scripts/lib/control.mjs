@@ -2,8 +2,9 @@ import { mkdir, readdir, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import { assertOwner, findJob, readBoard, record, updateBoard, updateJob } from './board.mjs';
 import { FactoryError } from './errors.mjs';
-import { firstLine, readText, writeAtomic } from './files.mjs';
+import { firstLine, hasContent, readText, writeAtomic } from './files.mjs';
 import { commitOf, git, isAncestor } from './git.mjs';
+import { baseRefOf } from './remote.mjs';
 import { oneLine } from './status.mjs';
 import {
   APPROVE,
@@ -28,6 +29,7 @@ const describe = (paths, job) => ({
   reason: job.reason,
   folder: paths.job(job.id),
   worktree: paths.worktree(job.id),
+  pullRequest: job.pr?.url ?? null,
 });
 
 /** The first step that the board calls done but that left no evidence, with what is missing. */
@@ -74,6 +76,7 @@ export async function claimJob(context, id, { takeover = false } = {}) {
     const notes = [`Resumed by session ${session}${isTaken ? `, taken over from ${current.owner}` : ''}.`];
     current.owner = session;
     if (current.stage === 'queued') goTo(current, 'spec');
+    if (current.stage === 'pull-request') goTo(current, 'merge');
     if (mismatch) {
       goTo(current, mismatch.step);
       notes.push(`Saved state did not match: ${mismatch.problem}. Repeating from the ${mismatch.step} step.`);
@@ -85,7 +88,7 @@ export async function claimJob(context, id, { takeover = false } = {}) {
     await record(paths, current, notes);
     return current;
   });
-  return { ...describe(paths, job), mismatch, fix: job.fix };
+  return { ...describe(paths, job), mismatch, fix: job.fix, main: await baseRefOf(context) };
 }
 
 /** The first text after the verdict line: the approver's reason in one line. */
@@ -117,21 +120,28 @@ async function finishDecision(context, job, step) {
 
 async function assertFixAnswered(context, job) {
   if (!job.fix) return;
-  const { paths, project } = context;
+  const { paths } = context;
   if (job.fix.kind === 'review') {
     const heading = `## Round ${job.fix.round}`;
     const report = (await readText(join(paths.job(job.id), 'build.md'))) ?? '';
     if (!report.includes(heading)) {
       throw new FactoryError(`build.md has no "${heading}" section answering the findings.`);
     }
-  } else if (!(await isAncestor(paths.root, project.main, job.branch))) {
-    throw new FactoryError(`The job branch does not contain the latest ${project.main}.`);
+    return;
+  }
+  const base = await baseRefOf(context);
+  if (!(await isAncestor(paths.root, base, job.branch))) {
+    throw new FactoryError(`The job branch does not contain the latest ${base}.`);
   }
 }
 
 async function finishBuild(context, job) {
   const files = await uncommittedFiles(context.paths.worktree(job.id));
   if (files.length) throw new FactoryError(`The builder left uncommitted files: ${files.join(', ')}`);
+  // Checked only here, because jobs of earlier versions have none
+  if (!(await hasContent(join(context.paths.job(job.id), 'pr.md')))) {
+    throw new FactoryError('The build step is not finished: pr.md is missing or empty.');
+  }
   await assertFixAnswered(context, job);
   return (current) => {
     current.fix = null;
@@ -216,6 +226,7 @@ async function applyApproval(context, job, note) {
     return;
   }
   job.attempts.steps[step] = 0;
+  if (cause === 'closed') job.pr = null;
   if (cause === 'merges') job.attempts.merges = 0;
   goTo(job, step);
 }
@@ -258,7 +269,10 @@ async function archiveBranch({ paths }, job, attempt) {
       notes.push(`Uncommitted work is kept in .worktrees/${job.id}-attempt-${attempt}.`);
     } else await git(paths.root, ['worktree', 'remove', worktree]);
   }
-  if (await commitOf(paths.root, job.branch)) {
+  if (job.isPushed) {
+    notes.push(`The earlier branch is kept: ${job.branch}.`);
+    if (job.pr) notes.push(`Close the earlier pull request if you do not need it: ${job.pr.url}`);
+  } else if (await commitOf(paths.root, job.branch)) {
     await git(paths.root, ['branch', '-m', job.branch, `${job.branch}-attempt-${attempt}`]);
     notes.push(`The earlier branch is ${job.branch}-attempt-${attempt}.`);
   }
@@ -267,6 +281,10 @@ async function archiveBranch({ paths }, job, attempt) {
 
 function reset(job, attempt) {
   Object.assign(job, {
+    // A pushed branch keeps its name, because using it again would need a force push
+    branch: job.isPushed ? `factory/${job.id}-rework-${attempt}` : job.branch,
+    pr: null,
+    isPushed: false,
     round: 0,
     reviews: {},
     skipReasons: {},
@@ -275,6 +293,7 @@ function reset(job, attempt) {
     base: null,
     approvedSha: null,
     baseline: null,
+    tested: null,
     trial: null,
     fix: null,
     needsFullReview: false,

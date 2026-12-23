@@ -6,6 +6,10 @@ import { tryGit } from './git.mjs';
 /** Review rounds, retries of a failed step, and merges that go back to the builder. */
 export const DEFAULT_LIMITS = Object.freeze({ rounds: 2, retries: 2, merges: 2 });
 
+/** How long a pull request waits for its checks. The grace time is for checks that have not started yet. */
+export const DEFAULT_CHECKS = Object.freeze({ graceSeconds: 60, pollSeconds: 15, timeoutMinutes: 30 });
+export const DEFAULT_REMOTE = 'origin';
+
 /** Every path the factory uses in a project. */
 export function pathsOf(root) {
   const state = join(root, 'docs', 'factory');
@@ -19,6 +23,7 @@ export function pathsOf(root) {
     backlog: join(state, 'backlog.md'),
     jobs: join(state, 'jobs'),
     boardLock: join(state, '.board.lock'),
+    fetchLock: join(state, '.fetch.lock'),
     mergeLock: join(state, '.merge.lock'),
     job: (id) => join(state, 'jobs', id),
     worktree: (id) => join(worktrees, id),
@@ -46,6 +51,13 @@ function parseProject(text) {
   }
 }
 
+const withDefaults = (project) => ({
+  ...project,
+  remote: project.remote ?? DEFAULT_REMOTE,
+  limits: { ...DEFAULT_LIMITS, ...project.limits },
+  checks: { ...DEFAULT_CHECKS, ...project.checks },
+});
+
 /**
  * @param {string} cwd
  * @param {string} [session] id of the Claude Code session that runs the factory
@@ -56,6 +68,6 @@ export async function openContext(cwd, session) {
   const paths = pathsOf(await findRoot(cwd));
   const text = await readText(paths.project);
   if (text === null) throw new FactoryError('The factory is not set up here. Run "/forgekit:factory init" first.');
-  const project = parseProject(text);
-  return { cwd, paths, project: { ...project, limits: { ...DEFAULT_LIMITS, ...project.limits } }, session };
+  const project = withDefaults(parseProject(text));
+  return { cwd, paths, project, session };
 }

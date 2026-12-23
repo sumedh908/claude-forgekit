@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { firstLine, hasContent } from './files.mjs';
 import { commitOf, git, isAncestor } from './git.mjs';
+import { baseRefOf } from './remote.mjs';
 
 export const STEPS = Object.freeze({
   change: Object.freeze(['spec', 'gate', 'build', 'review', 'approval', 'merge']),
@@ -50,6 +51,11 @@ export function stop(job, reason, cause) {
   Object.assign(job, { stage: 'needs-human', status: 'waiting', reason, stoppedAt: { step: job.next, cause } });
 }
 
+/** Leaves a job at its open pull request until a person or a later run continues it. Edits the job in place. */
+export function waitForPerson(job, reason) {
+  Object.assign(job, { stage: 'pull-request', status: 'waiting', reason, stoppedAt: null });
+}
+
 async function checkBuild({ paths }, job) {
   const head = await commitOf(paths.root, job.branch);
   if (!head) return `the branch ${job.branch} does not exist`;
@@ -89,9 +95,10 @@ async function checkApproval(context, job) {
   return head && head === job.approvedSha ? null : 'the branch has changed since it was approved';
 }
 
-async function checkMerge({ paths, project }, job) {
-  const isMerged = job.approvedSha && (await isAncestor(paths.root, job.approvedSha, project.main));
-  return isMerged ? null : `the approved commit is not in ${project.main}`;
+async function checkMerge(context, job) {
+  const base = await baseRefOf(context);
+  const isMerged = job.approvedSha && (await isAncestor(context.paths.root, job.approvedSha, base));
+  return isMerged ? null : `the approved commit is not in ${base}`;
 }
 
 const CHECKS = Object.freeze({
