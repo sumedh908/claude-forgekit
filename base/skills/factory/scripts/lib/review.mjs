@@ -4,6 +4,7 @@ import { findJob, readBoard, updateJob } from './board.mjs';
 import { FactoryError } from './errors.mjs';
 import { firstLine } from './files.mjs';
 import { git, gitList } from './git.mjs';
+import { baseRefOf } from './remote.mjs';
 import { REVIEWER_NAMES, changedSourceLines, reviewersFor } from './scope.mjs';
 import { VERDICT_CHANGES, VERDICT_PASS, complete, goTo, roundFolder, stop } from './steps.mjs';
 import { uncommittedFiles } from './worktree.mjs';
@@ -15,8 +16,9 @@ const VERDICTS = new Map([
 const PENDING = 'pending';
 const SKIPPED = 'skipped';
 
-async function readChange({ paths, project }, job) {
-  const base = await git(paths.root, ['merge-base', project.main, job.branch]);
+async function readChange(context, job) {
+  const { paths } = context;
+  const base = await git(paths.root, ['merge-base', await baseRefOf(context), job.branch]);
   const range = `${base}..${job.branch}`;
   const files = await gitList(paths.root, ['diff', '--name-only', '--no-renames', '-z', range]);
   const deleted = await gitList(paths.root, ['diff', '--name-only', '--no-renames', '--diff-filter=D', '-z', range]);

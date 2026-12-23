@@ -33,14 +33,16 @@ Compare `spec.md` with `request.md`, `rework.md` and the code. Escalate when:
 3. Run `TEST_COMMAND` in `WORK_DIR` and compare failures with `JOB/logs/baseline.log`. For a bug, check in the history that the new test came before the fix, and that it fails without the fix (`build.md` shows the output).
 4. For each reviewer in `UNRERUN`, read the commits made after its round and check them for problems in its area. Nobody else has looked at them.
 5. Look at findings that were reported but not fixed. Findings listed as accepted by the person in `round-<n>/accepted.md` are not a reason to escalate.
+6. Check that `pr.md` describes this change correctly and holds no secrets or local paths. It becomes the text of the pull request.
 
 Do not change code, and leave no files behind in `WORK_DIR`. Escalate when:
 
 - a criterion is not met or you could not verify it, or a test fails that passed before
 - a fix introduced a problem, or a serious finding is still open
+- `pr.md` is wrong about something that matters, or holds a secret
 - the change goes well beyond the spec, or is hard to undo in a way the spec does not mention (deleted data, a new dependency with wide access, weakened security checks, changes to `.claude/`)
 
-Only problems of `CRITICAL` or `HIGH` severity stop a job. A criterion that holds for every input the project can realistically meet, and fails only for extreme ones, counts as met. Approve, and describe the problem under `## Known limits`. When you are not sure that an input is unrealistic, escalate.
+Only problems of `CRITICAL` or `HIGH` severity stop a job. A criterion that holds for every input the project can realistically meet, and fails only for extreme ones, counts as met. Approve, and describe the problem under `## Known limits`, which is added to the pull request. When you are not sure that an input is unrealistic, escalate.
 
 ## Output
 

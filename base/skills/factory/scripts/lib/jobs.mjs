@@ -51,7 +51,10 @@ async function addJob(paths, board, { title, kind, signoff = false, after = [], 
     base: null,
     approvedSha: null,
     baseline: null,
+    tested: null,
     trial: null,
+    pr: null,
+    isPushed: false,
     fix: null,
     needsFullReview: false,
     attempts: { steps: {}, rounds: 0, merges: 0, reworks: 0 },
@@ -130,7 +133,12 @@ export async function startNext({ paths, session }, { signoff, queued } = {}) {
       return describeJob(paths, job);
     }
     const waiting = board.jobs.filter((job) => job.stage === 'queued');
-    return { job: null, waiting: waiting.map(({ id, after }) => ({ id, after })) };
+    const open = board.jobs.filter((job) => job.stage === 'pull-request');
+    return {
+      job: null,
+      waiting: waiting.map(({ id, after }) => ({ id, after })),
+      pullRequests: open.map(({ id, pr, reason }) => ({ id, url: pr.url, reason })),
+    };
   });
 }
 
@@ -235,6 +243,7 @@ export async function listJobs({ paths }) {
       stage: job.stage,
       owner: job.owner,
       reason: job.reason,
+      pullRequest: job.pr?.url ?? null,
       actions: actionsFor(job),
     })),
   };

@@ -8,7 +8,7 @@ It is plain Markdown and Node.js, with no build step. This is a personal, experi
 
 ## The software factory
 
-**Give it a request. Get back tested, reviewed code, merged into your local main branch.** It works for a feature, a bug report or a brief for a new product, and it never pushes.
+**Give it a request. Get back tested, reviewed code, merged into your main branch through a pull request.** It works for a feature, a bug report or a brief for a new product.
 
 ```mermaid
 flowchart LR
@@ -18,7 +18,9 @@ flowchart LR
     D --> E[Reviews]
     E -- changes needed --> D
     E -- passed --> F{Final approval}
-    F -- approved --> G([Local merge])
+    F -- approved --> P[Pull request and checks]
+    P -- failed --> D
+    P -- passed --> G([Merged])
     C -. unclear .-> H([You decide])
     F -. problem .-> H
 ```
@@ -26,7 +28,8 @@ flowchart LR
 - **It checks its own work.** New agents, not the ones that did the work, check the spec, review the code and approve the merge.
 - **Only the reviews you need.** Up to nine specialist reviewers cover areas such as security, tests, performance and databases. Those that do not apply are skipped.
 - **It asks instead of guessing.** An unclear request stops with a question before any code is written.
-- **Main stays safe.** Each job has its own Git worktree, and is tested together with the latest main before it is merged.
+- **Every change is tracked.** Each job is merged through its own pull request, with its description and checks. Nothing is pushed until you allow it once, in `init`.
+- **Main stays safe.** Each job has its own Git worktree, and is tested together with the latest main before it is merged. The factory never bypasses the rules of your repository.
 - **Splits large work.** A product or a large feature becomes several jobs in order. Those that do not depend on each other run at the same time.
 - **Run several jobs, or stop and resume.** Start more sessions for unrelated work, and continue an interrupted job in a new session.
 - **See it happen.** A local dashboard shows every job and which reviews passed, failed or were skipped.
@@ -49,7 +52,7 @@ See [Run the factory](#run-the-factory) for all commands, permissions and cost.
 | Claude Code                 | Running the kit                                        |
 | Node.js 22.12 or later      | The installer (hooks need 18+)                         |
 | Git                         | Installing from GitHub                                 |
-| GitHub CLI (`gh`), optional | Pull request and issue workflows                       |
+| GitHub CLI (`gh`), optional | The factory, and pull request and issue workflows      |
 | Bash, optional              | The `branch-protection` hook. On Windows, use Git Bash |
 
 You do not need an npm account. The package is not published to npm; `npx` fetches it from GitHub.
@@ -142,7 +145,7 @@ What it does is described in [The software factory](#the-software-factory).
 
 | Command                                      | Effect                                                                           |
 | -------------------------------------------- | -------------------------------------------------------------------------------- |
-| `/forgekit:factory init`                     | Set up the project. Run this once, first                                         |
+| `/forgekit:factory init`                     | Set up the project and allow pull requests. Run this once, first                 |
 | `/forgekit:factory <text or document path>`  | Start a job for a feature, a bug or a new product. Add `--signoff` to approve the spec yourself |
 | `/forgekit:factory next`                     | Start the next queued job, or the next item in `docs/factory/backlog.md`         |
 | `/forgekit:factory run <job-id>`             | Continue a job, for example after you closed the session                         |
@@ -151,7 +154,9 @@ What it does is described in [The software factory](#the-software-factory).
 
 - **Reviews:** a critical or high finding sends the job back to the builder, for two rounds at most.
 - **When it needs you**, the job stops as `needs-human` with the question. Your main branch is unchanged.
-- **Before a merge**, commit your own changes and keep the main branch checked out. The factory stops if it finds uncommitted changes, and never stashes them.
+- **Pull requests:** the factory needs a GitHub repository that `gh` can push to. It pushes the branch of an approved job, opens a pull request, waits up to 30 minutes for the checks and merges it. Failed checks go back to the builder.
+- **When GitHub does not allow the merge yet**, for example because a review is required, the job waits at its pull request. Merge it yourself, or run the job again after the review.
+- **Your checkout is never changed.** Jobs start from the main branch on GitHub, so push your own commits first, and pull to get what was merged.
 - **Dashboard:** `node .claude/skills/factory/scripts/serve.mjs`, then open the address it prints. It is reachable from your machine only.
 - **State** is in `docs/factory/` and the worktrees in `.worktrees/`. Both ignore themselves in Git. Tools that do not read `.gitignore` may need `.worktrees/` excluded. To copy ignored files such as `.env` into each worktree, list them in `.worktreeinclude`.
 - **Permissions:** `init` offers to add the rules that let a job run without stopping to ask.

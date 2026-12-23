@@ -4,12 +4,14 @@ import { after, before, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { execFile } from 'node:child_process';
-import { access, cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { access, cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { run } from './factory.mjs';
+
+process.env.FORGEKIT_GH = fileURLToPath(new URL('./fake-gh.test.mjs', import.meta.url));
 
 const exec = promisify(execFile);
 const SCRIPT = fileURLToPath(new URL('./factory.mjs', import.meta.url));
@@ -17,6 +19,16 @@ const SCRIPT = fileURLToPath(new URL('./factory.mjs', import.meta.url));
 const CHECK = `import { existsSync as has } from 'node:fs';
 process.exit(has('broken') || (has('a.flag') && has('b.flag')) ? 1 : 0);
 `;
+
+const GITHUB = Object.freeze({
+  repository: 'https://github.com/me/app',
+  permission: 'ADMIN',
+  mergeStateStatus: 'CLEAN',
+  checks: [],
+  events: [],
+  prs: [],
+  failedLog: '',
+});
 
 // The tests mostly wait for child processes, so a few can run at once
 export const CONCURRENT = Object.freeze({ concurrency: 3 });
@@ -36,6 +48,13 @@ export const exists = (path) => access(path).then(() => true, () => false);
 export const board = async () => JSON.parse(await read(at('docs/factory/board.json')));
 export const jobOf = async (id) => (await board()).jobs.find((job) => job.id === id);
 export const mainHead = () => git(root(), 'rev-parse', 'main');
+export const remoteGit = (...args) => git(at('docs/factory/remote.git'), ...args);
+export const remoteHas = (path) => remoteGit('cat-file', '-e', `main:${path}`).then(() => true, () => false);
+
+/** The state of the fake GitHub, see fake-gh.test.mjs. */
+export const github = async () => JSON.parse(await read(at('docs/factory/gh.json')));
+export const setGithub = async (changes) =>
+  put(at('docs/factory/gh.json'), JSON.stringify({ ...(await github()), ...changes }));
 
 export async function put(path, content) {
   await mkdir(dirname(path), { recursive: true });
@@ -64,6 +83,12 @@ export async function commit(cwd, files, message = 'change') {
   await git(cwd, 'commit', '-m', message);
 }
 
+/** A commit on the main branch that is also on the remote. */
+export async function commitToMain(files) {
+  await commit(root(), files);
+  await git(root(), 'push', 'origin', 'main');
+}
+
 export async function newJob(title, session = 's1', ...options) {
   const { job } = await factoryAs(session, 'new', '--title', title, '--kind', 'feature', ...options);
   await put(jobFile(job.id, 'request.md'), title);
@@ -81,6 +106,7 @@ export async function passSpec(id, session = 's1') {
 export async function build(id, files, session = 's1') {
   await commit(worktree(id), files);
   await put(jobFile(id, 'build.md'), '# Build\n');
+  await put(jobFile(id, 'pr.md'), 'feat: add it\n\nWhat it does.\n');
   await factoryAs(session, 'done', id, '--step', 'build');
 }
 
@@ -110,6 +136,17 @@ export async function readyJob(title, files, session = 's1') {
   return id;
 }
 
+export const FILES = Object.freeze({ 'src/b.mjs': 'const b = 1;\n' });
+/** The id of the job that `useTemplate(() => readyJob('Ready', FILES))` prepares. */
+export const READY = '001-ready';
+
+/** Leaves the prepared job with an open pull request that needs a review on GitHub. */
+export async function waitingJob() {
+  await setGithub({ mergeStateStatus: 'BLOCKED' });
+  await factory('merge', READY);
+  return READY;
+}
+
 const makeFolder = async (name) => realpath(await mkdtemp(join(tmpdir(), name)));
 
 /** A repository with the factory set up. Copying it is much faster than running git for each test. */
@@ -120,16 +157,36 @@ async function fillTemplate() {
   await git(root(), 'config', 'core.autocrlf', 'false');
   await commit(root(), { 'check.mjs': CHECK, 'src/a.mjs': 'const a = 1;\n' }, 'first');
   await factory('init');
-  await factory('configure', '--main', 'main', '--test', 'node check.mjs');
+  await exec('git', ['init', '--bare', '-b', 'main', at('docs/factory/remote.git')]);
+  await git(root(), 'remote', 'add', 'origin', './docs/factory/remote.git');
+  await git(root(), 'push', 'origin', 'main');
+  await put(at('docs/factory/gh.json'), JSON.stringify(GITHUB));
+  await factory('configure', '--main', 'main', '--test', 'node check.mjs', '--pull-requests', 'yes');
+  const project = JSON.parse(await read(at('docs/factory/project.json')));
+  const checks = { graceSeconds: 0, settleSeconds: 0, pollSeconds: 0.01, timeoutMinutes: 0.1 };
+  await put(at('docs/factory/project.json'), JSON.stringify({ ...project, checks }));
 }
 
 const remove = (path) => rm(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 
-/** Call once per file, before the tests. */
-export function useTemplate() {
+/** Worktrees and the repository refer to each other by full path, which a copy has to correct. */
+async function repairWorktrees() {
+  const folders = await readdir(at('.worktrees'), { withFileTypes: true });
+  const copied = folders.filter((entry) => entry.isDirectory()).map(({ name }) => worktree(name));
+  if (copied.length) await git(root(), 'worktree', 'repair', ...copied);
+}
+
+/**
+ * Call once per file, before the tests.
+ * @param {() => Promise<unknown>} [prepare] adds what every test of the file starts from
+ */
+export function useTemplate(prepare = async () => {}) {
   before(async () => {
     template = await makeFolder('forgekit template-');
-    await projects.run(template, fillTemplate);
+    await projects.run(template, async () => {
+      await fillTemplate();
+      await prepare();
+    });
   });
   after(() => remove(template));
 }
@@ -140,7 +197,10 @@ export function projectTest(name, body) {
     const project = await makeFolder('forgekit factory-');
     try {
       await cp(template, project, { recursive: true });
-      await projects.run(project, body);
+      await projects.run(project, async () => {
+        await repairWorktrees();
+        await body();
+      });
     } finally {
       await remove(project);
     }

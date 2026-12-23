@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+## [0.1.0-beta.8] - 2026-12-24
+
+### Changed
+
+- `/forgekit:factory` merges every job through a pull request on GitHub, no longer directly into your local main branch.
+  It pushes the job branch, opens the pull request, waits for its checks and merges it. Failed checks go back to the
+  builder. If GitHub requires a review first, the job waits in the new stage `Pull request`.
+- The factory now needs a GitHub repository and a signed-in `gh`. **Run `/forgekit:factory init` again in existing
+  projects:** it asks once whether the factory may push, open and merge pull requests. Until then, approved jobs stop.
+- Factory jobs start from the main branch on GitHub, and your checkout is never changed. Push your own commits first,
+  and pull to get what was merged.
+- Reworking a job that has a pull request uses a new branch. The earlier pull request stays open for you to close.
+
 ## [0.1.0-beta.7] - 2026-12-23
 
 ### Added

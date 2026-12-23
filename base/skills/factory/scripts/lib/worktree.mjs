@@ -3,7 +3,9 @@ import { dirname, join, relative } from 'node:path';
 import { findJob, readBoard, updateJob } from './board.mjs';
 import { FactoryError } from './errors.mjs';
 import { commitOf, git, gitList, tryGit } from './git.mjs';
+import { baseRefOf, fetchBase } from './remote.mjs';
 import { runProjectCommand } from './shell.mjs';
+import { oneLine } from './status.mjs';
 
 const INCLUDE_FILE = '.worktreeinclude';
 
@@ -36,7 +38,25 @@ async function copyIncludedFiles(root, worktree) {
   }
 }
 
-async function addWorktree({ paths, project }, job) {
+/** Removes a finished job's worktree, unless it has uncommitted files. Returns what to tell the person. */
+export async function removeWorktree(paths, id) {
+  const path = paths.worktree(id);
+  if (!(await isFolder(path))) return 'The worktree was already gone.';
+  if ((await uncommittedFiles(path)).length) return `The worktree has uncommitted files and is kept: ${path}`;
+  const { code, stderr } = await tryGit(paths.root, ['worktree', 'remove', path]);
+  return code === 0 ? 'Worktree removed.' : `The worktree could not be removed (${oneLine(stderr)}): ${path}`;
+}
+
+/** Warns about commits that a job does not contain because they are only on this machine. */
+async function describeUnpushed({ paths, project }, base) {
+  if (base === project.main || !(await commitOf(paths.root, project.main))) return [];
+  const count = Number(await git(paths.root, ['rev-list', '--count', `${base}..${project.main}`]));
+  return count ? [`This job does not contain ${count} commits of local ${project.main} that are not in ${base}.`] : [];
+}
+
+/** @returns {Promise<string[]>} notes for the timeline */
+async function addWorktree(context, job) {
+  const { paths, project } = context;
   const path = paths.worktree(job.id);
   if (await isFolder(path)) {
     throw new FactoryError(`${path} exists but is not the worktree of ${job.branch}. Move it away.`);
@@ -44,13 +64,19 @@ async function addWorktree({ paths, project }, job) {
   await git(paths.root, ['worktree', 'prune']);
   if (await commitOf(paths.root, job.branch)) {
     await git(paths.root, ['worktree', 'add', path, job.branch]);
-    return 'Worktree recreated from the job branch.';
+    return ['Worktree recreated from the job branch.'];
   }
-  if (!(await commitOf(paths.root, project.main))) {
+  const problem = await fetchBase(context);
+  const base = await baseRefOf(context);
+  if (!(await commitOf(paths.root, base))) {
     throw new FactoryError(`The main branch "${project.main}" has no commit yet. Make a first commit.`);
   }
-  await git(paths.root, ['worktree', 'add', '-b', job.branch, path, project.main]);
-  return `Worktree created on ${job.branch} from ${project.main}.`;
+  await git(paths.root, ['worktree', 'add', '--no-track', '-b', job.branch, path, base]);
+  return [
+    `Worktree created on ${job.branch} from ${base}.`,
+    ...(problem ? [`${base} may be out of date: ${problem}.`] : []),
+    ...(await describeUnpushed(context, base)),
+  ];
 }
 
 async function prepare({ paths, project }, job) {
@@ -70,17 +96,17 @@ async function prepare({ paths, project }, job) {
  * and records whether its tests passed before the change.
  */
 export async function ensureWorktree(context, id) {
-  const { paths, project } = context;
+  const { paths } = context;
   const job = findJob(await readBoard(paths), id);
   await updateJob(context, id, () => []);
   const isReady = await isWorktreeOn(paths.worktree(id), job.branch);
-  const note = isReady ? 'Worktree reused.' : await addWorktree(context, job);
-  const base = await git(paths.root, ['merge-base', project.main, job.branch]);
+  const notes = isReady ? ['Worktree reused.'] : await addWorktree(context, job);
+  const base = await git(paths.root, ['merge-base', await baseRefOf(context), job.branch]);
   const baseline = await prepare(context, job);
   const result = baseline && `Tests ${baseline.code === 0 ? 'pass' : 'already fail'} before the change.`;
   await updateJob(context, id, (current) => {
     Object.assign(current, { base, baseline });
-    return [note, ...(result && !job.baseline ? [result] : [])];
+    return [...notes, ...(result && !job.baseline ? [result] : [])];
   });
-  return { worktree: paths.worktree(id), branch: job.branch, base, baseline };
+  return { worktree: paths.worktree(id), branch: job.branch, base, baseline, notes };
 }

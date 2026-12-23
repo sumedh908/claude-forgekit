@@ -12,7 +12,9 @@ const MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
  */
 export function tryGit(cwd, args, { input } = {}) {
   return new Promise((resolve, reject) => {
-    const options = { cwd, maxBuffer: MAX_OUTPUT_BYTES, windowsHide: true };
+    // Nobody can answer a question about credentials, so git fails instead of asking
+    const env = { ...process.env, GIT_TERMINAL_PROMPT: '0' };
+    const options = { cwd, env, maxBuffer: MAX_OUTPUT_BYTES, windowsHide: true };
     const child = execFile('git', args, options, (error, stdout, stderr) => {
       if (error && typeof error.code !== 'number') {
         reject(new Error(`Could not run git ${args[0]}: ${error.message}`, { cause: error }));

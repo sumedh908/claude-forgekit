@@ -9,6 +9,7 @@ const STAGE_TEXT = Object.freeze({
   build: 'Building the change',
   review: 'Being reviewed',
   approval: 'In final approval and merge',
+  'pull-request': 'Pull request open',
   'needs-human': 'Stopped, waiting for a person',
   merged: 'Done',
 });
@@ -19,7 +20,7 @@ const NEXT_TEXT = Object.freeze({
   build: 'The builder works on the job branch.',
   review: 'The reviewers report on the change.',
   approval: 'The final approver checks the change against the spec.',
-  merge: 'The branch is tested with the latest main branch and merged locally.',
+  merge: 'The branch is tested with the latest main branch and merged through a pull request.',
   queue: 'The jobs in the spec are added to the queue.',
 });
 
@@ -34,6 +35,14 @@ function nextText(job) {
       '',
       `- \`/forgekit:factory approve ${job.id}\` accepts and continues from here`,
       `- \`/forgekit:factory rework ${job.id} <note>\` starts again from the main branch`,
+    ].join('\n');
+  }
+  if (job.stage === 'pull-request' && job.status === 'waiting') {
+    return [
+      'The pull request waits for a person:',
+      '',
+      '- Merge it on GitHub. The factory notices that when it runs next.',
+      `- Or do what it still needs, then \`/forgekit:factory run ${job.id}\` merges it`,
     ].join('\n');
   }
   if (job.stage === 'queued') {
@@ -59,6 +68,7 @@ function render(job, timeline) {
     `- **Stage:** ${STAGE_TEXT[job.stage]}`,
     ...(job.reason ? [`- **Why it stopped:** ${oneLine(job.reason)}`] : []),
     `- **Branch:** ${job.branch}`,
+    ...(job.pr ? [`- **Pull request:** ${job.pr.url}`] : []),
     `- **Owning session:** ${job.owner || 'none'}`,
     `- **Last update:** ${job.updated}`,
     '',
