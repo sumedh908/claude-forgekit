@@ -414,7 +414,7 @@
     },
     "hook:security-scan": {
       "path": "hooks/security-scan.mjs",
-      "description": "Warns about secrets and unsafe code patterns in edits",
+      "description": "Blocks new hardcoded secrets and warns about unsafe code patterns",
       "register": {
         "event": "PreToolUse",
         "matcher": "Write|Edit",
