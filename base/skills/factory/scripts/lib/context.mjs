@@ -6,8 +6,16 @@ import { tryGit } from './git.mjs';
 /** Review rounds, retries of a failed step, and merges that go back to the builder. */
 export const DEFAULT_LIMITS = Object.freeze({ rounds: 2, retries: 2, merges: 2 });
 
-/** How long a pull request waits for its checks. The grace time is for checks that have not started yet. */
-export const DEFAULT_CHECKS = Object.freeze({ graceSeconds: 60, pollSeconds: 15, timeoutMinutes: 30 });
+/**
+ * How long a pull request waits for its checks: `graceSeconds` for the first one to appear, and `settleSeconds`
+ * for others to appear next to it.
+ */
+export const DEFAULT_CHECKS = Object.freeze({
+  graceSeconds: 60,
+  settleSeconds: 20,
+  pollSeconds: 10,
+  timeoutMinutes: 30,
+});
 export const DEFAULT_REMOTE = 'origin';
 
 /** Every path the factory uses in a project. */

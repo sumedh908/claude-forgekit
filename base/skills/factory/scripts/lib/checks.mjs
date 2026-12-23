@@ -46,6 +46,18 @@ export function judge(view, sha) {
 }
 
 /**
+ * Whether more checks may still appear, so that the result is not final yet. Otherwise a pull request could be
+ * merged before its first check has started.
+ * @param {{outcome: string}} result from `judge`
+ * @param {{elapsedMs: number, hasChecks: boolean}} state
+ * @param {{graceSeconds: number, settleSeconds: number}} times
+ */
+export function isTooEarly({ outcome }, { elapsedMs, hasChecks }, { graceSeconds, settleSeconds }) {
+  if (['merged', 'closed', 'failed'].includes(outcome)) return false;
+  return elapsedMs < (hasChecks ? settleSeconds : graceSeconds) * 1000;
+}
+
+/**
  * Waits until the checks of a pull request are over.
  * @param {{paths: object, project: object}} context
  * @param {{number: number}} pr
@@ -54,21 +66,23 @@ export function judge(view, sha) {
  *   it is `failed` when a check has failed, otherwise `held`
  */
 export async function waitForChecks({ paths, project }, pr, sha) {
-  const { graceSeconds, pollSeconds, timeoutMinutes } = project.checks;
+  const { pollSeconds, timeoutMinutes } = project.checks;
   const start = Date.now();
   for (;;) {
     let result;
+    let hasChecks = false;
     try {
-      result = judge(await viewPullRequest(paths.root, project.pullRequests.repository, pr.number), sha);
+      const view = await viewPullRequest(paths.root, project.pullRequests.repository, pr.number);
+      hasChecks = Boolean(view.statusCheckRollup?.length);
+      result = judge(view, sha);
     } catch (error) {
       if (!(error instanceof FactoryError)) throw error;
       result = { outcome: 'pending', reason: error.message }; // a short network problem must not end the wait
     }
-    const elapsed = Date.now() - start;
-    // A new pull request briefly has no checks, or only some of them
-    const isEarly = elapsed < graceSeconds * 1000 && !['merged', 'closed', 'failed'].includes(result.outcome);
+    const elapsedMs = Date.now() - start;
+    const isEarly = isTooEarly(result, { elapsedMs, hasChecks }, project.checks);
     if (result.outcome !== 'pending' && !isEarly) return result;
-    if (elapsed >= timeoutMinutes * 60_000) {
+    if (elapsedMs >= timeoutMinutes * 60_000) {
       return result.failed?.length ? { ...result, outcome: 'failed' } : { ...result, outcome: 'held' };
     }
     await sleep(pollSeconds * 1000);

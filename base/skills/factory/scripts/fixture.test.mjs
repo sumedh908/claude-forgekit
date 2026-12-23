@@ -163,7 +163,7 @@ async function fillTemplate() {
   await put(at('docs/factory/gh.json'), JSON.stringify(GITHUB));
   await factory('configure', '--main', 'main', '--test', 'node check.mjs', '--pull-requests', 'yes');
   const project = JSON.parse(await read(at('docs/factory/project.json')));
-  const checks = { graceSeconds: 0, pollSeconds: 0.01, timeoutMinutes: 0.1 };
+  const checks = { graceSeconds: 0, settleSeconds: 0, pollSeconds: 0.01, timeoutMinutes: 0.1 };
   await put(at('docs/factory/project.json'), JSON.stringify({ ...project, checks }));
 }
 
