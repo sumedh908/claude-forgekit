@@ -180,6 +180,7 @@ Other common tasks:
 | Get an overview of a codebase | `/codebase-onboarding`           |
 | Review database changes       | `/db-review`                     |
 | Check dependencies            | `/dependency-audit`              |
+| Assess security before release | `/security-assessment`          |
 | See token use                 | `/token-usage`                   |
 
 Some skills need extra tools. `jira-story-to-tasks`, for example, uses the Atlassian and Figma MCP servers for Jira stories and Figma prototypes.
