@@ -162,6 +162,9 @@
         "command:project-wiki"
       ]
     },
+    "skill:security-assessment": {
+      "path": "skills/security-assessment"
+    },
     "skill:task-planner": {
       "path": "skills/task-planner",
       "requires": [

@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.1.0-beta.7] - 2026-12-23
+
+### Added
+
+- `/forgekit:security-assessment [quick|standard|deep] [path or diff range]`: an evidence-based security assessment
+  with a threat model, verified findings, control statuses and a release recommendation. It changes no code. The report
+  goes to `docs/reviews/`, and the data used to compare runs to `security-reports/<date>/`.
+
 ## [0.1.0-beta.6] - 2026-12-23
 
 ### Changed
