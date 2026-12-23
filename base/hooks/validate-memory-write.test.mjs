@@ -24,7 +24,9 @@ describe('validate-memory-write', () => {
   const cases = [
     ['a reviewer writes its report', 'db-schema-reviewer', `${JOB}/round-1/review-db-schema.md`, ALLOWED],
     ['a plugin reviewer writes its report', 'kit:security-code-reviewer', `${JOB}/round-2/review-security.md`, ALLOWED],
-    ['the architect writes the spec', 'architect', `${JOB}/spec.md`, ALLOWED],
+    ['the spec writer writes the spec', 'spec-writer', `${JOB}/spec.md`, ALLOWED],
+    ['the spec writer writes a decision', 'spec-writer', `${JOB}/spec-decision.md`, BLOCKED],
+    ['the architect writes the spec', 'architect', `${JOB}/spec.md`, BLOCKED],
     ['the architect writes the spec decision', 'architect', `${JOB}/spec-decision.md`, ALLOWED],
     ['the architect writes the final decision', 'architect', `${JOB}/decision.md`, ALLOWED],
     ['an agent writes its memory', 'architect', '.claude/agent-memory/architect/a.md', ALLOWED],
@@ -64,7 +66,7 @@ describe('validate-memory-write', () => {
   });
 
   it('blocks job files when the project root is unknown', () => {
-    const result = runGuard(inProject(`${JOB}/spec.md`), 'architect', { projectDir: null });
+    const result = runGuard(inProject(`${JOB}/spec.md`), 'spec-writer', { projectDir: null });
 
     assert.equal(result.status, BLOCKED);
   });

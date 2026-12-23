@@ -11,6 +11,7 @@ const MAX_SLUG_LENGTH = 40;
 const ID_DIGITS = 3;
 const OPEN_ITEM = /^\s*[-*] \[ \] (.+)$/;
 const JOB_HEADING = /^### (J\d+): (.+)$/;
+const JOB_SECTION = /^## Jobs\s*$/m;
 const BLOCKED_BY = /^\**Blocked by\**:\**\s*(.*)$/im;
 
 function slugOf(title) {
@@ -26,7 +27,7 @@ async function nextNumber(paths, board) {
   return Math.max(0, ...names.map((name) => Number.parseInt(name, 10) || 0)) + 1;
 }
 
-async function addJob(paths, board, { title, kind, signoff = false, after = [], backlogItem = null }) {
+async function addJob(paths, board, { title, kind, signoff = false, after = [], backlogItem = null, parent = null }) {
   const id = `${String(await nextNumber(paths, board)).padStart(ID_DIGITS, '0')}-${slugOf(title)}`;
   const job = {
     id,
@@ -58,6 +59,8 @@ async function addJob(paths, board, { title, kind, signoff = false, after = [], 
     needsFullReview: false,
     attempts: { steps: {}, rounds: 0, merges: 0, reworks: 0 },
     backlogItem,
+    parent,
+    isSplit: false,
   };
   board.jobs.push(job);
   await mkdir(paths.job(id), { recursive: true });
@@ -108,8 +111,11 @@ async function findBacklogItem(paths, board) {
   return lines.map((line) => line.match(OPEN_ITEM)?.[1].trim()).find((item) => item && !taken.has(item));
 }
 
-/** Starts the next queued job, or the next backlog item, for this session. Two sessions never get the same one. */
-export async function startNext({ paths, session }, { signoff } = {}) {
+/**
+ * Starts the next queued job, or the next backlog item, for this session. Two sessions never get the same one.
+ * With `queued`, the backlog is left alone.
+ */
+export async function startNext({ paths, session }, { signoff, queued } = {}) {
   return updateBoard(paths, async (board) => {
     const ready = findReady(board);
     if (ready) {
@@ -118,7 +124,7 @@ export async function startNext({ paths, session }, { signoff } = {}) {
       await record(paths, ready, 'Taken from the queue.');
       return describeJob(paths, ready);
     }
-    const item = await findBacklogItem(paths, board);
+    const item = queued ? undefined : await findBacklogItem(paths, board);
     if (item) {
       const job = await addJob(paths, board, { title: item, kind: 'feature', signoff, backlogItem: item });
       await writeFile(join(paths.job(job.id), 'request.md'), `${item}\n`);
@@ -162,38 +168,56 @@ export function parseJobList(spec) {
   return jobs;
 }
 
-/** Turns the approved job list of a product into queued jobs and finishes the planning job. */
+export const hasJobList = (spec) => JOB_SECTION.test(spec);
+
+/**
+ * Checks the job list of a new spec, so that a list the factory cannot queue goes back to its writer.
+ * @throws {FactoryError} when a job that must be built as one has a list, or the list cannot be read
+ */
+export function assertJobList(job, spec) {
+  if (!hasJobList(spec)) return;
+  if (job.kind === 'bug' || job.parent) {
+    const what = job.parent ? 'A queued job' : 'A bug';
+    throw new FactoryError(`${what} is built as one job. Remove the "## Jobs" section from spec.md.`);
+  }
+  parseJobList(spec);
+}
+
+/** Turns the approved job list of a spec into queued jobs and finishes the planning job. */
 export async function queueJobs({ paths, session }, id) {
   const items = parseJobList((await readText(join(paths.job(id), 'spec.md'))) ?? '');
   return updateBoard(paths, async (board) => {
-    const product = findJob(board, id);
-    assertOwner(product, session);
-    if (product.kind !== 'product' || product.next !== 'queue') {
-      throw new FactoryError(`Job ${id} has no approved job list to queue.`);
-    }
+    const plan = findJob(board, id);
+    assertOwner(plan, session);
+    if (plan.next !== 'queue') throw new FactoryError(`Job ${id} has no approved job list to queue.`);
     const ids = new Map();
     for (const { key, title, body, after } of items) {
       const job = await addJob(paths, board, {
         title,
         kind: 'feature',
-        signoff: product.signoff,
+        signoff: plan.signoff,
         after: after.map((name) => ids.get(name)),
+        backlogItem: plan.backlogItem,
+        parent: id,
       });
       ids.set(key, job.id);
-      const request = `# ${title}\n\n${body}\n\nPart of the product in \`docs/factory/jobs/${id}/spec.md\`.\n`;
+      const whole = plan.kind === 'product' ? 'product' : 'feature';
+      const request = `# ${title}\n\n${body}\n\nPart of the ${whole} in \`docs/factory/jobs/${id}/spec.md\`.\n`;
       await writeFile(join(paths.job(job.id), 'request.md'), request);
       await record(paths, job, `Queued from the plan of ${id}.`);
     }
-    complete(product, 'queue');
-    await record(paths, product, `Queued ${items.length} jobs: ${[...ids.values()].join(', ')}.`);
+    complete(plan, 'queue');
+    await record(paths, plan, `Queued ${items.length} jobs: ${[...ids.values()].join(', ')}.`);
     return { queued: [...ids.values()] };
   });
 }
 
-/** Ticks the backlog line that a merged job came from. */
-export async function tickBacklog({ paths }, item) {
+/** Ticks the backlog line that a merging job came from, once no other job of that line is unmerged. */
+export async function tickBacklog({ paths }, { id, backlogItem: item }) {
   const text = await readText(paths.backlog);
   if (!item || text === null) return;
+  const { jobs } = await readBoard(paths);
+  if (jobs.some((job) => job.id !== id && job.backlogItem === item && job.stage !== 'merged')) return;
   let isTicked = false;
   const lines = text.split('\n').map((line) => {
     if (isTicked || line.match(OPEN_ITEM)?.[1].trim() !== item) return line;

@@ -14,7 +14,7 @@ export async function finishMerged(context, id) {
   const { paths } = context;
   const before = findJob(await readBoard(paths), id);
   const problem = await fetchBase(context); // the next job starts from what was just merged
-  await tickBacklog(context, before.backlogItem);
+  await tickBacklog(context, before);
   const cleanup = await removeWorktree(paths, id);
   const job = await updateBoard(paths, async (board) => {
     const current = findJob(board, id);

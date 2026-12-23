@@ -22,7 +22,7 @@ Arguments: `$ARGUMENTS`
 
 ```
 request
-  -> architect (spec) -> spec gate (a second architect, or the person with --signoff)
+  -> spec-writer (spec) -> spec gate (an architect, or the person with --signoff)
   -> builder (code-gen-agent) <---------------------------------+
   -> the reviewers this change needs, in parallel               |
   -> wait for all -- any CHANGES, rounds remain ----------------+
@@ -32,7 +32,7 @@ request
 
 | Step                      | Agent                             | Model  | Role file     |
 | ------------------------- | --------------------------------- | ------ | ------------- |
-| `spec`                    | `architect`                       | opus   | `spec.md`     |
+| `spec`                    | `spec-writer`                     | opus   | `spec.md`     |
 | `gate`, `approval`        | `architect`, always a new one     | opus   | `approver.md` |
 | `build`                   | `code-gen-agent`                  | opus   | `builder.md`  |
 | `review` by `security`    | `security-code-reviewer`          | opus   | `reviewer.md` |
@@ -60,10 +60,10 @@ request
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `init`                   | **Set up**, below                                                                                                                                                                           |
 | `run <job-id>`           | `F claim <job-id>`, then **Continue**. If it is running in another session, ask the person whether that session has stopped. Only on a yes, repeat with `--takeover`                        |
-| `next`                   | `F next`, then **Continue**. If `job` is null, say the queue is empty, or what the `waiting` jobs wait for, and list the `pullRequests` with their links                                                                                  |
+| `next`                   | `F next`, then **Continue**. If `job` is null, say the queue is empty, or what the `waiting` jobs wait for, and list the `pullRequests` with their links |
 | `approve <job-id> [note]`| `F approve <job-id> --note '<note>'`, then **Continue**                                                                                                                                     |
 | `rework <job-id> [note]` | `F rework <job-id> --note '<note>'`, then **Continue**                                                                                                                                      |
-| nothing, or a mistake    | `F list`. Show the jobs, their pull requests, what can be done with each, and this table's commands. Change nothing                                                                                              |
+| nothing, or a mistake    | `F list`. Show the jobs, their pull requests, what can be done with each, and this table's commands. Change nothing |
 | anything else            | It is a request: **New job**. Add `--signoff` to `F new` if it was given                                                                                                                    |
 
 If a word looks like a mistyped command or job id, treat it as a mistake, not as a request.
@@ -92,7 +92,7 @@ Do the step in `next` until the job is `merged` or `needs-human`, or `F merge` a
 
 ### spec
 
-Spawn `architect` with `KIND`. For a product add `SLICE_RULES: ${CLAUDE_SKILL_DIR}/../shared/vertical-slices.md`. Then `F done <id> --step spec`.
+Spawn `spec-writer` with `KIND` and, except for a bug, `SLICE_RULES: ${CLAUDE_SKILL_DIR}/../shared/vertical-slices.md`. Then `F done <id> --step spec`.
 
 ### gate
 
@@ -129,7 +129,20 @@ Spawn a **new** `architect` with `GATE: final`, `WORK_DIR`, `BASE_REF`, `TEST_CO
 
 ### queue
 
-Only for a product: `F queue <id>`, then see [product.md](product.md).
+For a product, or a feature that the spec splits into jobs: `F queue <id>`. The plan job is then done, and its jobs are queued in their order.
+
+For a product, read [product.md](product.md) too. Then do **Several jobs** with the queued ids.
+
+### Several jobs
+
+Jobs that do not block each other run at the same time, each in its own worktree. Every `F` command names its job.
+
+1. **Fill.** While fewer than 3 jobs are running, run `F next --queued`. It starts one job whose blockers are merged. Stop when `job` is null. Run only 1 at a time if the project's tests share a database, a port or other state.
+2. **Advance.** Do the `next` step of each running job as in **Continue**, with agents in the background. Act on whichever finishes first, and do not wait for the others. The reviewers of one job still go out in one message.
+3. Run `F worktree` for one job at a time. `F merge` waits its turn by itself.
+4. When a job is `merged` or `needs-human`, or waits at its pull request, **Fill** again.
+
+End when nothing is running and `F next --queued` returns no job. Report the jobs that are not merged and what each waits for.
 
 ## Needs human
 

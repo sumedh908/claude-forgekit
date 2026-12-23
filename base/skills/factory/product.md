@@ -19,9 +19,9 @@ For a job of kind `product`. The person answers questions once, before the loop 
 
 ## Build
 
-Run the jobs one after another in this session: `F next`, then **Continue** in `SKILL.md`, until `F next` returns no job.
+Run the jobs as in **Several jobs** in `SKILL.md`. The first job runs alone, because every other job is blocked by it.
 
-- A job that becomes `needs-human` does not end the run. `F next` returns the jobs that do not depend on it.
+- A job that becomes `needs-human` does not end the run. `F next --queued` returns the jobs that do not depend on it.
 - A job whose pull request waits for a person does not end the run either. The jobs that depend on it start after it is merged.
 - When only jobs that wait for such jobs are left, stop and tell the person which decision or pull request they are waiting for. `/forgekit:factory next` continues.
 - At the end, say what works, how to start the product, and which jobs are not merged.

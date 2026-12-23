@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-## [0.1.0-beta.6] - 2026-12-23
+## [0.1.0-beta.7] - 2026-12-23
 
 ### Changed
 
@@ -14,6 +14,16 @@
 - Factory jobs start from the main branch on GitHub, and your checkout is never changed. Push your own commits first,
   and pull to get what was merged.
 - Reworking a job that has a pull request uses a new branch. The earlier pull request stays open for you to close.
+
+## [0.1.0-beta.6] - 2026-12-23
+
+### Changed
+
+- In the factory, a new `spec-writer` agent writes the spec. The `architect` still checks the spec and approves the merge.
+- The factory splits a large feature into several jobs with their order, as it already did for a product. A bug is
+  always one job. The backlog line of a split feature is ticked when all its jobs are merged.
+- After it splits work into jobs, the factory runs up to 3 jobs that do not depend on each other at the same time,
+  in one session. Before, it ran them one after another.
 
 ## [0.1.0-beta.5] - 2026-12-23
 

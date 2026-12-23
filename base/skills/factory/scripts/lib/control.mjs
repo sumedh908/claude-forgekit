@@ -4,6 +4,7 @@ import { assertOwner, findJob, readBoard, record, updateBoard, updateJob } from 
 import { FactoryError } from './errors.mjs';
 import { firstLine, hasContent, readText, writeAtomic } from './files.mjs';
 import { commitOf, git, isAncestor } from './git.mjs';
+import { assertJobList, hasJobList } from './jobs.mjs';
 import { baseRefOf } from './remote.mjs';
 import { oneLine } from './status.mjs';
 import {
@@ -97,6 +98,12 @@ async function readReason(path) {
   return lines.find((line) => !line.startsWith('#')) ?? 'The approver gave no reason.';
 }
 
+const readSpec = async ({ paths }, job) => (await readText(join(paths.job(job.id), 'spec.md'))) ?? '';
+
+/** Whether approving this step turns a feature into a plan, because its spec lists jobs. */
+const isSplitBy = async (context, job, step) =>
+  step === 'gate' && job.kind === 'feature' && !job.parent && hasJobList(await readSpec(context, job));
+
 async function finishDecision(context, job, step) {
   const path = join(context.paths.job(job.id), DECISION_FILES[step]);
   const verdict = await firstLine(path);
@@ -111,8 +118,9 @@ async function finishDecision(context, job, step) {
     };
   }
   const approvedSha = step === 'approval' ? await commitOf(context.paths.root, job.branch) : job.approvedSha;
+  const isSplit = await isSplitBy(context, job, step);
   return (current) => {
-    current.approvedSha = approvedSha;
+    Object.assign(current, { approvedSha, isSplit: current.isSplit || isSplit });
     complete(current, step);
     return `${step === 'gate' ? 'Spec' : 'Change'} approved: ${reason}`;
   };
@@ -172,6 +180,7 @@ export async function finishStep(context, id, step) {
   else if (step === 'spec' || step === 'build') {
     const problem = await missingEvidence(context, job, step);
     if (problem) throw new FactoryError(`The ${step} step is not finished: ${problem}.`);
+    if (step === 'spec') assertJobList(job, await readSpec(context, job));
     change = step === 'spec' ? finishSpec : await finishBuild(context, job);
   } else throw new FactoryError(`The ${step} step has its own command.`);
   return describe(context.paths, await updateJob(context, id, change));
@@ -216,6 +225,7 @@ async function applyApproval(context, job, note) {
   if (['escalated', 'signoff'].includes(cause)) {
     await writeApproval(join(paths.job(job.id), DECISION_FILES[step]), note);
     if (step === 'approval') job.approvedSha = await commitOf(paths.root, job.branch);
+    job.isSplit ||= await isSplitBy(context, job, step);
     complete(job, step);
     return;
   }
@@ -290,6 +300,7 @@ function reset(job, attempt) {
     skipReasons: {},
     passedRound: {},
     completed: [],
+    isSplit: false,
     base: null,
     approvedSha: null,
     baseline: null,
