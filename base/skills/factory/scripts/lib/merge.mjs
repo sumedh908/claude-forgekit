@@ -19,6 +19,7 @@ import { withLock } from './lock.mjs';
 import { closedReason, finishMerged } from './pull-requests.mjs';
 import { baseRefOf, fetchBase } from './remote.mjs';
 import { assessRisk } from './risk.mjs';
+import { pushState } from './share.mjs';
 import { runProjectCommand } from './shell.mjs';
 import { oneLine } from './status.mjs';
 import { goTo, missingEvidence, stop, waitForPerson } from './steps.mjs';
@@ -252,6 +253,7 @@ async function publish(context, id) {
       Object.assign(current, { pr, stage: 'pull-request' });
       return note;
     });
+    await pushState(context); // waiting for the checks can take long
     return null;
   } catch (error) {
     if (error instanceof FactoryError) return `The pull request could not be opened or updated: ${error.message}`;

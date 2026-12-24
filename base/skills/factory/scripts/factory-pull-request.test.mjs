@@ -175,7 +175,7 @@ describe('a pull request that is not possible', CONCURRENT, () => {
     const merged = await factory('merge', id);
 
     assert.equal(stopped.outcome, 'needs-human');
-    assert.deepStrictEqual(offered, { repository: pullRequests.repository, problem: null, isAllowed: false });
+    assert.deepStrictEqual(offered, { repository: pullRequests.repository, problem: null, isAllowed: false, isPublic: false });
     assert.equal(merged.outcome, 'merged');
     assert.equal((await github()).prs[0].title, 'Ready');
   });

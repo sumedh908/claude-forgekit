@@ -24,10 +24,13 @@ export function findJob(board, id) {
   throw new FactoryError(`There is no job "${id}". Jobs: ${known}.`);
 }
 
+/** @returns {string} the session of a job, and who runs it when that is known */
+export const describeOwner = ({ owner, ownerName }) => `session ${owner}${ownerName ? ` of ${ownerName}` : ''}`;
+
 /** @throws {FactoryError} when another session owns the job */
 export function assertOwner(job, session) {
   if (job.owner === session) return;
-  const owner = job.owner ? `session ${job.owner}` : 'no session';
+  const owner = job.owner ? describeOwner(job) : 'no session';
   throw new FactoryError(`Job ${job.id} belongs to ${owner}. Run "claim ${job.id}" first.`);
 }
 
@@ -57,14 +60,15 @@ export async function record(paths, job, notes) {
  * Changes one job that this session owns.
  * @param {{paths: object, session: string}} context
  * @param {string} id
- * @param {(job: object) => string|string[]} change edits the job and returns what to note in the timeline
+ * @param {(job: object, board: object) => string|string[]|Promise<string|string[]>} change edits the job and returns
+ *   what to note in the timeline
  * @returns {Promise<object>} the changed job
  */
 export function updateJob({ paths, session }, id, change) {
   return updateBoard(paths, async (board) => {
     const job = findJob(board, id);
     assertOwner(job, session);
-    await record(paths, job, change(job));
+    await record(paths, job, await change(job, board));
     return job;
   });
 }

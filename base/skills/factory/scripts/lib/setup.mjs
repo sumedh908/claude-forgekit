@@ -1,11 +1,23 @@
 import { mkdir, realpath } from 'node:fs/promises';
 import { join, relative } from 'node:path';
-import { AUTO_MERGE, DEFAULT_LIMITS, DEFAULT_REMOTE, ISOLATION, findRoot, pathsOf } from './context.mjs';
+import {
+  AUTO_MERGE,
+  DEFAULT_LIMITS,
+  DEFAULT_PARALLEL,
+  DEFAULT_REMOTE,
+  ISOLATION,
+  MAX_PARALLEL,
+  findRoot,
+  isParallelMax,
+  pathsOf,
+  withDefaults,
+} from './context.mjs';
 import { FactoryError } from './errors.mjs';
 import { readText, writeAtomic, writeIfMissing } from './files.mjs';
 import { tryGit } from './git.mjs';
 import { checkRepository } from './github.mjs';
 import { addContainer } from './isolation.mjs';
+import { assertCanShare, describeSharing } from './share.mjs';
 
 const IGNORE_ALL = '# Local state of the software factory. This file also ignores itself.\n*\n';
 const BACKLOG = `# Factory backlog
@@ -91,17 +103,25 @@ export async function initialize(cwd, { projectDir }) {
   const project = text && JSON.parse(text);
   const detected = project ? undefined : await detectProject(paths.root);
   const { main } = project ?? detected;
-  const { repository, problem } = main
+  const { repository, problem, isPublic = null } = main
     ? await checkRepository(paths.root, { remote: project?.remote ?? DEFAULT_REMOTE, main })
     : { repository: null, problem: 'The main branch is not known yet.' };
   const agreed = project?.pullRequests;
   const isAllowed = Boolean(agreed?.allowed && agreed.repository === repository);
-  return { root: paths.root, created, project, detected, pullRequests: { repository, problem, isAllowed } };
+  const share = await describeSharing({ paths, project: withDefaults(project ?? {}) });
+  const pullRequests = { repository, problem, isAllowed, isPublic };
+  return { root: paths.root, created, project, detected, pullRequests, share };
 }
 
 function oneOf(option, answer, allowed) {
   if (!allowed.includes(answer)) throw new FactoryError(`Use --${option} ${allowed.join('|')}`);
   return answer;
+}
+
+function readParallel(current, answer) {
+  const max = Number(answer);
+  if (!isParallelMax(max)) throw new FactoryError(`Use --parallel with a number from 1 to ${MAX_PARALLEL}`);
+  return { ...DEFAULT_PARALLEL, ...current, max };
 }
 
 /** The person's answer about pull requests. It holds only for the repository that they were shown. */
@@ -113,15 +133,22 @@ async function readConsent(paths, project, answer) {
   return { allowed: true, repository };
 }
 
+/** The person's answer about sharing the state. It holds only for the remote that they were shown. */
+async function readShare(paths, project, answer) {
+  if (oneOf('share', answer, ['yes', 'no']) === 'no') return { allowed: false };
+  return { allowed: true, address: await assertCanShare({ paths, project: withDefaults(project) }) };
+}
+
 /**
  * Saves what the person confirmed. An option that is not given keeps its value; '' clears a command.
  * @param {string} cwd
  * @param {{main?: string, setup?: string, test?: string, start?: string, remote?: string, 'pull-requests'?: 'yes'|'no',
- *   'auto-merge'?: 'low-risk'|'never', isolation?: 'none'|'container'}} options
+ *   'auto-merge'?: 'low-risk'|'never', isolation?: 'none'|'container', parallel?: string,
+ *   share?: 'yes'|'no'}} options
  * @throws {FactoryError} when pull requests are allowed but not possible, or an answer is not one of these
  */
 export async function configure(cwd, { main, setup, test, start, remote, ...answers }) {
-  const { 'pull-requests': pullRequests, 'auto-merge': autoMerge, isolation } = answers;
+  const { 'pull-requests': pullRequests, 'auto-merge': autoMerge, isolation, parallel, share } = answers;
   const paths = pathsOf(await findRoot(cwd));
   if ((await readText(paths.board)) === null) throw new FactoryError('Run "/forgekit:factory init" first.');
   const text = await readText(paths.project);
@@ -134,7 +161,9 @@ export async function configure(cwd, { main, setup, test, start, remote, ...answ
   project.remote = remote || project.remote || DEFAULT_REMOTE;
   if (autoMerge !== undefined) project.autoMerge = oneOf('auto-merge', autoMerge, AUTO_MERGE);
   if (isolation !== undefined) project.isolation = oneOf('isolation', isolation, ISOLATION);
+  if (parallel !== undefined) project.parallel = readParallel(project.parallel, parallel);
   if (pullRequests !== undefined) project.pullRequests = await readConsent(paths, project, pullRequests);
+  if (share !== undefined) project.share = await readShare(paths, project, share);
   await writeAtomic(paths.project, `${JSON.stringify(project, null, 2)}\n`);
   return isolation === 'container' ? { project, devcontainer: await addContainer(paths.root) } : { project };
 }

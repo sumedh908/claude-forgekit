@@ -16,6 +16,7 @@ import {
   projectTest,
   put,
   read,
+  specFor,
   report,
   useTemplate,
 } from './fixture.test.mjs';
@@ -24,6 +25,7 @@ const ID = '001-job';
 
 useTemplate(() => newJob('Job'));
 
+const SPEC = specFor('src/b.mjs');
 const REBUILD = 'REBUILD\n\nAC2 cannot be checked.\n';
 
 async function judgeSpec(spec, decision) {
@@ -55,24 +57,24 @@ async function answerRebuild(number) {
 
 describe('sent back by the spec gate', CONCURRENT, () => {
   projectTest('returns the spec to its writer with the reason', async () => {
-    const { next, stage, job } = await judgeSpec('# Spec', REBUILD);
+    const { next, stage, job } = await judgeSpec(SPEC, REBUILD);
 
     assert.deepStrictEqual([next, stage, job.fix.kind], ['spec', 'spec', 'spec']);
     assert.equal(await read(job.fix.detail), REBUILD);
   });
 
   projectTest('does not accept the same spec again', async () => {
-    await judgeSpec('# Spec', REBUILD);
-    await put(jobFile(ID, 'spec.md'), '# Spec\n');
+    await judgeSpec(SPEC, REBUILD);
+    await put(jobFile(ID, 'spec.md'), `${SPEC}\n`);
 
     await fails(factory('done', ID, '--step', 'spec'), /spec\.md is the same as before/);
   });
 
   projectTest('stops for the person after the last time, who can still accept the spec', async () => {
-    await judgeSpec('# Spec 1', REBUILD);
-    await judgeSpec('# Spec 2', REBUILD);
+    await judgeSpec(specFor('src/1.mjs'), REBUILD);
+    await judgeSpec(specFor('src/2.mjs'), REBUILD);
 
-    const { stage, reason } = await judgeSpec('# Spec 3', REBUILD);
+    const { stage, reason } = await judgeSpec(specFor('src/3.mjs'), REBUILD);
     const approved = await factory('approve', ID);
 
     assert.equal(stage, 'needs-human');

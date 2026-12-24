@@ -7,14 +7,15 @@ const MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
  * Runs git without a shell.
  * @param {string} cwd
  * @param {string[]} args
- * @param {{input?: string}} [options] text for stdin
+ * @param {{input?: string, env?: object, encoding?: string}} [options] text for stdin, more environment variables,
+ *   and `buffer` as encoding for output that is not only text
  * @returns {Promise<{code: number, stdout: string, stderr: string}>} a non-zero code is not an error
  */
-export function tryGit(cwd, args, { input } = {}) {
+export function tryGit(cwd, args, { input, env: extra, encoding = 'utf8' } = {}) {
   return new Promise((resolve, reject) => {
     // Nobody can answer a question about credentials, so git fails instead of asking
-    const env = { ...process.env, GIT_TERMINAL_PROMPT: '0' };
-    const options = { cwd, env, maxBuffer: MAX_OUTPUT_BYTES, windowsHide: true };
+    const env = { ...process.env, GIT_TERMINAL_PROMPT: '0', ...extra };
+    const options = { cwd, env, encoding, maxBuffer: MAX_OUTPUT_BYTES, windowsHide: true };
     const child = execFile('git', args, options, (error, stdout, stderr) => {
       if (error && typeof error.code !== 'number') {
         reject(new Error(`Could not run git ${args[0]}: ${error.message}`, { cause: error }));

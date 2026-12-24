@@ -3,7 +3,7 @@ import { dirname, join, relative } from 'node:path';
 import { findJob, readBoard, updateJob } from './board.mjs';
 import { FactoryError } from './errors.mjs';
 import { commitOf, git, gitList, tryGit } from './git.mjs';
-import { baseRefOf, fetchBase } from './remote.mjs';
+import { baseRefOf, fetchBase, fetchJobBranch } from './remote.mjs';
 import { runProjectCommand } from './shell.mjs';
 import { oneLine } from './status.mjs';
 
@@ -99,6 +99,7 @@ export async function ensureWorktree(context, id) {
   const { paths } = context;
   const job = findJob(await readBoard(paths), id);
   await updateJob(context, id, () => []);
+  await fetchJobBranch(context, job);
   const isReady = await isWorktreeOn(paths.worktree(id), job.branch);
   const notes = isReady ? ['Worktree reused.'] : await addWorktree(context, job);
   const base = await git(paths.root, ['merge-base', await baseRefOf(context), job.branch]);

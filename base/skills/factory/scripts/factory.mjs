@@ -1,21 +1,25 @@
 #!/usr/bin/env node
 // Keeps the state of the software factory: jobs, ids, locks, worktrees and merges.
 // It prints JSON. It never decides what to build or whether work is good.
-// Only `merge` pushes, and only after the person has allowed it with `configure --pull-requests yes`.
+// It pushes only after the person has allowed it: `merge` with `configure --pull-requests yes`, and the state and the
+// branches of unfinished jobs with `configure --share yes`.
 
 import { realpath } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { openContext } from './lib/context.mjs';
-import { addNote, approveJob, claimJob, failStep, finishStep, reworkJob, stopJob } from './lib/control.mjs';
+import { findJob, readBoard } from './lib/board.mjs';
+import { addNote, approveJob, claimJob, failStep, finishStep, handOff, reworkJob, stopJob } from './lib/control.mjs';
 import { FactoryError } from './lib/errors.mjs';
 import { assertIsolated } from './lib/isolation.mjs';
 import { createJob, listJobs, queueJobs, startNext } from './lib/jobs.mjs';
 import { mergeJob } from './lib/merge.mjs';
 import { syncPullRequests } from './lib/pull-requests.mjs';
 import { reportJobs } from './lib/report.mjs';
+import { describeProgress } from './lib/resume.mjs';
 import { collectVerdicts, showRound, showScope, startRound } from './lib/review.mjs';
 import { configure, initialize } from './lib/setup.mjs';
+import { inTurn, isSharing, newsOf, pullState, pushState } from './lib/share.mjs';
 import { setTeam } from './lib/team.mjs';
 import { ensureWorktree } from './lib/worktree.mjs';
 
@@ -30,12 +34,15 @@ const OPTIONS = Object.freeze({
   'pull-requests': { type: 'string' },
   'auto-merge': { type: 'string' },
   isolation: { type: 'string' },
+  parallel: { type: 'string' },
+  share: { type: 'string' },
   title: { type: 'string' },
   kind: { type: 'string' },
   request: { type: 'string' },
   signoff: { type: 'boolean' },
   queued: { type: 'boolean' },
   takeover: { type: 'boolean' },
+  now: { type: 'boolean' },
   step: { type: 'string' },
   note: { type: 'string' },
   reason: { type: 'string' },
@@ -47,29 +54,33 @@ const OPTIONS = Object.freeze({
   'new-failure': { type: 'string' },
 });
 
+/** Saves the settings and offers them to the team. */
+async function configureAndShare(cwd, options) {
+  const answer = await configure(cwd, options);
+  const context = await openContext(cwd);
+  await pullState(context);
+  await pushState(context, { withSettings: true });
+  return { ...answer, ...newsOf(context) };
+}
+
 /** Commands that work before the factory is set up. */
 const SETUP_COMMANDS = Object.freeze({
   init: (cwd, options) => initialize(cwd, { projectDir: options['project-dir'] }),
-  configure,
+  configure: configureAndShare,
 });
 
-/** Looks first at what happened to the open pull requests on GitHub. */
-const afterSync = (command) => async (context, ...rest) => {
-  const pullRequestProblem = await syncPullRequests(context);
-  const answer = await command(context, ...rest);
-  return pullRequestProblem ? { ...answer, pullRequestProblem } : answer;
-};
-
 const COMMANDS = Object.freeze({
-  list: afterSync((context) => listJobs(context)),
-  report: afterSync((context) => reportJobs(context)),
+  list: (context) => listJobs(context),
+  report: (context) => reportJobs(context),
+  resume: (context) => describeProgress(context),
   new: (context, id, options) => createJob(context, options),
-  next: afterSync((context, id, options) => startNext(context, options)),
+  next: (context, id, options) => startNext(context, options),
 });
 
 /** Commands that need a job id. */
 const JOB_COMMANDS = Object.freeze({
-  claim: afterSync(claimJob),
+  claim: claimJob,
+  handoff: handOff,
   worktree: ensureWorktree,
   done: (context, id, { step }) => finishStep(context, id, step),
   fail: (context, id, { note }) => failStep(context, id, note ?? 'no details.'),
@@ -83,11 +94,38 @@ const JOB_COMMANDS = Object.freeze({
     mergeJob(context, id, { hasNoNewFailures: options['no-new-failures'], failure: options['new-failure'] }),
   queue: queueJobs,
   approve: (context, id, { note }) => approveJob(context, id, note),
-  rework: afterSync(reworkJob),
+  rework: reworkJob,
 });
 
 /** Commands that start or continue a job, so they run only where the person wants jobs to run. */
 const WORKING_COMMANDS = Object.freeze(['new', 'next', 'claim', 'worktree', 'merge', 'approve', 'rework']);
+
+/** Commands that first look at what happened to the open pull requests on GitHub. */
+const SYNCED_COMMANDS = Object.freeze(['list', 'report', 'resume', 'next', 'claim', 'rework']);
+/** Commands that create jobs or take any of them, so nobody else in the team may do that at the same moment. */
+const CREATING_COMMANDS = Object.freeze(['new', 'next', 'queue']);
+/** The same for one job. When it is a job of this checkout, they also work without a connection. */
+const TAKING_COMMANDS = Object.freeze(['claim', 'approve', 'rework']);
+
+async function isOwnJob({ paths, project }, id) {
+  const { checkout } = findJob(await readBoard(paths), id);
+  return Boolean(checkout) && checkout === project.checkout;
+}
+
+/** Runs a command between taking over the state of the team and publishing its own changes. */
+async function runShared(context, { command, id, options }, action) {
+  if (CREATING_COMMANDS.includes(command)) return inTurn(context, { isRequired: true }, action);
+  if (TAKING_COMMANDS.includes(command)) {
+    return inTurn(context, { isRequired: isSharing(context) && !(await isOwnJob(context, id)) }, action);
+  }
+  // The end of the gate decides whether the job may be built next to those of the team
+  if (command === 'done' && options.step === 'gate') return inTurn(context, { isRequired: false }, action);
+  try {
+    return await action();
+  } finally {
+    await pushState(context);
+  }
+}
 
 async function runCommand(cwd, command, id, options) {
   if (Object.hasOwn(SETUP_COMMANDS, command)) return SETUP_COMMANDS[command](cwd, options);
@@ -102,7 +140,11 @@ async function runCommand(cwd, command, id, options) {
   if (isJobCommand && !id) throw new FactoryError(`Which job? ${command} <job-id>`);
   const context = await openContext(cwd, options.session);
   if (WORKING_COMMANDS.includes(command)) assertIsolated(context);
-  return (isJobCommand ? JOB_COMMANDS : COMMANDS)[command](context, id, options);
+  await pullState(context);
+  const pullRequestProblem = SYNCED_COMMANDS.includes(command) ? await syncPullRequests(context) : null;
+  const action = () => (isJobCommand ? JOB_COMMANDS : COMMANDS)[command](context, id, options);
+  const answer = await runShared(context, { command, id, options }, action);
+  return { ...answer, ...(pullRequestProblem ? { pullRequestProblem } : {}), ...newsOf(context) };
 }
 
 function parse(args) {

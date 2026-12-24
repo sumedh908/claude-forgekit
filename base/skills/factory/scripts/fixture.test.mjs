@@ -95,12 +95,17 @@ export async function newJob(title, session = 's1', ...options) {
   return job.id;
 }
 
-export async function passSpec(id, session = 's1') {
-  await put(jobFile(id, 'spec.md'), '# Spec');
+/** A spec for a change to these files. */
+export const specFor = (...files) =>
+  `# Spec\n\n## Files likely to change\n\n${files.map((file) => `- \`${file}\``).join('\n')}\n`;
+
+/** By default each job plans a file of its own, so that jobs do not wait for each other. */
+export async function passSpec(id, session = 's1', files = [`src/${id}.mjs`]) {
+  await put(jobFile(id, 'spec.md'), specFor(...files));
   await factoryAs(session, 'done', id, '--step', 'spec');
   await put(jobFile(id, 'spec-decision.md'), 'APPROVE\n\nClear.');
-  await factoryAs(session, 'done', id, '--step', 'gate');
-  await factoryAs(session, 'worktree', id);
+  const { stage } = await factoryAs(session, 'done', id, '--step', 'gate');
+  if (stage === 'build') await factoryAs(session, 'worktree', id);
 }
 
 export async function build(id, files, session = 's1') {
@@ -149,6 +154,22 @@ export async function waitingJob() {
   return READY;
 }
 
+/** Runs the body in a second checkout of the same remote, as a teammate has it. */
+export const asTeammate = (clone, body) => projects.run(clone, body);
+
+/** A second checkout that shares the state of the factory. */
+export async function cloneProject() {
+  const clone = await makeFolder('forgekit teammate-');
+  await exec('git', ['clone', '-c', 'core.autocrlf=false', at('docs/factory/remote.git'), clone]);
+  await asTeammate(clone, async () => {
+    await git(clone, 'config', 'user.email', 'other@example.com');
+    await git(clone, 'config', 'user.name', 'Other');
+    await factory('init');
+    await factory('configure', '--main', 'main', '--test', 'node check.mjs', '--share', 'yes');
+  });
+  return clone;
+}
+
 const makeFolder = async (name) => realpath(await mkdtemp(join(tmpdir(), name)));
 
 /** A repository with the factory set up. Copying it is much faster than running git for each test. */
@@ -169,7 +190,7 @@ async function fillTemplate() {
   await put(at('docs/factory/project.json'), JSON.stringify({ ...project, checks }));
 }
 
-const remove = (path) => rm(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+export const remove = (path) => rm(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 
 /** Worktrees and the repository refer to each other by full path, which a copy has to correct. */
 async function repairWorktrees() {

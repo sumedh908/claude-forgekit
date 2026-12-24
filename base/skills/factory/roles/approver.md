@@ -35,6 +35,7 @@ Compare `spec.md` with `request.md`, `rework.md` and the code. With `EVAL_PLAN`,
 `REBUILD` when:
 
 - a criterion cannot be checked or contradicts the code, or something that was asked is missing
+- `## Files likely to change` misses a file that the change clearly needs, or names a large folder where a few files are meant. Jobs that change the same files are kept apart by this list
 - the spec has a `## Jobs` list and: the order cannot work, a criterion belongs to no job, two jobs that do not block each other change the same files, or a job would leave the main branch broken
 - for a product: the first job does not set up a working test command
 - the evaluation plan misses a failure that would hurt users, has a rubric that nothing can measure, needs an API key for the test command, or marks as `Now` what goes well beyond the request
@@ -45,7 +46,7 @@ Compare `spec.md` with `request.md`, `rework.md` and the code. With `EVAL_PLAN`,
 2. Read `build.md`, every round's reports and `git -C "WORK_DIR" diff BASE_REF..HEAD`.
 3. Try each scenario against the running change. With `START_COMMAND`, start it in the background as `cd "WORK_DIR" && START_COMMAND`, wait until it answers, and use it over HTTP or with browser tests that the project already has. Without one, call the program or the function in the way a user of it would. **Stop everything you started**, and nothing else. Another job may use the same port: make sure that the answer comes from `WORK_DIR`. If it cannot run here, say why, and check the scenario in the code as well as you can.
 4. Check **each acceptance criterion yourself**, with a test or a command. With `EVAL_PLAN`, also check what it marks `Now` for this job. Do not run evals that call a model. List them under `## Known limits` as not run.
-5. Run `TEST_COMMAND` in `WORK_DIR` and compare failures with `JOB/logs/baseline.log`. For a bug, check in the history that the new test came before the fix, and that it fails without the fix (`build.md` shows the output).
+5. Run `TEST_COMMAND` in `WORK_DIR` and compare failures with `JOB/logs/baseline.log`. If that file is missing, the job was started on another machine and no test failed before. For a bug, check in the history that the new test came before the fix, and that it fails without the fix (`build.md` shows the output).
 6. For each reviewer in `UNRERUN`, read the commits made after its round and check them for problems in its area. Nobody else has looked at them.
 7. Look at findings that were reported but not fixed. Findings listed as accepted by the person in `round-<n>/accepted.md` are not a reason to escalate.
 8. Check that `pr.md` describes this change correctly and holds no secrets or local paths. It becomes the text of the pull request.

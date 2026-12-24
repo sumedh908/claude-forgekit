@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { readText, writeAtomic } from './files.mjs';
+import { describeBlockers } from './schedule.mjs';
 
 const TIMELINE = '## Timeline';
 
@@ -49,7 +50,9 @@ function nextText(job) {
     ].join('\n');
   }
   if (job.stage === 'queued') {
-    return job.after.length ? `It can start when these are done: ${job.after.join(', ')}.` : 'It can start now.';
+    const waitsFor = job.waitsFor ?? job.after.map((id) => ({ id, files: [] }));
+    if (waitsFor.length) return `It continues when these are merged: ${describeBlockers(waitsFor)}.`;
+    return 'It continues when a place is free. `/forgekit:factory next` starts it.';
   }
   return NEXT_TEXT[job.next] ?? 'The next step starts.';
 }
@@ -73,6 +76,7 @@ function render(job, timeline) {
     `- **Branch:** ${job.branch}`,
     ...(job.pr ? [`- **Pull request:** ${job.pr.url}`] : []),
     `- **Owning session:** ${job.owner || 'none'}`,
+    ...(job.ownerName ? [`- **Who:** ${oneLine(job.ownerName)}`] : []),
     `- **Last update:** ${job.updated}`,
     '',
     'What was asked is in `request.md`.',

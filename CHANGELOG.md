@@ -2,6 +2,34 @@
 
 ## [Unreleased]
 
+## [0.1.0-beta.16] - 2026-12-24
+
+### Added
+
+- The state of the factory can be shared with a team through the branch `factory-state`. Teammates see running, waiting
+  and finished jobs in their dashboard and on GitHub, and can continue a job on their machine. It is off until you allow
+  it in `/forgekit:factory init`. Run `init` again in a project that is set up already.
+- `/forgekit:factory resume` shows where the factory stands and continues it. `/forgekit:factory handoff <job-id>` gives
+  a running job back for somebody else.
+
+### Changed
+
+- With sharing on, jobs also wait for unmerged jobs of teammates that change the same files. Each person has 3 places.
+
+## [0.1.0-beta.15] - 2026-12-24
+
+### Added
+
+- The factory runs up to 3 jobs at the same time and keeps to that limit over all sessions. Further jobs wait in the
+  queue. Use `"parallel": { "max": 1 }` in `docs/factory/project.json` if tests share a database or a port.
+- Jobs that change the same files are not built at the same time. The second one waits until the first is merged, and
+  its spec is then checked again. `parallel.ignore` lists files that must not make jobs wait, such as a changelog.
+
+### Changed
+
+- `/forgekit:factory next` works through all queued jobs and the backlog, not only the next one.
+- `/forgekit:factory run <job-id>` no longer starts a job that waits for another one without asking.
+
 ## [0.1.0-beta.14] - 2026-12-24
 
 ### Changed

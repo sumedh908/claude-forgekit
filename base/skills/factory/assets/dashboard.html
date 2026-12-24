@@ -213,14 +213,21 @@ function roundRow(results, index) {
   return row;
 }
 
+/** What a queued job waits for: jobs before it, or jobs that change the same files. */
+function waitingLine(job) {
+  const waitsFor = job.waitsFor ?? (job.after ?? []).map((id) => ({ id, files: [] }));
+  const names = waitsFor.map(({ id, files }) => (files.length ? `${id} (both change ${files.join(', ')})` : id));
+  return names.length ? [el('div', 'small', `After ${names.join('; ')}`)] : [];
+}
+
 function card(job, rounds) {
   const node = el('button', 'card');
   node.type = 'button';
   node.dataset.id = job.id;
-  node.append(el('b', '', job.title), el('span', 'small', `${job.id} · ${job.kind}`));
+  node.append(el('b', '', job.title), el('span', 'small', [job.id, job.kind, job.ownerName].filter(Boolean).join(' · ')));
   if (job.stage === 'needs-human') node.append(el('div', 'reason', job.reason));
   if (job.stage === 'pull-request') node.append(el('div', 'small', job.reason));
-  if (job.stage === 'queued' && job.after?.length) node.append(el('div', 'small', `After ${job.after.join(', ')}`));
+  if (job.stage === 'queued') node.append(...waitingLine(job));
   node.append(...rounds.map(roundRow), ...workRow(job));
   node.onclick = () => openJob(job, rounds);
   return node;

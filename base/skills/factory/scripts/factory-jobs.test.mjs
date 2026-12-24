@@ -18,6 +18,7 @@ import {
   put,
   read,
   root,
+  specFor,
   useTemplate,
 } from './fixture.test.mjs';
 
@@ -140,7 +141,7 @@ describe('product plan', CONCURRENT, () => {
     assert.equal((await jobOf(id)).stage, 'merged');
     assert.equal(first.job.id, queued[0]);
     assert.equal(second.job, null);
-    assert.deepStrictEqual(second.waiting, [{ id: queued[1], after: [queued[0]] }]);
+    assert.deepStrictEqual(second.waiting, [{ id: queued[1], waitsFor: [{ id: queued[0], files: [] }] }]);
     assert.match(await read(jobFile(queued[0], 'request.md')), /- \[ \] runs/);
   });
 
@@ -201,7 +202,7 @@ describe('split feature', CONCURRENT, () => {
 
   projectTest('builds a feature without a job list as one job', async () => {
     const id = await newJob('Small');
-    await specDone(id, '# Spec');
+    await specDone(id, specFor('src/b.mjs'));
 
     const { next } = await approveGate(id);
 

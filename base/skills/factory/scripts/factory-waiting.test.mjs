@@ -11,6 +11,7 @@ import {
   factoryAs,
   FILES,
   github,
+  jobFile,
   jobOf,
   projectTest,
   put,
@@ -40,6 +41,8 @@ describe('waiting pull requests', CONCURRENT, () => {
     const state = await board();
     const later = { ...state.jobs[0], id: '002-later', stage: 'queued', status: 'queued', after: [id], pr: null };
     await put(at('docs/factory/board.json'), JSON.stringify({ jobs: [...state.jobs, later] }));
+
+    await put(jobFile('002-later', 'request.md'), 'Later');
 
     const blocked = await factoryAs('s2', 'next');
     await setGithub({ events: [{ merged: true }] });
