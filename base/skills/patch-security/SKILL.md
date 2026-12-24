@@ -6,8 +6,8 @@ description: >
   to sec-patch-agent.
   Triggers on: "/forgekit:patch-security", "patch vulnerabilities", "remediate CVEs",
   "upgrade vulnerable packages", "apply security patches", after running dependency-audit.
-  Do NOT invoke for: fixing source-code bugs or tracked issues (use fix-issue), routine upgrades
-  without CVEs (run dependency-audit first), code refactoring (use refactor-code), or CI setup (use devops-setup).
+  Do NOT invoke for: fixing source-code bugs or tracked issues, routine upgrades
+  without CVEs (run dependency-audit first), code refactoring, or CI setup.
 disable-model-invocation: true
 model: claude-sonnet-5-5
 effort: high

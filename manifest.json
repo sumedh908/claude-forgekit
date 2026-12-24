@@ -47,17 +47,8 @@
         "skill:task-planner"
       ]
     },
-    "skill:debug-mode": {
-      "path": "skills/debug-mode"
-    },
     "skill:dependency-audit": {
       "path": "skills/dependency-audit"
-    },
-    "skill:devops-setup": {
-      "path": "skills/devops-setup",
-      "requires": [
-        "agent:devops-agent"
-      ]
     },
     "skill:explain-code": {
       "path": "skills/explain-code"
@@ -83,12 +74,6 @@
       ],
       "recommends": [
         "hook:token-usage-tracker"
-      ]
-    },
-    "skill:fix-issue": {
-      "path": "skills/fix-issue",
-      "requires": [
-        "command:pull-request"
       ]
     },
     "skill:generate-api-docs": {
@@ -126,14 +111,7 @@
       ],
       "recommends": [
         "skill:task-planner",
-        "skill:code-gen",
-        "skill:fix-issue"
-      ]
-    },
-    "skill:refactor-code": {
-      "path": "skills/refactor-code",
-      "requires": [
-        "agent:refactor-agent"
+        "skill:code-gen"
       ]
     },
     "skill:review-code": {
@@ -232,12 +210,6 @@
         "shared:review-protocol"
       ]
     },
-    "agent:devops-agent": {
-      "path": "agents/devops-agent.md",
-      "requires": [
-        "hook:validate-memory-write"
-      ]
-    },
     "agent:doc-writer-agent": {
       "path": "agents/doc-writer-agent.md"
     },
@@ -272,12 +244,6 @@
       "requires": [
         "hook:validate-memory-write",
         "shared:review-protocol"
-      ]
-    },
-    "agent:refactor-agent": {
-      "path": "agents/refactor-agent.md",
-      "requires": [
-        "skill:clean-code-audit"
       ]
     },
     "agent:scaffolder-agent": {

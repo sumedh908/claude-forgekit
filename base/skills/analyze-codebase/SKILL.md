@@ -9,7 +9,7 @@ description: >
   Triggers on: "analyze the codebase", "codebase health", "health check", "code quality report",
   "check test coverage", "dependency scan", "run analysis", "/forgekit:analyze-codebase".
   Do NOT invoke for: reviewing a specific PR diff (use review-code), explaining individual files
-  (use explain-code), debugging a failure (use debug-mode), or fixing a bug (use fix-issue).
+  (use explain-code), debugging a failure, or fixing a bug.
 user-invocable: true
 model: claude-sonnet-5-5
 effort: high

@@ -7,8 +7,8 @@ description: >
   Triggers on: "test-first", "red-green-refactor", "TDD", "write tests before code",
   "tracer bullet test", "write a test then implement", "test-driven", "failing test first".
   Do NOT invoke for: reviewing existing code (use review-code), implementing without tests
-  (use code-gen), style-only cleanup (use clean-code-audit), fixing issues from tickets
-  (use fix-issue), multi-file refactoring without tests (use refactor-code).
+  (use code-gen), style-only cleanup (use clean-code-audit), or multi-file refactoring
+  without tests.
 model: claude-sonnet-5-5
 effort: high
 argument-hint: '[description | plan path [unit-id]]'
