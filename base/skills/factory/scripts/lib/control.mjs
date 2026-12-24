@@ -1,7 +1,7 @@
 import { mkdir, readdir, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import { assertOwner, findJob, readBoard, record, updateBoard, updateJob } from './board.mjs';
-import { retireDecisions } from './decisions.mjs';
+import { retireDecisions, retireFile } from './decisions.mjs';
 import { FactoryError } from './errors.mjs';
 import { firstLine, hasContent, readText, writeAtomic } from './files.mjs';
 import { commitOf, git, isAncestor } from './git.mjs';
@@ -12,6 +12,7 @@ import {
   APPROVE,
   DECISION_FILES,
   ESCALATE,
+  REBUILD,
   acceptedFile,
   complete,
   goTo,
@@ -106,11 +107,44 @@ const readSpec = async ({ paths }, job) => (await readText(join(paths.job(job.id
 const isSplitBy = async (context, job, step) =>
   step === 'gate' && job.kind === 'feature' && !job.parent && hasJobList(await readSpec(context, job));
 
+/** Where a gate sends a job back to, and the file that holds what was wrong. */
+const SENT_BACK = Object.freeze({
+  gate: { to: 'spec', kind: 'spec' },
+  approval: { to: 'build', kind: 'approval' },
+});
+
+/** Sends a job back to the agent that can fix it, or stops it after the last time. */
+async function sendBack({ paths, project }, job, step, reason) {
+  const count = (job.attempts.rebuilds?.[step] ?? 0) + 1;
+  const limit = project.limits.rebuilds;
+  if (count > limit) {
+    return (current) => {
+      stop(current, `Sent back ${limit} times and still not right: ${reason}`, 'escalated');
+      return `Escalated to a person, because it was already sent back ${limit} times: ${reason}`;
+    };
+  }
+  const { to, kind } = SENT_BACK[step];
+  const folder = paths.job(job.id);
+  const detail = await retireFile(folder, DECISION_FILES[step]);
+  const earlier = step === 'gate' ? await retireFile(folder, 'spec.md') : null;
+  return (current) => {
+    goTo(current, to);
+    current.attempts.rebuilds = { ...current.attempts.rebuilds, [step]: count };
+    current.fix = { kind, number: count, detail, ...(earlier && { earlier }) };
+    if (step === 'approval') {
+      current.attempts.rounds = 0;
+      current.needsFullReview = true;
+    }
+    return `Sent back to the ${to} step (${count} of ${limit}): ${reason}`;
+  };
+}
+
 async function finishDecision(context, job, step) {
   const path = join(context.paths.job(job.id), DECISION_FILES[step]);
   const verdict = await firstLine(path);
-  if (![APPROVE, ESCALATE].includes(verdict)) {
-    throw new FactoryError(`${DECISION_FILES[step]} must start with ${APPROVE} or ${ESCALATE}, not "${verdict}".`);
+  if (![APPROVE, REBUILD, ESCALATE].includes(verdict)) {
+    const allowed = `${APPROVE}, ${REBUILD} or ${ESCALATE}`;
+    throw new FactoryError(`${DECISION_FILES[step]} must start with ${allowed}, not "${verdict}".`);
   }
   const reason = await readReason(path);
   if (verdict === ESCALATE) {
@@ -119,6 +153,7 @@ async function finishDecision(context, job, step) {
       return `Escalated to a person: ${reason}`;
     };
   }
+  if (verdict === REBUILD) return sendBack(context, job, step, reason);
   const approvedSha = step === 'approval' ? await commitOf(context.paths.root, job.branch) : job.approvedSha;
   const isSplit = await isSplitBy(context, job, step);
   return (current) => {
@@ -128,11 +163,17 @@ async function finishDecision(context, job, step) {
   };
 }
 
+/** The section of build.md that answers what was wrong, for a job that was sent back with findings. */
+const ANSWER_HEADINGS = Object.freeze({
+  review: ({ round }) => `## Round ${round}`,
+  approval: ({ number }) => `## Rebuild ${number}`,
+});
+
 async function assertFixAnswered(context, job) {
   if (!job.fix) return;
   const { paths } = context;
-  if (job.fix.kind === 'review') {
-    const heading = `## Round ${job.fix.round}`;
+  const heading = ANSWER_HEADINGS[job.fix.kind]?.(job.fix);
+  if (heading) {
     const report = (await readText(join(paths.job(job.id), 'build.md'))) ?? '';
     if (!report.includes(heading)) {
       throw new FactoryError(`build.md has no "${heading}" section answering the findings.`);
@@ -160,7 +201,16 @@ async function finishBuild(context, job) {
   };
 }
 
+async function assertSpecChanged({ paths }, job) {
+  if (job.fix?.kind !== 'spec') return;
+  const [now, earlier] = await Promise.all([join(paths.job(job.id), 'spec.md'), job.fix.earlier].map(readText));
+  if (now.trim() === earlier?.trim()) {
+    throw new FactoryError(`spec.md is the same as before. Fix what ${job.fix.detail} says.`);
+  }
+}
+
 function finishSpec(current) {
+  current.fix = null;
   complete(current, 'spec');
   if (!current.signoff) return 'Spec written.';
   stop(current, 'The spec is ready. Approve it, or have it reworked with a note.', 'signoff');
@@ -182,7 +232,10 @@ export async function finishStep(context, id, step) {
   else if (step === 'spec' || step === 'build') {
     const problem = await missingEvidence(context, job, step);
     if (problem) throw new FactoryError(`The ${step} step is not finished: ${problem}.`);
-    if (step === 'spec') assertJobList(job, await readSpec(context, job));
+    if (step === 'spec') {
+      assertJobList(job, await readSpec(context, job));
+      await assertSpecChanged(context, job);
+    }
     change = step === 'spec' ? finishSpec : await finishBuild(context, job);
   } else throw new FactoryError(`The ${step} step has its own command.`);
   return describe(context.paths, await updateJob(context, id, change));
@@ -310,6 +363,9 @@ function reset(job, attempt) {
     trial: null,
     fix: null,
     needsFullReview: false,
+    risk: null,
+    isHeld: false,
+    wouldMerge: null,
     attempts: { steps: {}, rounds: 0, merges: 0, reworks: attempt },
   });
   goTo(job, 'spec');

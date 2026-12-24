@@ -144,7 +144,15 @@ function decide(job, limits) {
     return `Review round ${job.round} passed.`;
   }
   const names = failed.join(', ');
-  if (job.attempts.rounds >= limits.rounds) {
+  const isLastRound = job.attempts.rounds >= limits.rounds;
+  const freshBuilders = job.attempts.freshBuilders ?? 0;
+  if (isLastRound && freshBuilders < limits.freshBuilders) {
+    goTo(job, 'build');
+    Object.assign(job.attempts, { freshBuilders: freshBuilders + 1, rounds: limits.rounds - 1 });
+    job.fix = { kind: 'review', round: job.round, isFresh: true };
+    return `Still changes requested after round ${job.round}: ${names}. A fresh builder gets one more round.`;
+  }
+  if (isLastRound) {
     const question = 'Accept the findings as they are, or have it reworked?';
     stop(job, `Still changes requested after round ${job.round}: ${names}. ${question}`, 'rounds');
     return `Stopped: no review rounds left. Changes requested by ${names}.`;

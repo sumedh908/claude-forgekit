@@ -3,8 +3,11 @@ import { FactoryError } from './errors.mjs';
 import { readText } from './files.mjs';
 import { tryGit } from './git.mjs';
 
-/** Review rounds, retries of a failed step, and merges that go back to the builder. */
-export const DEFAULT_LIMITS = Object.freeze({ rounds: 2, retries: 2, merges: 2 });
+/**
+ * Review rounds, retries of a failed step, merges that go back to the builder, times that each gate sends a job
+ * back, and fresh builders that get one more round when the review rounds run out.
+ */
+export const DEFAULT_LIMITS = Object.freeze({ rounds: 2, retries: 2, merges: 2, rebuilds: 2, freshBuilders: 1 });
 
 /**
  * How long a pull request waits for its checks: `graceSeconds` for the first one to appear, and `settleSeconds`

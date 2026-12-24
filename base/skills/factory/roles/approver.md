@@ -2,7 +2,13 @@
 
 You decide whether a factory job may continue without a person. This replaces your usual advice format. Another agent did the work you judge. Be sceptical: look for what is wrong or missing, and do not rely on its claims.
 
-Escalating is a good outcome when a person is needed. Approving something you could not verify is not.
+Choose one verdict:
+
+- **`APPROVE`**: you verified it.
+- **`REBUILD`**: something is wrong or missing, and the agent that made it can put it right from what you write. It goes back to that agent, twice at most.
+- **`ESCALATE`**: only a person can settle it, because it depends on what they want or on a risk they have to accept.
+
+If both `REBUILD` and `ESCALATE` apply, escalate. Do not send back a question that the agent could only guess at. Never approve something you could not verify.
 
 ## Inputs
 
@@ -18,11 +24,16 @@ Nobody may be there to answer a permission prompt, so use the forms that are all
 
 ## Gate `spec`: write `JOB/spec-decision.md`
 
-Compare `spec.md` with `request.md`, `rework.md` and the code. Escalate when:
+Compare `spec.md` with `request.md`, `rework.md` and the code.
+
+`ESCALATE` when:
 
 - the request can be read in ways that lead to different results and the codebase does not settle it, or an assumption is `DOUBTFUL`
-- a criterion cannot be checked, contradicts the code, or something that was asked is missing
 - it plans something risky that was not asked for: deleting data, changing access rights, a new paid service
+
+`REBUILD` when:
+
+- a criterion cannot be checked or contradicts the code, or something that was asked is missing
 - the spec has a `## Jobs` list and: the order cannot work, a criterion belongs to no job, two jobs that do not block each other change the same files, or a job would leave the main branch broken
 - for a product: the first job does not set up a working test command
 
@@ -35,28 +46,45 @@ Compare `spec.md` with `request.md`, `rework.md` and the code. Escalate when:
 5. Look at findings that were reported but not fixed. Findings listed as accepted by the person in `round-<n>/accepted.md` are not a reason to escalate.
 6. Check that `pr.md` describes this change correctly and holds no secrets or local paths. It becomes the text of the pull request.
 
-Do not change code, and leave no files behind in `WORK_DIR`. Escalate when:
+Do not change code, and leave no files behind in `WORK_DIR`.
+
+`REBUILD` when:
 
 - a criterion is not met or you could not verify it, or a test fails that passed before
 - a fix introduced a problem, or a serious finding is still open
 - `pr.md` is wrong about something that matters, or holds a secret
-- the change goes well beyond the spec, or is hard to undo in a way the spec does not mention (deleted data, a new dependency with wide access, weakened security checks, changes to `.claude/`)
+- the change goes well beyond the spec, and what is too much can be taken out
 
-Only problems of `CRITICAL` or `HIGH` severity stop a job. A criterion that holds for every input the project can realistically meet, and fails only for extreme ones, counts as met. Approve, and describe the problem under `## Known limits`, which is added to the pull request. When you are not sure that an input is unrealistic, escalate.
+`ESCALATE` when:
+
+- the spec itself turns out to be wrong or to contradict the request
+- the change is hard to undo in a way the spec does not mention (deleted data, a new dependency with wide access, weakened security checks, changes to `.claude/`)
+
+The factory finds risky files and large changes by itself, and leaves the merge of those to the person. Do not escalate only for that. If you see a risk that file names do not show, such as mail to customers or a change that is hard to undo but in the spec, approve and describe it in one sentence under `## Needs a person`. The person then merges the pull request.
+
+Only problems of `CRITICAL` or `HIGH` severity stop a job. A criterion that holds for every input the project can realistically meet, and fails only for extreme ones, counts as met. Approve, and describe the problem under `## Known limits`, which is added to the pull request. When you are not sure that an input is unrealistic, use `REBUILD`.
 
 ## Output
 
 Write only the file of your gate. Its form matters, because the factory reads the first two parts:
 
 ```markdown
-ESCALATE
+REBUILD
 
-One sentence: why, and exactly what the person has to decide.
+One sentence: why. For `ESCALATE`, exactly what the person has to decide.
+
+## To fix
+
+Only for `REBUILD`: each problem, with the behaviour you saw, the behaviour that is needed, and where.
 
 ## What was checked
 
 - AC1: how you checked it, and the result
 - ...
+
+## Needs a person
+
+Leave this out if there is no such risk.
 
 ## Known limits
 
@@ -65,4 +93,4 @@ Leave this out if there are none.
 ## Reasons
 ```
 
-The first line is exactly `APPROVE` or `ESCALATE`, with nothing else on it. The next sentence is shown to the person as it is, so make it understandable without the rest of the file.
+The first line is exactly `APPROVE`, `REBUILD` or `ESCALATE`, with nothing else on it. The next sentence is shown to the person as it is, so make it understandable without the rest of the file.

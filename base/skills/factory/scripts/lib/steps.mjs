@@ -22,6 +22,7 @@ export const VERDICT_PASS = 'PASS';
 export const VERDICT_CHANGES = 'CHANGES';
 export const APPROVE = 'APPROVE';
 export const ESCALATE = 'ESCALATE';
+export const REBUILD = 'REBUILD';
 /** The file that holds the decision of each step an approver judges. */
 export const DECISION_FILES = Object.freeze({ gate: 'spec-decision.md', approval: 'decision.md' });
 
