@@ -2,9 +2,10 @@
 name: forgekit:factory
 description: Run a software factory in this project. It takes a feature request, a bug report or a product brief to tested, reviewed code that is merged through a pull request, and stops for a person only when it must.
 disable-model-invocation: true
-argument-hint: 'init | <request or document path> | run <job-id> | next | report | approve <job-id> | rework <job-id> <note> [--signoff]'
+argument-hint: 'init | <request or document path> | run <job-id> | next | report | dashboard [stop] | approve <job-id> | rework <job-id> <note> [--signoff]'
 allowed-tools:
   - Bash(node "${CLAUDE_SKILL_DIR}/scripts/factory.mjs" *)
+  - Bash(node "${CLAUDE_SKILL_DIR}/scripts/serve.mjs" *)
   - Read
   - Agent
   - SendMessage
@@ -73,6 +74,8 @@ request
 | `report`                 | `F report`. Show the `summary` and one line per job, then the `notes`. Say plainly what was not measured |
 | `approve <job-id> [note]`| `F approve <job-id> --note '<note>'`, then **Continue**                                                                                                                                     |
 | `rework <job-id> [note]` | `F rework <job-id> --note '<note>'`, then **Continue**                                                                                                                                      |
+| `dashboard`              | **Dashboard**, below, also if it was started before in this session |
+| `dashboard stop`         | `node "${CLAUDE_SKILL_DIR}/scripts/serve.mjs" --stop`, and say what it answered |
 | nothing, or a mistake    | `F list`. Show the jobs, their pull requests, what can be done with each, and this table's commands. Change nothing |
 | anything else            | It is a request: **New job**. Add `--signoff` to `F new` if it was given                                                                                                                    |
 
@@ -94,7 +97,15 @@ Claude Code asks the person to confirm every `F configure`. So ask all the quest
    - **On this machine** (`none`): in Git worktrees. Needs nothing else.
    - **In a dev container** (`container`): keeps the agents away from other folders and sign-ins. Needs Docker. Read [isolation.md](isolation.md) and guide the person through **Set up** there. If `devcontainer.isCreated` is false, show what to add to their own file from the `template`. Jobs then start only inside the container, so stop here after the last step.
 6. Offer to add these permission rules to `.claude/settings.local.json`, so that runs do not stop to ask. Show them and add them **only after a yes**, keeping what the file has: `Bash(node "<script path>" *)`, `Edit(/docs/factory/**)`, `Edit(/.worktrees/**)`, `Bash(git -C * <command> *)` for `status`, `diff`, `log`, `show`, `add`, `commit` and `merge`, and the setup, test and start commands.
-7. Say how to open the dashboard: `node "${CLAUDE_SKILL_DIR}/scripts/serve.mjs"` in a second terminal.
+7. Say that the dashboard opens in the browser with the first job, that `/forgekit:factory dashboard` opens it at any time, and that `/forgekit:factory dashboard stop` stops it.
+
+## Dashboard
+
+Once per session, before the first `F` command of a new job, `run`, `next`, `approve` or `rework`, run `node "${CLAUDE_SKILL_DIR}/scripts/serve.mjs" --open` **in the background**. It serves the board on this machine and opens the browser. If the dashboard of this project already runs, it only prints the address.
+
+- Read its output once for the address and give it to the person. Do not wait for the command to end: it runs until it is stopped. If it fails, say so and go on, because no job needs it.
+- **Tell the person to stop it when they no longer need it**, with `/forgekit:factory dashboard stop`: when you give the address, and again whenever you stop working because jobs are merged, need a person or wait at a pull request, or the queue is empty. If other jobs are still running, say that the dashboard still shows them.
+- Never stop it without being asked.
 
 ## New job
 

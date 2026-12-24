@@ -166,6 +166,7 @@ What it does is described in [The software factory](#the-software-factory).
 | `/forgekit:factory report`                   | Show time, stops, tokens and who merged each job, with later reverts and possible fixes |
 | `/forgekit:factory approve <job-id>`         | Accept a job that waits for you, and continue                                    |
 | `/forgekit:factory rework <job-id> <note>`   | Start a job again from the main branch. The earlier attempt is kept              |
+| `/forgekit:factory dashboard`                | Open the dashboard. Add `stop` to stop it                                        |
 
 - **Reviews:** a critical or high finding sends the job back to the builder, for two rounds at most. A fresh builder then gets one more round.
 - **When it needs you**, the job stops as `needs-human` with the question. Your main branch is unchanged.
@@ -175,7 +176,7 @@ What it does is described in [The software factory](#the-software-factory).
 - **Container, optional:** `init` asks whether jobs run on your machine as usual, or in a [dev container](base/skills/factory/isolation.md) that keeps agents away from your other files and sign-ins.
 - **When GitHub does not allow the merge yet**, for example because a review is required, the job waits at its pull request. Merge it yourself, or run the job again after the review.
 - **Your checkout is never changed.** Jobs start from the main branch on GitHub, so push your own commits first, and pull to get what was merged.
-- **Dashboard:** `node .claude/skills/factory/scripts/serve.mjs`, then open the address it prints. It is reachable from your machine only.
+- **Dashboard:** it starts and opens in your browser before the first job of a session, and updates by itself. Each running job shows the agent that works on it. It is reachable from your machine only. Stop it with `/forgekit:factory dashboard stop` when you no longer need it. To run it without Claude Code, use `node .claude/skills/factory/scripts/serve.mjs`.
 - **State** is in `docs/factory/` and the worktrees in `.worktrees/`. Both ignore themselves in Git. Tools that do not read `.gitignore` may need `.worktrees/` excluded. To copy ignored files such as `.env` into each worktree, list them in `.worktreeinclude`.
 - **Permissions:** `init` offers to add the rules that let a job run without stopping to ask.
 - **Cost:** each job runs several agents, about half of them on Opus. Setting `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` overrides the model of each role.

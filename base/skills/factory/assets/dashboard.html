@@ -46,7 +46,15 @@
   .chip.passed { background: var(--pass-soft); color: var(--pass-soft-ink); }
   .chip.CHANGES { background: var(--changes); color: var(--on-changes); }
   .chip.skipped { border: 1px dashed var(--dim); color: var(--dim); font-weight: 400; }
-  .chip.pending { border-color: var(--pending); color: var(--pending); }
+  .chip.pending, .chip.running { border-color: var(--pending); color: var(--pending); }
+  .chip.running { animation: glow 2s ease-in-out infinite; }
+  .spinner { display: inline-block; width: 9px; height: 9px; margin-right: 5px; vertical-align: -1px;
+             border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%;
+             animation: spin .9s linear infinite; }
+  #legend .running, #legend .spinner { animation: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes glow { 50% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--pending) 25%, transparent); } }
+  @media (prefers-reduced-motion: reduce) { .chip.running, .spinner { animation: none; } }
   dialog { width: min(860px, 94vw); max-height: 88vh; padding: 18px; border: 1px solid var(--line);
            border-radius: 10px; background: var(--card); color: var(--ink); }
   dialog::backdrop { background: rgb(0 0 0 / .5); }
@@ -74,6 +82,7 @@
 </dialog>
 <script>
 const POLL_MS = 2000;
+const STOP_HINT = 'Finished? Stop the dashboard with /forgekit:factory dashboard stop.';
 const STAGES = [
   ['queued', 'Queued'], ['spec', 'Spec'], ['build', 'Build'], ['review', 'Review'],
   ['approval', 'Approval'],
@@ -83,13 +92,36 @@ const RESULTS = {
   PASS: ['✓', 'passed'],
   CHANGES: ['✗', 'changes requested'],
   skipped: ['–', 'skipped'],
-  pending: ['…', 'running'],
+  running: ['', 'running'],
+  pending: ['…', 'not finished'],
   passed: ['✓', 'passed in an earlier round'],
+};
+// The same agents as in the table of SKILL.md. The reviewers are on the board.
+const STEP_AGENTS = {
+  spec: 'spec-writer',
+  gate: 'architect',
+  build: 'code-gen-agent',
+  approval: 'architect',
+};
+const EVAL_PLANNER = 'eval-planner';
+// Steps that the factory does without an agent
+const FACTORY_STEPS = {
+  review: ['choosing reviewers', 'the factory chooses the reviewers of this round'],
+  merge: ['tests and merge', 'the factory tests the branch and waits for the checks of its pull request'],
+  queue: ['queueing jobs', 'the factory queues the jobs of this plan'],
 };
 const finishedRounds = new Map();
 let lastRender = '';
+let loadedPage = null;
+let openedId = null;
+let lastDetail = '';
 
 const byId = (id) => document.getElementById(id);
+
+/** Screen readers announce the status line, so it changes only when its text does. */
+function setStatus(text) {
+  if (byId('status').textContent !== text) byId('status').textContent = text;
+}
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -126,11 +158,33 @@ async function readFinishedRound(job, round) {
   return finishedRounds.get(key);
 }
 
+/** After the spec, the team is chosen. With `evals` on it, the evaluation plan is written next. */
+const isPlanningEvals = (job) => job.next === 'spec' && !job.fix && Boolean(job.team?.evals);
+
+/** What works on a job now, or null. During a review round the chips of the round show it. */
+function currentWork(job) {
+  if (job.status !== 'running') return null;
+  if (job.next === 'review' && Object.values(job.reviews).includes('pending')) return null;
+  const agent = isPlanningEvals(job) ? EVAL_PLANNER : STEP_AGENTS[job.next];
+  if (agent) return { name: agent, result: 'running', note: `working on the ${job.next} step` };
+  const [name, note] = FACTORY_STEPS[job.next] ?? [];
+  return name ? { name, result: 'running', note } : null;
+}
+
+function workRow(job) {
+  const work = currentWork(job);
+  if (!work) return [];
+  const row = el('div', 'round');
+  row.append(el('span', 'small', 'Now'), chip(work));
+  return [row];
+}
+
 /** The latest round comes from the board, which also knows the skipped and running reviewers. */
 function currentRound(job) {
   return Object.entries(job.reviews).map(([name, result]) => {
     const passedIn = job.passedRound?.[name];
     if (result === 'PASS' && passedIn < job.round) return { name, result: 'passed', note: `passed in round ${passedIn}` };
+    if (result === 'pending' && job.status === 'running') return { name, result: 'running', note: '' };
     return { name, result, note: result === 'skipped' ? job.skipReasons?.[name] ?? '' : '' };
   });
 }
@@ -144,7 +198,9 @@ async function readRounds(job) {
 
 function chip({ name, result, note }) {
   const [icon, meaning] = RESULTS[result] ?? RESULTS.pending;
-  const node = el('span', `chip ${result}`, `${icon} ${name}`);
+  const isRunning = result === 'running';
+  const node = el('span', `chip ${result}`, isRunning ? name : `${icon} ${name}`);
+  if (isRunning) node.prepend(el('span', 'spinner'));
   node.title = `${name}: ${note || meaning}`;
   node.setAttribute('aria-label', node.title);
   node.setAttribute('role', 'img');
@@ -165,7 +221,7 @@ function card(job, rounds) {
   if (job.stage === 'needs-human') node.append(el('div', 'reason', job.reason));
   if (job.stage === 'pull-request') node.append(el('div', 'small', job.reason));
   if (job.stage === 'queued' && job.after?.length) node.append(el('div', 'small', `After ${job.after.join(', ')}`));
-  node.append(...rounds.map(roundRow));
+  node.append(...rounds.map(roundRow), ...workRow(job));
   node.onclick = () => openJob(job, rounds);
   return node;
 }
@@ -203,19 +259,60 @@ function pullRequestLink(job) {
   return [line];
 }
 
-async function openJob(job, rounds) {
+async function readDetail(job) {
   const paths = filesOf(job);
   const texts = await Promise.all(paths.map((path) => readJobFile(job, path)));
-  const sections = paths.flatMap((path, i) => {
-    if (texts[i] === null) return [];
-    const section = el('details');
-    section.open = path === 'status.md';
-    section.append(el('summary', '', path), el('pre', '', texts[i]));
-    return [section];
-  });
+  return paths.flatMap((path, i) => (texts[i] === null ? [] : [{ path, text: texts[i] }]));
+}
+
+function fileSection({ path, text }, isOpen) {
+  const section = el('details');
+  section.dataset.path = path;
+  section.open = isOpen;
+  section.append(el('summary', '', path), el('pre', '', text));
+  return section;
+}
+
+/** Replaces the contents of the job window and keeps what the person expanded, focused and scrolled to. */
+function renderDetail(job, rounds, files) {
+  const snapshot = JSON.stringify([job, rounds, files]);
+  if (snapshot === lastDetail) return;
+  lastDetail = snapshot;
+  const dialog = byId('detail');
+  const { scrollTop } = dialog;
+  const focused = document.activeElement?.closest('#content details')?.dataset.path;
+  const wasOpen = new Map([...byId('content').querySelectorAll('details')].map((node) => [node.dataset.path, node.open]));
+  const sections = files.map((file) => fileSection(file, wasOpen.get(file.path) ?? file.path === 'status.md'));
   byId('title').textContent = job.title;
-  byId('content').replaceChildren(...pullRequestLink(job), ...rounds.map(roundRow), ...skippedList(rounds), ...sections);
-  byId('detail').showModal();
+  byId('content').replaceChildren(...pullRequestLink(job), ...rounds.map(roundRow), ...workRow(job), ...skippedList(rounds), ...sections);
+  dialog.scrollTop = scrollTop;
+  sections.find((section) => section.dataset.path === focused)?.querySelector('summary').focus({ preventScroll: true });
+}
+
+async function openJob(job, rounds) {
+  const files = await readDetail(job);
+  byId('content').replaceChildren(); // so that nothing of the job shown before is kept
+  lastDetail = '';
+  renderDetail(job, rounds, files);
+  openedId = job.id;
+  if (!byId('detail').open) byId('detail').showModal();
+}
+
+/** Keeps the open job window current. If the job is gone, its last contents stay. */
+async function refreshDetail(jobs, rounds) {
+  const index = jobs.findIndex(({ id }) => id === openedId);
+  if (index === -1) return;
+  const files = await readDetail(jobs[index]);
+  // The person may have closed the window or opened another job in the meantime
+  if (openedId === jobs[index].id) renderDetail(jobs[index], rounds[index], files);
+}
+
+/** Loads the page again after an update of the kit, but not while the person reads a job. */
+async function reloadIfUpdated() {
+  const page = await read('./');
+  if (page === null) return;
+  loadedPage ??= page;
+  if (page !== loadedPage && !byId('detail').open) location.reload();
 }
 
 function render(jobs, rounds) {
@@ -232,7 +329,7 @@ function render(jobs, rounds) {
 async function refresh() {
   const text = await read('board.json');
   if (text === null) {
-    byId('status').textContent = 'Cannot read the board. Is the dashboard server running?';
+    setStatus('The dashboard is stopped. Start it with /forgekit:factory dashboard.');
     return;
   }
   const { jobs } = JSON.parse(text);
@@ -240,9 +337,12 @@ async function refresh() {
   const isWaiting = (job) => job.stage === 'needs-human' || (job.stage === 'pull-request' && job.status === 'waiting');
   const waiting = jobs.filter(isWaiting).length;
   const count = jobs.length === 1 ? '1 job' : `${jobs.length} jobs`;
-  byId('status').textContent = jobs.length
-    ? `${count}${waiting ? `, ${waiting} waiting for you` : ''}`
+  const summary = jobs.length
+    ? `${count}${waiting ? `, ${waiting} waiting for you` : ''}.`
     : 'No jobs yet. Start one with /forgekit:factory <request>.';
+  const isRunning = jobs.some((job) => job.status === 'running');
+  setStatus(isRunning ? summary : `${summary} ${STOP_HINT}`);
+  await refreshDetail(jobs, rounds);
   const snapshot = JSON.stringify([jobs, rounds]);
   if (snapshot === lastRender) return;
   lastRender = snapshot;
@@ -251,14 +351,16 @@ async function refresh() {
 
 async function poll() {
   try {
+    await reloadIfUpdated();
     await refresh();
   } catch (error) {
-    byId('status').textContent = `The board cannot be shown: ${error.message}`;
+    setStatus(`The board cannot be shown: ${error.message}`);
   }
   setTimeout(poll, POLL_MS);
 }
 
-const LEGEND = [['pass', 'PASS'], ['changes requested', 'CHANGES'], ['skipped', 'skipped'], ['running', 'pending']];
+byId('detail').addEventListener('close', () => { openedId = null; });
+const LEGEND = [['pass', 'PASS'], ['changes requested', 'CHANGES'], ['skipped', 'skipped'], ['running', 'running']];
 byId('legend').append(...LEGEND.map(([name, result]) => chip({ name, result })));
 poll();
 </script>
