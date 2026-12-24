@@ -1,10 +1,10 @@
-import { after, before, describe, it } from 'node:test';
+import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { request } from 'node:http';
+import { createServer, request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createDashboardServer, listen } from './serve.mjs';
+import { createDashboardServer, findDashboard, listen, stopDashboard } from './serve.mjs';
 
 let folder;
 let server;
@@ -77,5 +77,97 @@ describe('dashboard server', () => {
     } finally {
       second.close();
     }
+  });
+});
+
+describe('finding and stopping the dashboard', () => {
+  const FIRST_PORT = 4930;
+  let project;
+  let other;
+  let servers;
+
+  const startAt = async (created, from = FIRST_PORT) => {
+    servers.push(created);
+    return listen(created, from);
+  };
+  const sendStop = (at, headers, host = `127.0.0.1:${at}`) =>
+    new Promise((resolve, reject) => {
+      const options = { port: at, host: '127.0.0.1', path: '/stop', method: 'POST', headers: { ...headers, host } };
+      const outgoing = request(options, (response) => {
+        response.resume();
+        response.on('end', () => resolve(response.statusCode));
+      });
+      outgoing.on('error', reject);
+      outgoing.end();
+    });
+
+  beforeEach(async () => {
+    servers = [];
+    project = await mkdtemp(join(tmpdir(), 'forgekit project-'));
+    other = await mkdtemp(join(tmpdir(), 'forgekit other-'));
+  });
+  afterEach(async () => {
+    for (const created of servers) {
+      created.closeAllConnections();
+      created.close();
+    }
+    await Promise.all([project, other].map((path) => rm(path, { recursive: true, force: true })));
+  });
+
+  it('finds the dashboard of this project behind those of another project and another program', async () => {
+    await startAt(await createDashboardServer(other));
+    await startAt(createServer((_, response) => response.end('something else')));
+    const own = await startAt(await createDashboardServer(project));
+
+    assert.equal(await findDashboard(project, FIRST_PORT), own);
+  });
+
+  it('finds nothing when only another project has a dashboard', async () => {
+    await startAt(await createDashboardServer(other));
+
+    assert.equal(await findDashboard(project, FIRST_PORT), null);
+  });
+
+  it('stops the dashboard of this project and leaves the other one running', async () => {
+    const otherPort = await startAt(await createDashboardServer(other));
+    await startAt(await createDashboardServer(project));
+
+    assert.equal(await stopDashboard(project, FIRST_PORT), true);
+    assert.equal(await findDashboard(project, FIRST_PORT), null);
+    assert.equal(await findDashboard(other, FIRST_PORT), otherPort);
+  });
+
+  it('says that there was nothing to stop', async () => {
+    assert.equal(await stopDashboard(project, FIRST_PORT), false);
+  });
+
+  it('refuses to stop without the id of the project or for a foreign host name', async () => {
+    const at = await startAt(await createDashboardServer(project));
+    const { headers } = await fetch(`http://127.0.0.1:${at}/`, { method: 'HEAD' });
+    const id = headers.get('x-factory-project');
+
+    assert.equal(await sendStop(at, {}), 405);
+    assert.equal(await sendStop(at, { 'x-factory-stop': 'wrong' }), 405);
+    assert.equal(await sendStop(at, { 'x-factory-stop': id }, 'evil.example'), 403);
+    assert.equal(await findDashboard(project, FIRST_PORT), at);
+  });
+});
+
+describe('dashboard page', () => {
+  it('names the same agent for each step as SKILL.md', async () => {
+    const [page, skill] = await Promise.all(
+      ['../assets/dashboard.html', '../SKILL.md'].map((path) => readFile(new URL(path, import.meta.url), 'utf8')),
+    );
+    const list = page.match(/const STEP_AGENTS = \{(.*?)\};/s)[1];
+    const shown = Object.fromEntries([...list.matchAll(/(\w+): '([\w-]+)'/g)].map(([, step, agent]) => [step, agent]));
+    const rows = skill.split('\n').filter((line) => /^\| `(spec|gate|build)`(, `approval`)? +\|/.test(line));
+    const documented = Object.fromEntries(
+      rows.flatMap((row) => {
+        const [, steps, agent] = row.split('|');
+        return [...steps.matchAll(/`(\w+)`/g)].map(([, step]) => [step, agent.match(/`([\w-]+)`/)[1]]);
+      }),
+    );
+
+    assert.deepEqual(shown, documented);
   });
 });

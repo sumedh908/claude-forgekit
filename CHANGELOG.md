@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [0.1.0-beta.13] - 2026-12-24
+
+### Added
+
+- The factory starts its dashboard before the first job of a session and opens it in your browser. A dashboard that
+  already runs is used again. `/forgekit:factory dashboard` opens it at any time, and `/forgekit:factory dashboard stop`
+  stops it. The factory reminds you to stop it when its work is done.
+- Each running job in the dashboard shows what works on it now: the agent of its step, or the reviewers that are not done.
+- The dashboard keeps an open job window current, and loads itself again after an update of the kit.
+
 ## [0.1.0-beta.12] - 2026-12-24
 
 ### Added
