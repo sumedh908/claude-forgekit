@@ -45,7 +45,7 @@ function mergeMethodOf({ mergeCommitAllowed, squashMergeAllowed }) {
 
 const viewRepository = (root, address) =>
   ghJson(root, [
-    'repo', 'view', address, '--json', 'url,viewerPermission,mergeCommitAllowed,squashMergeAllowed',
+    'repo', 'view', address, '--json', 'url,visibility,viewerPermission,mergeCommitAllowed,squashMergeAllowed',
   ]);
 
 async function findRepository(root, { remote, main }) {
@@ -63,14 +63,14 @@ async function findRepository(root, { remote, main }) {
   const { code, stderr } = await tryGit(root, ['ls-remote', '--exit-code', '--heads', remote, `refs/heads/${main}`]);
   if (code === NO_BRANCH) throw new FactoryError(`${found.url} has no branch ${main} yet. Push it first.`);
   if (code !== 0) throw new FactoryError(`Could not read from the remote "${remote}": ${stderr.trim()}`);
-  return { repository: found.url, method: mergeMethodOf(found) };
+  return { repository: found.url, method: mergeMethodOf(found), isPublic: found.visibility === 'PUBLIC' };
 }
 
 /**
  * Checks whether pull requests can be opened and merged for this checkout.
  * @param {string} root
  * @param {{remote: string, main: string}} project
- * @returns {Promise<{repository: string|null, method?: string, problem: string|null}>} `problem` is for the person
+ * @returns {Promise<{repository: string|null, method?: string, isPublic?: boolean, problem: string|null}>} `problem` is for the person
  */
 export async function checkRepository(root, project) {
   try {

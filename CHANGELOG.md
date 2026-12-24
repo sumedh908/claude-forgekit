@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+## [0.1.0-beta.16] - 2026-12-24
+
+### Added
+
+- The state of the factory can be shared with a team through the branch `factory-state`. Teammates see running, waiting
+  and finished jobs in their dashboard and on GitHub, and can continue a job on their machine. It is off until you allow
+  it in `/forgekit:factory init`. Run `init` again in a project that is set up already.
+- `/forgekit:factory resume` shows where the factory stands and continues it. `/forgekit:factory handoff <job-id>` gives
+  a running job back for somebody else.
+
+### Changed
+
+- With sharing on, jobs also wait for unmerged jobs of teammates that change the same files. Each person has 3 places.
+
 ## [0.1.0-beta.15] - 2026-12-24
 
 ### Added

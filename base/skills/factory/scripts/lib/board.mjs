@@ -24,10 +24,13 @@ export function findJob(board, id) {
   throw new FactoryError(`There is no job "${id}". Jobs: ${known}.`);
 }
 
+/** @returns {string} the session of a job, and who runs it when that is known */
+export const describeOwner = ({ owner, ownerName }) => `session ${owner}${ownerName ? ` of ${ownerName}` : ''}`;
+
 /** @throws {FactoryError} when another session owns the job */
 export function assertOwner(job, session) {
   if (job.owner === session) return;
-  const owner = job.owner ? `session ${job.owner}` : 'no session';
+  const owner = job.owner ? describeOwner(job) : 'no session';
   throw new FactoryError(`Job ${job.id} belongs to ${owner}. Run "claim ${job.id}" first.`);
 }
 

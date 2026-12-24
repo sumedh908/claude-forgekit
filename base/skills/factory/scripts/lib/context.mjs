@@ -1,6 +1,7 @@
+import { randomUUID } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import { FactoryError } from './errors.mjs';
-import { readText } from './files.mjs';
+import { readText, writeIfMissing } from './files.mjs';
 import { tryGit } from './git.mjs';
 
 /**
@@ -45,6 +46,10 @@ export function pathsOf(root) {
     jobs: join(state, 'jobs'),
     boardLock: join(state, '.board.lock'),
     fetchLock: join(state, '.fetch.lock'),
+    shareLock: join(state, '.share.lock'),
+    checkout: join(state, 'checkout.json'),
+    synced: join(state, '.shared.json'),
+    syncedBacklog: join(state, '.shared-backlog.md'),
     mergeLock: join(state, '.merge.lock'),
     job: (id) => join(state, 'jobs', id),
     worktree: (id) => join(worktrees, id),
@@ -72,7 +77,7 @@ function parseProject(text) {
   }
 }
 
-const withDefaults = (project) => ({
+export const withDefaults = (project) => ({
   ...project,
   remote: project.remote ?? DEFAULT_REMOTE,
   autoMerge: project.autoMerge ?? AUTO_MERGE[0],
@@ -102,10 +107,20 @@ function assertPolicy({ autoMerge, isolation, risk, parallel }) {
   }
 }
 
+/** Who works here, to tell the jobs of teammates apart. The name is the one in their commits. */
+async function readIdentity(paths, project) {
+  if (!project.share?.allowed) return {};
+  await writeIfMissing(paths.checkout, `${JSON.stringify({ id: randomUUID() })}\n`);
+  const { id } = JSON.parse(await readText(paths.checkout));
+  const { stdout } = await tryGit(paths.root, ['config', 'user.name']);
+  return { checkout: id, person: stdout.trim() };
+}
+
 /**
  * @param {string} cwd
  * @param {string} [session] id of the Claude Code session that runs the factory
- * @returns {Promise<{cwd: string, paths: object, project: object, session: string|undefined}>}
+ * @returns {Promise<{cwd: string, paths: object, project: object, session: string|undefined, news: object}>} `news`
+ *   collects what the person has to know about the state that is shared with the team
  * @throws {FactoryError} when `init` has not been run
  */
 export async function openContext(cwd, session) {
@@ -114,5 +129,7 @@ export async function openContext(cwd, session) {
   if (text === null) throw new FactoryError('The factory is not set up here. Run "/forgekit:factory init" first.');
   const project = withDefaults(parseProject(text));
   assertPolicy(project);
-  return { cwd, paths, project, session };
+  const identity = await readIdentity(paths, project);
+  const news = { problem: null, takenOver: [], ignored: [] };
+  return { cwd, paths, project: { ...project, ...identity }, session, news };
 }

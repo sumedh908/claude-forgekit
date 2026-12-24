@@ -76,6 +76,7 @@ function render(job, timeline) {
     `- **Branch:** ${job.branch}`,
     ...(job.pr ? [`- **Pull request:** ${job.pr.url}`] : []),
     `- **Owning session:** ${job.owner || 'none'}`,
+    ...(job.ownerName ? [`- **Who:** ${oneLine(job.ownerName)}`] : []),
     `- **Last update:** ${job.updated}`,
     '',
     'What was asked is in `request.md`.',

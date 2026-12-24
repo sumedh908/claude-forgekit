@@ -4,10 +4,9 @@ import { assertOwner, findJob, readBoard, record, updateBoard } from './board.mj
 import { FactoryError } from './errors.mjs';
 import { hasContent, readText, writeAtomic } from './files.mjs';
 import { git } from './git.mjs';
-import { blockersOf, hasRoom, parsePaths, runningJobs } from './schedule.mjs';
-import { complete, goTo } from './steps.mjs';
+import { blockersOf, hasRoom, own, parsePaths, runningJobs } from './schedule.mjs';
+import { KINDS, complete, goTo } from './steps.mjs';
 
-export const KINDS = Object.freeze(['feature', 'bug', 'product']);
 const MAX_SLUG_LENGTH = 40;
 const ID_DIGITS = 3;
 const OPEN_ITEM = /^\s*[-*] \[ \] (.+)$/;
@@ -42,6 +41,8 @@ async function addJob(paths, board, { title, kind, signoff = false, after = [], 
     round: 0,
     reviews: {},
     owner: '',
+    ownerName: '',
+    checkout: '',
     updated: '',
     reason: '',
     next: 'spec',
@@ -63,6 +64,7 @@ async function addJob(paths, board, { title, kind, signoff = false, after = [], 
     trial: null,
     pr: null,
     isPushed: false,
+    sharedHead: null,
     fix: null,
     needsFullReview: false,
     attempts: { steps: {}, rounds: 0, merges: 0, reworks: 0 },
@@ -79,13 +81,14 @@ async function addJob(paths, board, { title, kind, signoff = false, after = [], 
 }
 
 /** Starts a queued job, or continues one that was put back in the queue, at its next step. Edits the job in place. */
-export function start(job, session) {
-  Object.assign(job, { owner: session, startedAt: job.startedAt ?? new Date().toISOString(), waitsFor: [] });
+export function start(job, context) {
+  own(job, context);
+  Object.assign(job, { startedAt: job.startedAt ?? new Date().toISOString(), waitsFor: [] });
   goTo(job, job.next);
 }
 
-const describeRunning = (board) =>
-  runningJobs(board).map(({ id, next, owner, updated }) => ({ id, next, owner, updated }));
+const describeRunning = (board, project) =>
+  runningJobs(board, project).map(({ id, next, owner, updated }) => ({ id, next, owner, updated }));
 
 const describeJob = (paths, job) => ({ job, folder: paths.job(job.id), worktree: paths.worktree(job.id) });
 
@@ -99,7 +102,8 @@ function assertKind(kind) {
  * @param {{title: string, kind: string, signoff?: boolean, request?: string}} options `request` is a
  *   document to copy. Without it the caller writes `request.md`.
  */
-export async function createJob({ cwd, paths, project, session }, { title, kind, signoff, request }) {
+export async function createJob(context, { title, kind, signoff, request }) {
+  const { cwd, paths, project } = context;
   assertKind(kind);
   if (!title?.trim()) throw new FactoryError('A job needs a title: --title "<short title>"');
   const source = request && resolve(cwd, request);
@@ -110,10 +114,10 @@ export async function createJob({ cwd, paths, project, session }, { title, kind,
     const job = await addJob(paths, board, { title: title.trim(), kind, signoff });
     if (source) await copyFile(source, join(paths.job(job.id), 'request.md'));
     const canStart = hasRoom(board, project, job.id);
-    if (canStart) start(job, session);
+    if (canStart) start(job, context);
     const what = canStart ? 'created and started' : 'created. It waits in the queue, because enough others run';
     await record(paths, job, `Job ${what}${source ? ` (from ${request})` : ''}.`);
-    return { ...describeJob(paths, job), running: describeRunning(board) };
+    return { ...describeJob(paths, job), running: describeRunning(board, project) };
   });
 }
 
@@ -129,13 +133,13 @@ async function findReady(paths, board, project) {
 }
 
 /** Why nothing was started. */
-function describeIdle(board, isFull) {
+function describeIdle(board, project, isFull) {
   const waiting = board.jobs.filter((job) => job.stage === 'queued');
   const open = board.jobs.filter((job) => job.stage === 'pull-request');
   return {
     job: null,
     isFull,
-    running: describeRunning(board),
+    running: describeRunning(board, project),
     waiting: waiting.map(({ id, waitsFor }) => ({ id, waitsFor })),
     pullRequests: open.map(({ id, pr, reason }) => ({ id, url: pr?.url ?? null, reason })),
   };
@@ -151,12 +155,13 @@ async function findBacklogItem(paths, board) {
  * Starts the next queued job, or the next backlog item, for this session. Two sessions never get the same one.
  * Nothing starts while as many jobs run as the project allows. With `queued`, the backlog is left alone.
  */
-export async function startNext({ paths, project, session }, { signoff, queued } = {}) {
+export async function startNext(context, { signoff, queued } = {}) {
+  const { paths, project } = context;
   return updateBoard(paths, async (board) => {
     const ready = await findReady(paths, board, project);
-    if (!hasRoom(board, project)) return describeIdle(board, true);
+    if (!hasRoom(board, project)) return describeIdle(board, project, true);
     if (ready) {
-      start(ready, session);
+      start(ready, context);
       if (signoff) ready.signoff = true;
       await record(paths, ready, 'Taken from the queue.');
       return describeJob(paths, ready);
@@ -165,11 +170,11 @@ export async function startNext({ paths, project, session }, { signoff, queued }
     if (item) {
       const job = await addJob(paths, board, { title: item, kind: 'feature', signoff, backlogItem: item });
       await writeFile(join(paths.job(job.id), 'request.md'), `${item}\n`);
-      start(job, session);
+      start(job, context);
       await record(paths, job, 'Taken from the backlog.');
       return describeJob(paths, job);
     }
-    return describeIdle(board, false);
+    return describeIdle(board, project, false);
   });
 }
 
@@ -282,6 +287,7 @@ export async function listJobs({ paths, project }) {
       title: job.title,
       stage: job.stage,
       owner: job.owner,
+      ownerName: job.ownerName ?? '',
       reason: job.reason,
       waitsFor: job.stage === 'queued' ? blockersOf({ jobs }, job, project) : [],
       pullRequest: job.pr?.url ?? null,

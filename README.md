@@ -38,6 +38,7 @@ flowchart LR
 - **Main stays safe.** Each job has its own Git worktree, and is tested together with the latest main before it is merged. The factory never bypasses the rules of your repository.
 - **Splits large work.** A product or a large feature becomes several jobs in order. Up to three run at the same time, if they do not depend on each other and do not change the same files.
 - **Run several jobs, or stop and resume.** Start more sessions for unrelated work, and continue an interrupted job in a new session.
+- **Work as a team.** If you allow it, the state is shared through a branch of your repository. Teammates see every job, and can continue one from where it stopped.
 - **See it happen.** A local dashboard shows every job and which reviews passed, failed or were skipped.
 
 After you [install](#2-install) the kit, start a Claude Code session in your project:
@@ -163,6 +164,8 @@ What it does is described in [The software factory](#the-software-factory).
 | `/forgekit:factory <text or document path>`  | Start a job for a feature, a bug or a new product. Add `--signoff` to approve the spec yourself |
 | `/forgekit:factory next`                     | Work through the queued jobs and the items in `docs/factory/backlog.md`, up to 3 at a time |
 | `/forgekit:factory run <job-id>`             | Continue a job, for example after you closed the session                         |
+| `/forgekit:factory resume`                   | Show what is done, running and pending, then continue. Use it in a new session or as a teammate |
+| `/forgekit:factory handoff <job-id>`         | Give a running job back, so that another session or a teammate can continue it   |
 | `/forgekit:factory report`                   | Show time, stops, tokens and who merged each job, with later reverts and possible fixes |
 | `/forgekit:factory approve <job-id>`         | Accept a job that waits for you, and continue                                    |
 | `/forgekit:factory rework <job-id> <note>`   | Start a job again from the main branch. The earlier attempt is kept              |
@@ -170,6 +173,7 @@ What it does is described in [The software factory](#the-software-factory).
 
 - **Reviews:** a critical or high finding sends the job back to the builder, for two rounds at most. A fresh builder then gets one more round.
 - **Jobs at the same time:** at most 3 over all your sessions. Before a job is built, the files in its spec are compared with those of the jobs that are not merged yet. If both change the same file, the second waits in the queue until the first is merged. `run <job-id>` starts it anyway if you agree. In `docs/factory/project.json`, `"parallel": { "max": 3, "ignore": [] }` lowers the limit, for example if tests share a database, and lists files that must not make jobs wait, such as `CHANGELOG.md`.
+- **Team:** `init` asks whether to share the state. The factory then keeps the board, specs and reviews on the branch `factory-state`, and pushes the branches of unfinished jobs. Everyone who can read the repository can read them, and everyone who can push can change them, so protect your main branch if a person's review must be certain. Teammates install the kit, run `init`, and then `resume`. See [Work as a team](base/skills/factory/team.md).
 - **When it needs you**, the job stops as `needs-human` with the question. Your main branch is unchanged.
 - **Pull requests:** the factory needs a GitHub repository that `gh` can push to. It pushes the branch of an approved job, opens a pull request, waits up to 30 minutes for the checks and merges it if it has a low risk and was tested. Failed checks go back to the builder.
 - **Who merges:** `init` asks. With `"autoMerge": "never"` in `docs/factory/project.json` you merge everything, and the factory says what it would have merged: a good way to start, and a way to switch automatic merging off at any time. Add your own sensitive files and folders to `"risk": { "paths": [], "maxLines": 500 }`.
@@ -178,7 +182,7 @@ What it does is described in [The software factory](#the-software-factory).
 - **When GitHub does not allow the merge yet**, for example because a review is required, the job waits at its pull request. Merge it yourself, or run the job again after the review.
 - **Your checkout is never changed.** Jobs start from the main branch on GitHub, so push your own commits first, and pull to get what was merged.
 - **Dashboard:** it starts and opens in your browser before the first job of a session, and updates by itself. Each running job shows the agent that works on it. It is reachable from your machine only. Stop it with `/forgekit:factory dashboard stop` when you no longer need it. To run it without Claude Code, use `node .claude/skills/factory/scripts/serve.mjs`.
-- **State** is in `docs/factory/` and the worktrees in `.worktrees/`. Both ignore themselves in Git. Tools that do not read `.gitignore` may need `.worktrees/` excluded. To copy ignored files such as `.env` into each worktree, list them in `.worktreeinclude`.
+- **State** is in `docs/factory/`, also when it is shared, and the worktrees in `.worktrees/`. Both ignore themselves in Git. Tools that do not read `.gitignore` may need `.worktrees/` excluded. To copy ignored files such as `.env` into each worktree, list them in `.worktreeinclude`.
 - **Permissions:** `init` offers to add the rules that let a job run without stopping to ask.
 - **Cost:** each job runs several agents, about half of them on Opus. Setting `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` overrides the model of each role.
 
