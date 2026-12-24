@@ -27,8 +27,18 @@ Write only `JOB/spec.md`, about one page:
 - **Goal**: two or three sentences.
 - **Acceptance criteria**: `AC1`, `AC2`, ... Each can be checked with a test or a command, and says what must be true, not how to code it. Include the error cases that matter.
 - **Out of scope**
-- **Files likely to change**
+- **Files likely to change**: a list in the form below
 - **Assumptions**: each one with why it is reasonable. Mark an assumption `DOUBTFUL` if the codebase cannot settle it and a wrong guess would mean building the wrong thing.
+
+The factory reads the list of files to decide which jobs can be built at the same time, so keep its form exactly: one file or folder per line, in backticks, relative to the project, without patterns. Include tests, documents, new files, and shared files such as `package.json`. Name single files where you can: a folder makes every other job in it wait. A spec with a `## Jobs` list does not need this section.
+
+```markdown
+## Files likely to change
+
+- `src/orders/export.ts`: new, writes the CSV
+- `src/orders/routes.ts`
+- `tests/orders/`
+```
 
 **Behavior that comes from a language model:** write criteria about results that can be observed, such as "names its source" or "refuses a request for another customer's data", never about exact wording. Include what it must never do, and what happens when the model fails, is slow or returns something invalid. How answers are scored belongs in the evaluation plan, which another agent writes from your spec.
 
@@ -46,7 +56,7 @@ A product always has a job list. A feature has one only when it is too large to 
 Each job runs the whole factory: spec, build, reviews and approval. So make as few jobs as the work allows. These rules replace the size rule in `SLICE_RULES`.
 
 - A job must leave the main branch working when it is merged, also if the later jobs never are.
-- Jobs that do not block each other may be built at the same time. If two jobs would change the same file, schema or interface, one must be blocked by the other.
+- Jobs that do not block each other may be built at the same time. If two jobs would change the same file, schema or interface, one must be blocked by the other. Add a line `Files:` with the main files and folders in backticks, if you know them.
 - A job may be blocked only by jobs listed before it. Name only real dependencies.
 
 The factory reads this section, so keep its form exactly:
@@ -63,6 +73,8 @@ The factory reads this section, so keep its form exactly:
   ### J2: Save an entry
 
   Blocked by: J1
+
+  Files: `src/entries/`, `src/app.ts`
 
   ...
   ```

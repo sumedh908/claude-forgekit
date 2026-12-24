@@ -15,6 +15,7 @@ import {
   projectTest,
   put,
   read,
+  specFor,
   useTemplate,
 } from './fixture.test.mjs';
 
@@ -29,7 +30,7 @@ const finishSpec = (id = ID) => factory('done', id, '--step', 'spec');
 
 async function planEvals(plan = '# Evals') {
   await factory('team', ID, '--with', EVALS);
-  await put(jobFile(ID, 'spec.md'), '# Spec');
+  await put(jobFile(ID, 'spec.md'), specFor('src/b.mjs'));
   await put(jobFile(ID, 'eval-plan.md'), plan);
 }
 
@@ -78,7 +79,7 @@ describe('choosing the team', CONCURRENT, () => {
 describe('the evaluation plan', CONCURRENT, () => {
   projectTest('has to exist before the spec step ends when evals is on the team', async () => {
     await factory('team', ID, '--with', EVALS);
-    await put(jobFile(ID, 'spec.md'), '# Spec');
+    await put(jobFile(ID, 'spec.md'), specFor('src/b.mjs'));
     await fails(finishSpec(), /eval-plan\.md is missing or empty/);
     await put(jobFile(ID, 'eval-plan.md'), '# Evals');
 
@@ -94,7 +95,7 @@ describe('the evaluation plan', CONCURRENT, () => {
     await judgeSpec('APPROVE\n\nClear.\n');
     const [child] = (await factory('queue', ID)).queued;
     await factory('claim', child);
-    await put(jobFile(child, 'spec.md'), '# Spec');
+    await put(jobFile(child, 'spec.md'), specFor('src/b.mjs'));
 
     const { evalPlan } = await factory('team', child, '--with', EVALS);
     const { job } = await finishSpec(child);
@@ -110,7 +111,7 @@ describe('the evaluation plan', CONCURRENT, () => {
 
     assert.equal(await read(job.fix.earlierPlan), '# Evals');
     assert.equal(job.evalPlan, null);
-    await put(jobFile(ID, 'spec.md'), '# Spec');
+    await put(jobFile(ID, 'spec.md'), specFor('src/b.mjs'));
     await fails(finishSpec(), /eval-plan\.md is missing or empty/);
   });
 

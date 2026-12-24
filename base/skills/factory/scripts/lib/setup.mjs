@@ -1,6 +1,16 @@
 import { mkdir, realpath } from 'node:fs/promises';
 import { join, relative } from 'node:path';
-import { AUTO_MERGE, DEFAULT_LIMITS, DEFAULT_REMOTE, ISOLATION, findRoot, pathsOf } from './context.mjs';
+import {
+  AUTO_MERGE,
+  DEFAULT_LIMITS,
+  DEFAULT_PARALLEL,
+  DEFAULT_REMOTE,
+  ISOLATION,
+  MAX_PARALLEL,
+  findRoot,
+  isParallelMax,
+  pathsOf,
+} from './context.mjs';
 import { FactoryError } from './errors.mjs';
 import { readText, writeAtomic, writeIfMissing } from './files.mjs';
 import { tryGit } from './git.mjs';
@@ -104,6 +114,12 @@ function oneOf(option, answer, allowed) {
   return answer;
 }
 
+function readParallel(current, answer) {
+  const max = Number(answer);
+  if (!isParallelMax(max)) throw new FactoryError(`Use --parallel with a number from 1 to ${MAX_PARALLEL}`);
+  return { ...DEFAULT_PARALLEL, ...current, max };
+}
+
 /** The person's answer about pull requests. It holds only for the repository that they were shown. */
 async function readConsent(paths, project, answer) {
   if (answer === 'no') return { allowed: false };
@@ -117,11 +133,11 @@ async function readConsent(paths, project, answer) {
  * Saves what the person confirmed. An option that is not given keeps its value; '' clears a command.
  * @param {string} cwd
  * @param {{main?: string, setup?: string, test?: string, start?: string, remote?: string, 'pull-requests'?: 'yes'|'no',
- *   'auto-merge'?: 'low-risk'|'never', isolation?: 'none'|'container'}} options
+ *   'auto-merge'?: 'low-risk'|'never', isolation?: 'none'|'container', parallel?: string}} options
  * @throws {FactoryError} when pull requests are allowed but not possible, or an answer is not one of these
  */
 export async function configure(cwd, { main, setup, test, start, remote, ...answers }) {
-  const { 'pull-requests': pullRequests, 'auto-merge': autoMerge, isolation } = answers;
+  const { 'pull-requests': pullRequests, 'auto-merge': autoMerge, isolation, parallel } = answers;
   const paths = pathsOf(await findRoot(cwd));
   if ((await readText(paths.board)) === null) throw new FactoryError('Run "/forgekit:factory init" first.');
   const text = await readText(paths.project);
@@ -134,6 +150,7 @@ export async function configure(cwd, { main, setup, test, start, remote, ...answ
   project.remote = remote || project.remote || DEFAULT_REMOTE;
   if (autoMerge !== undefined) project.autoMerge = oneOf('auto-merge', autoMerge, AUTO_MERGE);
   if (isolation !== undefined) project.isolation = oneOf('isolation', isolation, ISOLATION);
+  if (parallel !== undefined) project.parallel = readParallel(project.parallel, parallel);
   if (pullRequests !== undefined) project.pullRequests = await readConsent(paths, project, pullRequests);
   await writeAtomic(paths.project, `${JSON.stringify(project, null, 2)}\n`);
   return isolation === 'container' ? { project, devcontainer: await addContainer(paths.root) } : { project };

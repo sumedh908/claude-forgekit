@@ -95,12 +95,17 @@ export async function newJob(title, session = 's1', ...options) {
   return job.id;
 }
 
-export async function passSpec(id, session = 's1') {
-  await put(jobFile(id, 'spec.md'), '# Spec');
+/** A spec for a change to these files. */
+export const specFor = (...files) =>
+  `# Spec\n\n## Files likely to change\n\n${files.map((file) => `- \`${file}\``).join('\n')}\n`;
+
+/** By default each job plans a file of its own, so that jobs do not wait for each other. */
+export async function passSpec(id, session = 's1', files = [`src/${id}.mjs`]) {
+  await put(jobFile(id, 'spec.md'), specFor(...files));
   await factoryAs(session, 'done', id, '--step', 'spec');
   await put(jobFile(id, 'spec-decision.md'), 'APPROVE\n\nClear.');
-  await factoryAs(session, 'done', id, '--step', 'gate');
-  await factoryAs(session, 'worktree', id);
+  const { stage } = await factoryAs(session, 'done', id, '--step', 'gate');
+  if (stage === 'build') await factoryAs(session, 'worktree', id);
 }
 
 export async function build(id, files, session = 's1') {

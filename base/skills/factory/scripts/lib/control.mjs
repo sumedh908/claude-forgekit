@@ -1,12 +1,14 @@
 import { mkdir, readdir, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import { assertOwner, findJob, readBoard, record, updateBoard, updateJob } from './board.mjs';
+import { readChange } from './change.mjs';
 import { retireDecisions, retireFile } from './decisions.mjs';
 import { FactoryError } from './errors.mjs';
 import { firstLine, hasContent, readText, sectionOf, writeAtomic } from './files.mjs';
 import { commitOf, git, isAncestor } from './git.mjs';
-import { assertJobList, hasJobList } from './jobs.mjs';
+import { assertJobList, hasJobList, start } from './jobs.mjs';
 import { baseRefOf } from './remote.mjs';
+import { assertRoom, blockersOf, describeBlockers, hasRoom, park, parseTouches } from './schedule.mjs';
 import { oneLine } from './status.mjs';
 import {
   APPROVE,
@@ -63,12 +65,24 @@ function assertCanTake(job, session, takeover) {
   }
 }
 
+/** @throws {FactoryError} when the job has to wait for others, or too many run already */
+function assertCanRun(board, job, { project, now }) {
+  const blockers = job.stage === 'queued' && !now ? blockersOf(board, job, project) : [];
+  if (blockers.length) {
+    throw new FactoryError(
+      `Job ${job.id} waits for ${describeBlockers(blockers)}. "next" starts it when they are merged. ` +
+        'To start it now, ask the person, because it may conflict with them, then use --now.',
+    );
+  }
+  if (job.status !== 'running') assertRoom(board, project, job.id);
+}
+
 /**
  * Takes a job for this session and checks its saved state against its files and commits.
- * A step without evidence is done again.
+ * A step without evidence is done again. With `now`, a job starts although it should wait for others.
  */
-export async function claimJob(context, id, { takeover = false } = {}) {
-  const { paths, session } = context;
+export async function claimJob(context, id, { takeover = false, now = false } = {}) {
+  const { paths, project, session } = context;
   const before = findJob(await readBoard(paths), id);
   assertCanTake(before, session, takeover);
   const mismatch = await findMismatch(context, before);
@@ -77,14 +91,13 @@ export async function claimJob(context, id, { takeover = false } = {}) {
     const current = findJob(board, id);
     assertCanTake(current, session, takeover);
     if (current.updated !== before.updated) throw new FactoryError(`Job ${id} changed meanwhile. Try again.`);
+    assertCanRun(board, current, { project, now });
     if (mismatch) await retireDecisions(paths, current, mismatch.step);
     const isTaken = current.owner && current.owner !== session;
     const notes = [`Resumed by session ${session}${isTaken ? `, taken over from ${current.owner}` : ''}.`];
     current.owner = session;
-    if (current.stage === 'queued') {
-      goTo(current, 'spec');
-      current.startedAt = new Date().toISOString();
-    }
+    if (now) current.ignoresBlockers = true;
+    if (current.stage === 'queued') start(current, session);
     if (current.stage === 'pull-request') goTo(current, 'merge');
     if (mismatch) {
       goTo(current, mismatch.step);
@@ -217,8 +230,9 @@ async function finishBuild(context, job) {
     throw new FactoryError('The build step is not finished: pr.md is missing or empty.');
   }
   await assertFixAnswered(context, job);
+  const { files: touches } = await readChange(context, job);
   return (current) => {
-    current.fix = null;
+    Object.assign(current, { fix: null, touches });
     countInHistory(current, 'builds');
     complete(current, 'build');
     return 'Build finished.';
@@ -241,15 +255,36 @@ async function assertSpecChanged({ paths }, job) {
   }
 }
 
-async function finishSpec({ paths }, job) {
+async function finishSpec(context, job) {
+  const { paths } = context;
+  const spec = await readSpec(context, job);
+  // A plan is not built itself: each of its jobs gets a spec with its own files
+  const isPlan = job.kind === 'product' || hasJobList(spec);
+  const touches = isPlan ? [] : parseTouches(spec);
   const evalPlan = needsEvalPlan(job) ? await findEvalPlan(paths, job) : null;
   return (current) => {
-    Object.assign(current, { fix: null, evalPlan });
+    Object.assign(current, { fix: null, evalPlan, touches });
     complete(current, 'spec');
     if (!current.signoff) return 'Spec written.';
     stop(current, 'The spec is ready. Approve it, or have it reworked with a note.', 'signoff');
     return 'Spec written. It waits for sign-off.';
   };
+}
+
+/**
+ * Puts a job back in the queue when its spec is approved but others change the same files. Its spec is judged again
+ * when it continues, because the main branch is different then. What a person approved is not asked again.
+ * @returns {Promise<string[]>} what to note
+ */
+async function holdIfBlocked({ paths, project }, { board, job, isApprovedByPerson }) {
+  const blockers = job.next === 'build' ? blockersOf(board, job, project) : [];
+  if (!blockers.length) return [];
+  if (!isApprovedByPerson) {
+    await retireDecisions(paths, job, 'gate');
+    goTo(job, 'gate');
+  }
+  park(job, blockers);
+  return [`Back in the queue. It waits for ${describeBlockers(blockers)}.`];
 }
 
 /**
@@ -273,7 +308,11 @@ export async function finishStep(context, id, step) {
     }
     change = await (step === 'spec' ? finishSpec : finishBuild)(context, job);
   } else throw new FactoryError(`The ${step} step has its own command.`);
-  return describe(context.paths, await updateJob(context, id, change));
+  const finished = await updateJob(context, id, async (current, board) => {
+    const note = change(current);
+    return [note, ...(await holdIfBlocked(context, { board, job: current, isApprovedByPerson: false }))];
+  });
+  return { ...describe(context.paths, finished), waitsFor: finished.waitsFor ?? [] };
 }
 
 /** Records a failed step. Returns whether it may be tried again; after the last retry the job stops. */
@@ -331,9 +370,19 @@ async function applyApproval(context, job, note) {
   goTo(job, step);
 }
 
-/** The person approves a stopped job. It continues from the step where it stopped, in this session. */
+/** Puts a job back in the queue when as many others run as the project allows. Returns what to note. */
+function queueIfFull(board, job, project) {
+  if (job.status !== 'running' || hasRoom(board, project, job.id)) return [];
+  park(job);
+  return [`Back in the queue, because ${project.parallel.max} other jobs run.`];
+}
+
+/**
+ * The person approves a stopped job. It continues from the step where it stopped, in this session, or later when
+ * it has to wait for other jobs.
+ */
 export async function approveJob(context, id, note) {
-  const { paths, session } = context;
+  const { paths, project, session } = context;
   const job = await updateBoard(paths, async (board) => {
     const current = findJob(board, id);
     if (current.stage !== 'needs-human') {
@@ -341,10 +390,13 @@ export async function approveJob(context, id, note) {
     }
     await applyApproval(context, current, oneLine(note));
     current.owner = session;
-    await record(paths, current, `Approved by the person${note ? `: ${note}` : '.'}`);
+    const notes = [`Approved by the person${note ? `: ${note}` : '.'}`];
+    notes.push(...(await holdIfBlocked(context, { board, job: current, isApprovedByPerson: true })));
+    notes.push(...queueIfFull(board, current, project));
+    await record(paths, current, notes);
     return current;
   });
-  return { ...describe(paths, job), fix: job.fix };
+  return { ...describe(paths, job), fix: job.fix, waitsFor: job.waitsFor ?? [] };
 }
 
 /** Moves the files of the attempt into their own folder, so they stay readable. */
@@ -387,6 +439,9 @@ function reset(job, attempt) {
     isPushed: false,
     team: {},
     evalPlan: null,
+    touches: [],
+    waitsFor: [],
+    ignoresBlockers: false,
     round: 0,
     reviews: {},
     skipReasons: {},
@@ -411,7 +466,7 @@ function reset(job, attempt) {
 
 /** Starts a job again from the current main branch. The earlier branch and files are kept. */
 export async function reworkJob(context, id, { note, takeover = false }) {
-  const { paths, session } = context;
+  const { paths, project, session } = context;
   const job = await updateBoard(paths, async (board) => {
     const current = findJob(board, id);
     if (current.stage === 'merged') throw new FactoryError(`Job ${id} is already merged. Start a new job instead.`);
@@ -425,7 +480,8 @@ export async function reworkJob(context, id, { note, takeover = false }) {
     }
     reset(current, attempt);
     current.owner = session;
-    await record(paths, current, [`Rework ${attempt} started${note ? `: ${note}` : '.'}`, ...kept]);
+    const queued = queueIfFull(board, current, project);
+    await record(paths, current, [`Rework ${attempt} started${note ? `: ${note}` : '.'}`, ...kept, ...queued]);
     return current;
   });
   return describe(paths, job);

@@ -21,6 +21,10 @@ export const DEFAULT_CHECKS = Object.freeze({
 });
 /** What a change may have and still be merged without a person. See risk.mjs. */
 export const DEFAULT_RISK = Object.freeze({ paths: [], maxLines: 500 });
+/** The most jobs that may run at once in this checkout, whatever the project says. */
+export const MAX_PARALLEL = 3;
+/** `ignore` holds files and folders that many jobs change, and that must not make them wait for each other. */
+export const DEFAULT_PARALLEL = Object.freeze({ max: MAX_PARALLEL, ignore: [] });
 /** `low-risk` merges tested changes of low risk. `never` leaves every merge to the person. */
 export const AUTO_MERGE = Object.freeze(['low-risk', 'never']);
 /** Where jobs run: on this machine as it is, or only inside the project's dev container. */
@@ -76,16 +80,25 @@ const withDefaults = (project) => ({
   limits: { ...DEFAULT_LIMITS, ...project.limits },
   checks: { ...DEFAULT_CHECKS, ...project.checks },
   risk: { ...DEFAULT_RISK, ...project.risk },
+  parallel: { ...DEFAULT_PARALLEL, ...project.parallel },
 });
 
-/** Settings that decide what merges without a person must not be misread. */
-function assertPolicy({ autoMerge, isolation, risk }) {
+const isPathList = (paths) => Array.isArray(paths) && paths.every((path) => typeof path === 'string' && path);
+
+export const isParallelMax = (max) => Number.isInteger(max) && max >= 1 && max <= MAX_PARALLEL;
+
+/** Settings that decide what runs and what merges without a person must not be misread. */
+function assertPolicy({ autoMerge, isolation, risk, parallel }) {
   const at = 'in docs/factory/project.json';
   if (!AUTO_MERGE.includes(autoMerge)) throw new FactoryError(`"autoMerge" ${at} must be ${AUTO_MERGE.join(' or ')}.`);
   if (!ISOLATION.includes(isolation)) throw new FactoryError(`"isolation" ${at} must be ${ISOLATION.join(' or ')}.`);
-  const hasPaths = Array.isArray(risk.paths) && risk.paths.every((path) => typeof path === 'string' && path);
-  if (!hasPaths || !Number.isInteger(risk.maxLines)) {
+  if (!isPathList(risk.paths) || !Number.isInteger(risk.maxLines)) {
     throw new FactoryError(`"risk" ${at} needs "paths" (a list of files and folders) and "maxLines" (a number).`);
+  }
+  if (!isPathList(parallel.ignore) || !isParallelMax(parallel.max)) {
+    throw new FactoryError(
+      `"parallel" ${at} needs "max" (1 to ${MAX_PARALLEL}) and "ignore" (a list of files and folders).`,
+    );
   }
 }
 

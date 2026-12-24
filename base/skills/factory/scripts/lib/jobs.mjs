@@ -2,8 +2,9 @@ import { copyFile, mkdir, readdir, stat, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { assertOwner, findJob, readBoard, record, updateBoard } from './board.mjs';
 import { FactoryError } from './errors.mjs';
-import { readText, writeAtomic } from './files.mjs';
+import { hasContent, readText, writeAtomic } from './files.mjs';
 import { git } from './git.mjs';
+import { blockersOf, hasRoom, parsePaths, runningJobs } from './schedule.mjs';
 import { complete, goTo } from './steps.mjs';
 
 export const KINDS = Object.freeze(['feature', 'bug', 'product']);
@@ -13,6 +14,7 @@ const OPEN_ITEM = /^\s*[-*] \[ \] (.+)$/;
 const JOB_HEADING = /^### (J\d+): (.+)$/;
 const JOB_SECTION = /^## Jobs\s*$/m;
 const BLOCKED_BY = /^\**Blocked by\**:\**\s*(.*)$/im;
+const JOB_FILES = /^\**Files\**:\**\s*(\S.*)$/im;
 
 function slugOf(title) {
   const words = title.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '-');
@@ -27,7 +29,8 @@ async function nextNumber(paths, board) {
   return Math.max(0, ...names.map((name) => Number.parseInt(name, 10) || 0)) + 1;
 }
 
-async function addJob(paths, board, { title, kind, signoff = false, after = [], backlogItem = null, parent = null }) {
+async function addJob(paths, board, { title, kind, signoff = false, after = [], touches = [], ...origin }) {
+  const { backlogItem = null, parent = null } = origin;
   const id = `${String(await nextNumber(paths, board)).padStart(ID_DIGITS, '0')}-${slugOf(title)}`;
   const job = {
     id,
@@ -47,6 +50,9 @@ async function addJob(paths, board, { title, kind, signoff = false, after = [], 
     team: {},
     evalPlan: null,
     after,
+    touches,
+    waitsFor: after.map((name) => ({ id: name, files: [] })),
+    ignoresBlockers: false,
     completed: [],
     skipReasons: {},
     passedRound: {},
@@ -72,10 +78,14 @@ async function addJob(paths, board, { title, kind, signoff = false, after = [], 
   return job;
 }
 
-function start(job, session) {
-  Object.assign(job, { owner: session, startedAt: new Date().toISOString() });
-  goTo(job, 'spec');
+/** Starts a queued job, or continues one that was put back in the queue, at its next step. Edits the job in place. */
+export function start(job, session) {
+  Object.assign(job, { owner: session, startedAt: job.startedAt ?? new Date().toISOString(), waitsFor: [] });
+  goTo(job, job.next);
 }
+
+const describeRunning = (board) =>
+  runningJobs(board).map(({ id, next, owner, updated }) => ({ id, next, owner, updated }));
 
 const describeJob = (paths, job) => ({ job, folder: paths.job(job.id), worktree: paths.worktree(job.id) });
 
@@ -84,12 +94,12 @@ function assertKind(kind) {
 }
 
 /**
- * Creates and starts a job for this session.
+ * Creates a job and starts it for this session. When no more jobs may run, it waits in the queue.
  * @param {object} context
  * @param {{title: string, kind: string, signoff?: boolean, request?: string}} options `request` is a
  *   document to copy. Without it the caller writes `request.md`.
  */
-export async function createJob({ cwd, paths, session }, { title, kind, signoff, request }) {
+export async function createJob({ cwd, paths, project, session }, { title, kind, signoff, request }) {
   assertKind(kind);
   if (!title?.trim()) throw new FactoryError('A job needs a title: --title "<short title>"');
   const source = request && resolve(cwd, request);
@@ -99,15 +109,36 @@ export async function createJob({ cwd, paths, session }, { title, kind, signoff,
   return updateBoard(paths, async (board) => {
     const job = await addJob(paths, board, { title: title.trim(), kind, signoff });
     if (source) await copyFile(source, join(paths.job(job.id), 'request.md'));
-    start(job, session);
-    await record(paths, job, `Job created and started${source ? ` from ${request}` : ''}.`);
-    return describeJob(paths, job);
+    const canStart = hasRoom(board, project, job.id);
+    if (canStart) start(job, session);
+    const what = canStart ? 'created and started' : 'created. It waits in the queue, because enough others run';
+    await record(paths, job, `Job ${what}${source ? ` (from ${request})` : ''}.`);
+    return { ...describeJob(paths, job), running: describeRunning(board) };
   });
 }
 
-function findReady(board) {
-  const isDone = (id) => board.jobs.some((job) => job.id === id && job.stage === 'merged');
-  return board.jobs.find((job) => job.stage === 'queued' && job.after.every(isDone));
+/** Notes on every queued job what it waits for, and returns the first that can start. */
+async function findReady(paths, board, project) {
+  const queued = board.jobs.filter(({ stage }) => stage === 'queued');
+  for (const job of queued) job.waitsFor = blockersOf(board, job, project);
+  for (const job of queued.filter(({ waitsFor }) => !waitsFor.length)) {
+    // Another session may have created it a moment ago and still has to write the request
+    if (await hasContent(join(paths.job(job.id), 'request.md'))) return job;
+  }
+  return null;
+}
+
+/** Why nothing was started. */
+function describeIdle(board, isFull) {
+  const waiting = board.jobs.filter((job) => job.stage === 'queued');
+  const open = board.jobs.filter((job) => job.stage === 'pull-request');
+  return {
+    job: null,
+    isFull,
+    running: describeRunning(board),
+    waiting: waiting.map(({ id, waitsFor }) => ({ id, waitsFor })),
+    pullRequests: open.map(({ id, pr, reason }) => ({ id, url: pr?.url ?? null, reason })),
+  };
 }
 
 async function findBacklogItem(paths, board) {
@@ -118,11 +149,12 @@ async function findBacklogItem(paths, board) {
 
 /**
  * Starts the next queued job, or the next backlog item, for this session. Two sessions never get the same one.
- * With `queued`, the backlog is left alone.
+ * Nothing starts while as many jobs run as the project allows. With `queued`, the backlog is left alone.
  */
-export async function startNext({ paths, session }, { signoff, queued } = {}) {
+export async function startNext({ paths, project, session }, { signoff, queued } = {}) {
   return updateBoard(paths, async (board) => {
-    const ready = findReady(board);
+    const ready = await findReady(paths, board, project);
+    if (!hasRoom(board, project)) return describeIdle(board, true);
     if (ready) {
       start(ready, session);
       if (signoff) ready.signoff = true;
@@ -137,18 +169,13 @@ export async function startNext({ paths, session }, { signoff, queued } = {}) {
       await record(paths, job, 'Taken from the backlog.');
       return describeJob(paths, job);
     }
-    const waiting = board.jobs.filter((job) => job.stage === 'queued');
-    const open = board.jobs.filter((job) => job.stage === 'pull-request');
-    return {
-      job: null,
-      waiting: waiting.map(({ id, after }) => ({ id, after })),
-      pullRequests: open.map(({ id, pr, reason }) => ({ id, url: pr.url, reason })),
-    };
+    return describeIdle(board, false);
   });
 }
 
 /**
- * Reads the job list of a product spec: `### J1: Title` headings, each with a `Blocked by:` line.
+ * Reads the job list of a product spec: `### J1: Title` headings, each with a `Blocked by:` line, and
+ * a `Files:` line if it is known what the job changes.
  * @throws {FactoryError} when the list is empty or refers to a job that does not come earlier
  */
 export function parseJobList(spec) {
@@ -161,7 +188,14 @@ export function parseJobList(spec) {
   }
   const jobs = items.filter(Boolean).map(({ key, title, lines }) => {
     const body = lines.join('\n').trim();
-    return { key, title, body, after: body.match(BLOCKED_BY)?.[1].match(/J\d+/g) ?? [] };
+    const files = body.match(JOB_FILES)?.[1];
+    return {
+      key,
+      title,
+      body,
+      after: body.match(BLOCKED_BY)?.[1].match(/J\d+/g) ?? [],
+      touches: files ? parsePaths(files) : [],
+    };
   });
   if (!jobs.length) throw new FactoryError('The product spec lists no jobs ("### J1: <title>").');
   jobs.forEach(({ key, after }, index) => {
@@ -196,12 +230,13 @@ export async function queueJobs({ paths, session }, id) {
     assertOwner(plan, session);
     if (plan.next !== 'queue') throw new FactoryError(`Job ${id} has no approved job list to queue.`);
     const ids = new Map();
-    for (const { key, title, body, after } of items) {
+    for (const { key, title, body, after, touches } of items) {
       const job = await addJob(paths, board, {
         title,
         kind: 'feature',
         signoff: plan.signoff,
         after: after.map((name) => ids.get(name)),
+        touches,
         backlogItem: plan.backlogItem,
         parent: id,
       });
@@ -239,7 +274,7 @@ function actionsFor(job) {
   return [`run ${job.id}`, `rework ${job.id} <note>`];
 }
 
-export async function listJobs({ paths }) {
+export async function listJobs({ paths, project }) {
   const { jobs } = await readBoard(paths);
   return {
     jobs: jobs.map((job) => ({
@@ -248,6 +283,7 @@ export async function listJobs({ paths }) {
       stage: job.stage,
       owner: job.owner,
       reason: job.reason,
+      waitsFor: job.stage === 'queued' ? blockersOf({ jobs }, job, project) : [],
       pullRequest: job.pr?.url ?? null,
       actions: actionsFor(job),
     })),

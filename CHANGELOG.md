@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+## [0.1.0-beta.15] - 2026-12-24
+
+### Added
+
+- The factory runs up to 3 jobs at the same time and keeps to that limit over all sessions. Further jobs wait in the
+  queue. Use `"parallel": { "max": 1 }` in `docs/factory/project.json` if tests share a database or a port.
+- Jobs that change the same files are not built at the same time. The second one waits until the first is merged, and
+  its spec is then checked again. `parallel.ignore` lists files that must not make jobs wait, such as a changelog.
+
+### Changed
+
+- `/forgekit:factory next` works through all queued jobs and the backlog, not only the next one.
+- `/forgekit:factory run <job-id>` no longer starts a job that waits for another one without asking.
+
 ## [0.1.0-beta.14] - 2026-12-24
 
 ### Changed

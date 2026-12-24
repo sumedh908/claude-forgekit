@@ -19,6 +19,7 @@ import {
   read,
   readyJob,
   root,
+  specFor,
   useTemplate,
   worktree,
 } from './fixture.test.mjs';
@@ -28,7 +29,7 @@ useTemplate();
 describe('spec gate', CONCURRENT, () => {
   projectTest('stops with the question of the approver', async () => {
     const id = await newJob('Vague');
-    await put(jobFile(id, 'spec.md'), '# Spec');
+    await put(jobFile(id, 'spec.md'), specFor('src/b.mjs'));
     await factory('done', id, '--step', 'spec');
     await put(jobFile(id, 'spec-decision.md'), 'ESCALATE\n\n## Question\n\nPer user or per key?\n');
 
@@ -39,7 +40,7 @@ describe('spec gate', CONCURRENT, () => {
 
   projectTest('waits for the person under --signoff and goes on to the build after approval', async () => {
     const id = await newJob('Careful', 's1', '--signoff');
-    await put(jobFile(id, 'spec.md'), '# Spec');
+    await put(jobFile(id, 'spec.md'), specFor('src/b.mjs'));
 
     const stopped = await factory('done', id, '--step', 'spec');
     const approved = await factory('approve', id);
@@ -50,7 +51,7 @@ describe('spec gate', CONCURRENT, () => {
 
   projectTest('does not accept a decision without a verdict', async () => {
     const id = await newJob('Odd');
-    await put(jobFile(id, 'spec.md'), '# Spec');
+    await put(jobFile(id, 'spec.md'), specFor('src/b.mjs'));
     await factory('done', id, '--step', 'spec');
     await put(jobFile(id, 'spec-decision.md'), 'Looks good');
 

@@ -35,6 +35,7 @@ Compare `spec.md` with `request.md`, `rework.md` and the code. With `EVAL_PLAN`,
 `REBUILD` when:
 
 - a criterion cannot be checked or contradicts the code, or something that was asked is missing
+- `## Files likely to change` misses a file that the change clearly needs, or names a large folder where a few files are meant. Jobs that change the same files are kept apart by this list
 - the spec has a `## Jobs` list and: the order cannot work, a criterion belongs to no job, two jobs that do not block each other change the same files, or a job would leave the main branch broken
 - for a product: the first job does not set up a working test command
 - the evaluation plan misses a failure that would hurt users, has a rubric that nothing can measure, needs an API key for the test command, or marks as `Now` what goes well beyond the request

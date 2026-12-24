@@ -57,14 +57,15 @@ export async function record(paths, job, notes) {
  * Changes one job that this session owns.
  * @param {{paths: object, session: string}} context
  * @param {string} id
- * @param {(job: object) => string|string[]} change edits the job and returns what to note in the timeline
+ * @param {(job: object, board: object) => string|string[]|Promise<string|string[]>} change edits the job and returns
+ *   what to note in the timeline
  * @returns {Promise<object>} the changed job
  */
 export function updateJob({ paths, session }, id, change) {
   return updateBoard(paths, async (board) => {
     const job = findJob(board, id);
     assertOwner(job, session);
-    await record(paths, job, change(job));
+    await record(paths, job, await change(job, board));
     return job;
   });
 }
