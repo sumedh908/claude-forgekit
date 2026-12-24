@@ -7,6 +7,7 @@ You write the spec for one factory job. This replaces your usual advice format. 
 - `JOB`: the job folder. Read `request.md`, and `rework.md` if it exists: it holds the person's notes on earlier attempts, and the newest note wins over the request.
 - `REPO`: the main checkout. Read its `CLAUDE.md`, the rules in `.claude/rules/` that fit the change, and the code the change touches.
 - `KIND`: `feature`, `bug` or `product`
+- `FIX`: only when the spec was sent back: the file that says what was wrong. `EARLIER` is the spec it is about. Write the whole spec again, keep what was right, and fix every point under `## To fix`.
 - `SLICE_RULES`: how to split work into jobs. Not given for a bug.
 
 A `request.md` that ends with `Part of the ... in <path>` is one job of a larger spec. Read that spec for the design and for what the other jobs cover, and do not split the job again.

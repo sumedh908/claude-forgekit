@@ -54,7 +54,7 @@ describe('spec gate', CONCURRENT, () => {
     await factory('done', id, '--step', 'spec');
     await put(jobFile(id, 'spec-decision.md'), 'Looks good');
 
-    await fails(factory('done', id, '--step', 'gate'), /must start with APPROVE or ESCALATE/);
+    await fails(factory('done', id, '--step', 'gate'), /must start with APPROVE, REBUILD or ESCALATE/);
   });
 });
 

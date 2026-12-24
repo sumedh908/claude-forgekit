@@ -58,6 +58,9 @@ async function addJob(paths, board, { title, kind, signoff = false, after = [], 
     fix: null,
     needsFullReview: false,
     attempts: { steps: {}, rounds: 0, merges: 0, reworks: 0 },
+    history: {},
+    startedAt: null,
+    finishedAt: null,
     backlogItem,
     parent,
     isSplit: false,
@@ -68,7 +71,7 @@ async function addJob(paths, board, { title, kind, signoff = false, after = [], 
 }
 
 function start(job, session) {
-  job.owner = session;
+  Object.assign(job, { owner: session, startedAt: new Date().toISOString() });
   goTo(job, 'spec');
 }
 

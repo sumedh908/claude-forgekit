@@ -22,6 +22,7 @@ export const VERDICT_PASS = 'PASS';
 export const VERDICT_CHANGES = 'CHANGES';
 export const APPROVE = 'APPROVE';
 export const ESCALATE = 'ESCALATE';
+export const REBUILD = 'REBUILD';
 /** The file that holds the decision of each step an approver judges. */
 export const DECISION_FILES = Object.freeze({ gate: 'spec-decision.md', approval: 'decision.md' });
 
@@ -29,6 +30,11 @@ export const DECISION_FILES = Object.freeze({ gate: 'spec-decision.md', approval
 export const stepsOf = (job) => STEPS[job.kind === 'product' || job.isSplit ? 'product' : 'change'];
 export const roundFolder = (paths, job, round = job.round) => join(paths.job(job.id), `round-${round}`);
 export const acceptedFile = (paths, job) => join(roundFolder(paths, job), 'accepted.md');
+
+/** Adds to what the report counts. It survives a rework, unlike the attempts. Edits the job in place. */
+export function count(job, name) {
+  job.history = { ...job.history, [name]: (job.history?.[name] ?? 0) + 1 };
+}
 
 /** Moves a job to a step, dropping what it had completed from there on. Edits the job in place. */
 export function goTo(job, step) {
@@ -44,11 +50,16 @@ export function complete(job, step) {
   const next = steps[steps.indexOf(step) + 1];
   job.completed = [...new Set([...job.completed, step])];
   if (next) goTo(job, next);
-  else Object.assign(job, { next: null, stage: 'merged', status: 'done', reason: '', stoppedAt: null });
+  else {
+    const finishedAt = new Date().toISOString();
+    Object.assign(job, { next: null, stage: 'merged', status: 'done', reason: '', stoppedAt: null, finishedAt });
+  }
 }
 
 /** Stops a job until a person decides. Edits the job in place. */
 export function stop(job, reason, cause) {
+  const stops = [...(job.history?.stops ?? []), { step: job.next, cause, at: new Date().toISOString() }];
+  job.history = { ...job.history, stops };
   Object.assign(job, { stage: 'needs-human', status: 'waiting', reason, stoppedAt: { step: job.next, cause } });
 }
 

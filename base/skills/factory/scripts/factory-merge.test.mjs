@@ -1,6 +1,6 @@
 import { describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { appendFile, readdir } from 'node:fs/promises';
+import { appendFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   approve,
@@ -12,6 +12,7 @@ import {
   exists,
   factory,
   factoryProcess,
+  fails,
   git,
   github,
   jobFile,
@@ -25,6 +26,7 @@ import {
   readyJob,
   remoteHas,
   root,
+  SCENARIOS,
   setGithub,
   useTemplate,
   worktree,
@@ -39,7 +41,8 @@ describe('merge', CONCURRENT, () => {
     await passSpec(job.id);
     await build(job.id, { 'src/b.mjs': 'const b = 1;\n' });
     await passReview(job.id);
-    await put(jobFile(job.id, 'decision.md'), 'APPROVE\n\nFine.\n\n## Known limits\n\n- Slow\n\n## Reasons\n\nMine.\n');
+    const known = '\n## Known limits\n\n- Slow\n\n## Reasons\n\nMine.\n';
+    await put(jobFile(job.id, 'decision.md'), `APPROVE\n\nFine.\n${SCENARIOS}${known}`);
     await factory('done', job.id, '--step', 'approval');
     const before = await mainHead();
 
@@ -136,7 +139,42 @@ describe('merge', CONCURRENT, () => {
     const second = await factory('merge', id, '--no-new-failures');
 
     assert.equal(first.outcome, 'compare');
-    assert.equal(second.outcome, 'merged');
+    assert.equal(second.outcome, 'waiting');
+    assert.match(second.reason, /no test command and no check on GitHub passed/);
+  });
+
+  projectTest('merges a change with old test failures when a check on GitHub passed', async () => {
+    await commitToMain({ broken: '' });
+    const id = await readyJob('Red', { 'src/b.mjs': 'const b = 1;\n' });
+    await setGithub({ checks: [{ name: 'ci', status: 'COMPLETED', conclusion: 'SUCCESS' }] });
+    await factory('merge', id);
+
+    assert.equal((await factory('merge', id, '--no-new-failures')).outcome, 'merged');
+  });
+
+  projectTest('leaves a change that nothing has tested to the person, also when it is run again', async () => {
+    await factory('configure', '--test', '');
+    const id = await readyJob('Untested', { 'src/b.mjs': 'const b = 1;\n' });
+
+    const first = await factory('merge', id);
+    await factory('claim', id);
+    const second = await factory('merge', id);
+
+    assert.deepStrictEqual([first.outcome, second.outcome], ['waiting', 'waiting']);
+    assert.equal((await github()).prs[0].state, 'OPEN');
+    assert.equal(await remoteHas('src/b.mjs'), false);
+  });
+
+  projectTest('does not take the approval of an earlier attempt for a new one', async () => {
+    const id = await readyJob('Clash', { 'a.flag': '', 'src/b.mjs': 'const b = 1;\n' });
+    await commitToMain({ 'b.flag': '' });
+    await factory('merge', id);
+    await commit(worktree(id), { 'src/b.mjs': 'const b = 2;\n' });
+    await factory('done', id, '--step', 'build');
+    await passReview(id);
+
+    await fails(factory('done', id, '--step', 'approval'), /must start with APPROVE/);
+    assert.match(await read(jobFile(id, 'earlier/decision-1.md')), /^APPROVE/);
   });
 
   projectTest('starts a job from the remote main and names local commits that it leaves out', async () => {
@@ -147,43 +185,5 @@ describe('merge', CONCURRENT, () => {
 
     assert.equal(await exists(join(worktree(id), 'src/local.mjs')), false);
     assert.match(await read(jobFile(id, 'status.md')), /does not contain 1 commits of local main/);
-  });
-});
-
-describe('rework', CONCURRENT, () => {
-  projectTest('restarts from the current main and keeps the earlier attempt', async () => {
-    const id = await newJob('Again');
-    await passSpec(id);
-    await build(id, { 'src/b.mjs': 'const b = 1;\n' });
-    await put(join(worktree(id), 'draft.mjs'), 'unsaved');
-
-    const { next } = await factory('rework', id, '--note', 'Use a map');
-
-    assert.equal(next, 'spec');
-    assert.ok(await exists(jobFile(id, 'attempt-1/build.md')));
-    assert.ok(await git(root(), 'rev-parse', `factory/${id}-attempt-1`));
-    assert.equal(await read(join(`${worktree(id)}-attempt-1`, 'draft.mjs')), 'unsaved');
-    assert.match(await read(jobFile(id, 'rework.md')), /Use a map/);
-    const files = await readdir(jobFile(id, '.'));
-    assert.deepStrictEqual(files.sort(), ['attempt-1', 'request.md', 'rework.md', 'status.md']);
-  });
-
-  projectTest('uses a new branch when the earlier one has a pull request', async () => {
-    const id = await readyJob('Again', { 'src/b.mjs': 'const b = 1;\n' });
-    await setGithub({ mergeStateStatus: 'BLOCKED' });
-    const { pullRequest } = await factory('merge', id);
-
-    const { job } = await factory('rework', id, '--note', 'Differently');
-    await setGithub({ mergeStateStatus: 'CLEAN' });
-    await passSpec(id);
-    await build(id, { 'src/c.mjs': 'const c = 1;\n' });
-    await passReview(id);
-    await approve(id);
-    const { outcome } = await factory('merge', id);
-
-    assert.equal(job.branch, `factory/${id}-rework-1`);
-    assert.ok((await read(jobFile(id, 'status.md'))).includes(`if you do not need it: ${pullRequest}`));
-    assert.equal(outcome, 'merged');
-    assert.deepStrictEqual((await github()).prs.map(({ state }) => state), ['OPEN', 'MERGED']);
   });
 });

@@ -52,7 +52,7 @@ describe('review', CONCURRENT, () => {
     assert.equal(next, 'review');
   });
 
-  projectTest('reruns reviewers that asked for changes or newly apply, then stops after the last round', async () => {
+  projectTest('reruns reviewers that asked for changes or newly apply, then stops after a fresh builder', async () => {
     const id = await newJob('Rounds');
     await passSpec(id);
     await build(id, { 'src/b.mjs': 'const b = 1;\n' });
@@ -65,9 +65,15 @@ describe('review', CONCURRENT, () => {
 
     const second = await factory('round', id);
     await report(id, second, { security: 'CHANGES' });
+    const beforeFresh = await factory('verdicts', id);
+    const { fix } = await jobOf(id);
+    await appendFile(jobFile(id, 'build.md'), '\n## Round 2\n');
+    await factory('done', id, '--step', 'build');
+    await report(id, await factory('round', id), { security: 'CHANGES' });
     const last = await factory('verdicts', id);
 
     assert.equal(first.next, 'build');
+    assert.deepStrictEqual([beforeFresh.next, fix.isFresh], ['build', true]);
     assert.deepStrictEqual(second.reviewers.map(({ name }) => name), ['security', 'infra']);
     assert.equal(last.stage, 'needs-human');
     assert.equal((await jobOf(id)).passedRound.code, 1);
@@ -85,5 +91,13 @@ describe('review', CONCURRENT, () => {
     const names = round.reviewers.map(({ name }) => name);
     assert.ok(names.includes('db-query') && !names.includes('performance'));
     assert.equal(round.skipped.performance, 'only a rename');
+  });
+
+  projectTest('does not let the orchestrator leave out the security review of changed code', async () => {
+    const id = await newJob('Unsafe');
+    await passSpec(id);
+    await build(id, { 'src/b.mjs': 'const b = 1;\n' });
+
+    await fails(factory('round', id, '--exclude', 'security: only a rename'), /security review cannot be left out/);
   });
 });

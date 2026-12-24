@@ -36,12 +36,12 @@ describe('init', CONCURRENT, () => {
 
   projectTest('suggests commands from the project files', async () => {
     await rm(at('docs/factory/project.json'));
-    await put(at('package.json'), JSON.stringify({ scripts: { test: 'vitest' } }));
+    await put(at('package.json'), JSON.stringify({ scripts: { test: 'vitest', dev: 'vite' } }));
     await put(at('package-lock.json'), '{}');
 
     const { detected } = await factory('init');
 
-    assert.deepStrictEqual(detected, { main: 'main', setup: 'npm ci', test: 'npm test' });
+    assert.deepStrictEqual(detected, { main: 'main', setup: 'npm ci', test: 'npm test', start: 'npm run dev' });
   });
 
   projectTest('refuses a session that was started below the main checkout', async () => {

@@ -9,18 +9,30 @@ import { removeWorktree } from './worktree.mjs';
 /** Jobs whose pull request a person may have merged or closed. A running job looks after its own. */
 const isWaiting = (job) => Boolean(job.pr) && job.next === 'merge' && job.status === 'waiting';
 
+/** The commit that the merge made on the main branch, or null when GitHub does not say. */
+async function findMergeCommit({ paths, project }, { pr }) {
+  try {
+    const { mergeCommit } = await viewPullRequest(paths.root, project.pullRequests.repository, pr.number);
+    return mergeCommit?.oid ?? null;
+  } catch (error) {
+    if (error instanceof FactoryError) return null; // only the report needs it
+    throw error;
+  }
+}
+
 /** Marks a job as done after its pull request was merged. Any session may do it. */
 export async function finishMerged(context, id) {
   const { paths } = context;
   const before = findJob(await readBoard(paths), id);
   const problem = await fetchBase(context); // the next job starts from what was just merged
   await tickBacklog(context, before);
+  const mergeCommit = await findMergeCommit(context, before);
   const cleanup = await removeWorktree(paths, id);
   const job = await updateBoard(paths, async (board) => {
     const current = findJob(board, id);
     if (current.next !== 'merge') return current;
     complete(current, 'merge');
-    current.trial = null;
+    Object.assign(current, { trial: null, mergeCommit, mergedBy: current.isMergeAsked ? 'factory' : 'person' });
     const notes = [`Pull request merged: ${current.pr.url}`, cleanup, ...(problem ? [`Note: ${problem}`] : [])];
     await record(paths, current, notes);
     return current;

@@ -27,6 +27,16 @@ export async function firstLine(path) {
   return ((await readText(path)) ?? '').split('\n', 1)[0].trim();
 }
 
+/** @returns {string} the text below a `## ` heading, up to the next one, or '' when it is not there */
+export function sectionOf(text, heading) {
+  const lines = (text ?? '').split(/\r?\n/);
+  const start = lines.findIndex((line) => line.trim() === `## ${heading}`);
+  if (start === -1) return '';
+  const rest = lines.slice(start + 1);
+  const end = rest.findIndex((line) => line.startsWith('## '));
+  return rest.slice(0, end === -1 ? undefined : end).join('\n').trim();
+}
+
 async function replace(from, to) {
   for (let attempt = 1; ; attempt++) {
     try {

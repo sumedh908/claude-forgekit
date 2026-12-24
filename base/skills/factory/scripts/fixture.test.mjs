@@ -122,7 +122,7 @@ export async function passReview(id, session = 's1') {
 }
 
 export async function approve(id, session = 's1') {
-  await put(jobFile(id, 'decision.md'), 'APPROVE\n\nAll criteria checked.');
+  await put(jobFile(id, 'decision.md'), `APPROVE\n\nAll criteria checked.\n${SCENARIOS}`);
   return factoryAs(session, 'done', id, '--step', 'approval');
 }
 
@@ -137,6 +137,8 @@ export async function readyJob(title, files, session = 's1') {
 }
 
 export const FILES = Object.freeze({ 'src/b.mjs': 'const b = 1;\n' });
+/** What a final approval has to hold besides its verdict. */
+export const SCENARIOS = '\n## Scenarios\n\n- Opened the page: it shows b.\n';
 /** The id of the job that `useTemplate(() => readyJob('Ready', FILES))` prepares. */
 export const READY = '001-ready';
 

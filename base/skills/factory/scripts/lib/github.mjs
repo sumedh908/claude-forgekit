@@ -6,7 +6,7 @@ const MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
 const TIMEOUT_MS = 120_000;
 const CAN_PUSH = Object.freeze(['WRITE', 'MAINTAIN', 'ADMIN']);
 const NO_BRANCH = 2; // exit code of `git ls-remote --exit-code`
-const VIEW_FIELDS = 'number,url,state,headRefOid,mergeStateStatus,statusCheckRollup';
+const VIEW_FIELDS = 'number,url,state,headRefOid,mergeStateStatus,statusCheckRollup,mergeCommit';
 const ACTIONS_RUN = /\/actions\/runs\/(\d+)(?:\/job\/(\d+))?/;
 
 /** Tests replace `gh` with a Node script through FORGEKIT_GH. */

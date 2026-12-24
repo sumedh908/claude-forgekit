@@ -58,7 +58,7 @@ describe('install', () => {
     const commands = Object.values(hooks)
       .flat()
       .flatMap((group) => group.hooks.map((hook) => hook.command));
-    assert.equal(commands.length, 5);
+    assert.equal(commands.length, 6);
     assert.ok(!commands.some((command) => command.includes('validate-memory-write')));
   });
 

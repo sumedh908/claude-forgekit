@@ -3,8 +3,11 @@ import { FactoryError } from './errors.mjs';
 import { readText } from './files.mjs';
 import { tryGit } from './git.mjs';
 
-/** Review rounds, retries of a failed step, and merges that go back to the builder. */
-export const DEFAULT_LIMITS = Object.freeze({ rounds: 2, retries: 2, merges: 2 });
+/**
+ * Review rounds, retries of a failed step, merges that go back to the builder, times that each gate sends a job
+ * back, and fresh builders that get one more round when the review rounds run out.
+ */
+export const DEFAULT_LIMITS = Object.freeze({ rounds: 2, retries: 2, merges: 2, rebuilds: 2, freshBuilders: 1 });
 
 /**
  * How long a pull request waits for its checks: `graceSeconds` for the first one to appear, and `settleSeconds`
@@ -16,6 +19,12 @@ export const DEFAULT_CHECKS = Object.freeze({
   pollSeconds: 10,
   timeoutMinutes: 30,
 });
+/** What a change may have and still be merged without a person. See risk.mjs. */
+export const DEFAULT_RISK = Object.freeze({ paths: [], maxLines: 500 });
+/** `low-risk` merges tested changes of low risk. `never` leaves every merge to the person. */
+export const AUTO_MERGE = Object.freeze(['low-risk', 'never']);
+/** Where jobs run: on this machine as it is, or only inside the project's dev container. */
+export const ISOLATION = Object.freeze(['none', 'container']);
 export const DEFAULT_REMOTE = 'origin';
 
 /** Every path the factory uses in a project. */
@@ -62,9 +71,23 @@ function parseProject(text) {
 const withDefaults = (project) => ({
   ...project,
   remote: project.remote ?? DEFAULT_REMOTE,
+  autoMerge: project.autoMerge ?? AUTO_MERGE[0],
+  isolation: project.isolation ?? ISOLATION[0],
   limits: { ...DEFAULT_LIMITS, ...project.limits },
   checks: { ...DEFAULT_CHECKS, ...project.checks },
+  risk: { ...DEFAULT_RISK, ...project.risk },
 });
+
+/** Settings that decide what merges without a person must not be misread. */
+function assertPolicy({ autoMerge, isolation, risk }) {
+  const at = 'in docs/factory/project.json';
+  if (!AUTO_MERGE.includes(autoMerge)) throw new FactoryError(`"autoMerge" ${at} must be ${AUTO_MERGE.join(' or ')}.`);
+  if (!ISOLATION.includes(isolation)) throw new FactoryError(`"isolation" ${at} must be ${ISOLATION.join(' or ')}.`);
+  const hasPaths = Array.isArray(risk.paths) && risk.paths.every((path) => typeof path === 'string' && path);
+  if (!hasPaths || !Number.isInteger(risk.maxLines)) {
+    throw new FactoryError(`"risk" ${at} needs "paths" (a list of files and folders) and "maxLines" (a number).`);
+  }
+}
 
 /**
  * @param {string} cwd
@@ -77,5 +100,6 @@ export async function openContext(cwd, session) {
   const text = await readText(paths.project);
   if (text === null) throw new FactoryError('The factory is not set up here. Run "/forgekit:factory init" first.');
   const project = withDefaults(parseProject(text));
+  assertPolicy(project);
   return { cwd, paths, project, session };
 }

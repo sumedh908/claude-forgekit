@@ -10,7 +10,7 @@ For a job of kind `product`. The person answers questions once, before the loop 
    - the stack: recommend one that fits, with a reason
    - where data is kept, whether people sign in, where it will run
    - anything that would change the job list if you guessed wrong
-3. **Commands.** Agree on the setup and test commands that the project will have, and save them with `F configure`. They do not work until the first job has created the project, so its baseline fails. That is expected.
+3. **Commands.** Agree on the setup, test and start commands that the project will have, and save them with `F configure`. They do not work until the first job has created the project, so its baseline fails. That is expected.
 4. `F new --kind product --title '<name>'`, then write `request.md`: the brief unchanged, followed by a section `## Answers` with each question and answer, and the agreed commands.
 
 ## Plan
@@ -22,6 +22,6 @@ For a job of kind `product`. The person answers questions once, before the loop 
 Run the jobs as in **Several jobs** in `SKILL.md`. The first job runs alone, because every other job is blocked by it.
 
 - A job that becomes `needs-human` does not end the run. `F next --queued` returns the jobs that do not depend on it.
-- A job whose pull request waits for a person does not end the run either. The jobs that depend on it start after it is merged.
+- A job whose pull request waits for a person does not end the run either. This is usual for the first job, which adds dependencies, so tell the person at once. The jobs that depend on it start after it is merged.
 - When only jobs that wait for such jobs are left, stop and tell the person which decision or pull request they are waiting for. `/forgekit:factory next` continues.
 - At the end, say what works, how to start the product, and which jobs are not merged.

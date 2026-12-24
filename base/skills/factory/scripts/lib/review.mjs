@@ -1,12 +1,11 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { findJob, readBoard, updateJob } from './board.mjs';
+import { readChange } from './change.mjs';
 import { FactoryError } from './errors.mjs';
 import { firstLine } from './files.mjs';
-import { git, gitList } from './git.mjs';
-import { baseRefOf } from './remote.mjs';
-import { REVIEWER_NAMES, changedSourceLines, reviewersFor } from './scope.mjs';
-import { VERDICT_CHANGES, VERDICT_PASS, complete, goTo, roundFolder, stop } from './steps.mjs';
+import { REVIEWER_NAMES, reviewersFor } from './scope.mjs';
+import { VERDICT_CHANGES, VERDICT_PASS, complete, count, goTo, roundFolder, stop } from './steps.mjs';
 import { uncommittedFiles } from './worktree.mjs';
 
 const VERDICTS = new Map([
@@ -15,16 +14,6 @@ const VERDICTS = new Map([
 ]);
 const PENDING = 'pending';
 const SKIPPED = 'skipped';
-
-async function readChange(context, job) {
-  const { paths } = context;
-  const base = await git(paths.root, ['merge-base', await baseRefOf(context), job.branch]);
-  const range = `${base}..${job.branch}`;
-  const files = await gitList(paths.root, ['diff', '--name-only', '--no-renames', '-z', range]);
-  const deleted = await gitList(paths.root, ['diff', '--name-only', '--no-renames', '--diff-filter=D', '-z', range]);
-  const diff = await git(paths.root, ['-c', 'core.quotepath=off', 'diff', '--no-color', '--no-ext-diff', '-U0', range]);
-  return { base, files, deleted, lines: changedSourceLines(diff) };
-}
 
 /** Lists the changed files and which reviewers apply, without changing the job. */
 export async function showScope(context, id) {
@@ -47,6 +36,13 @@ function parseExclusions(exclude) {
       return [name.trim(), reason.join(':').trim()];
     }),
   );
+}
+
+/** @throws {FactoryError} when a review is left out that must always run */
+function assertMayExclude({ applies }, excluded) {
+  if (excluded.security && applies.includes('security')) {
+    throw new FactoryError('The security review cannot be left out when code or configuration changed.');
+  }
 }
 
 /** The orchestrator's judgment on top of what the changed files say. */
@@ -99,12 +95,15 @@ export async function startRound(context, id, { include = [], exclude = [] } = {
   }
   await assertCommitted(paths, id);
   const change = await readChange(context, before);
-  const scope = adjust(reviewersFor(change), { include, excluded });
+  const needed = reviewersFor(change);
+  assertMayExclude(needed, excluded);
+  const scope = adjust(needed, { include, excluded });
   const job = await updateJob(context, id, (current) => {
     const verdictOf = (name) => (hasPassed(current, name) ? VERDICT_PASS : PENDING);
     const reviews = REVIEWER_NAMES.map((name) => [name, scope.applies.includes(name) ? verdictOf(name) : SKIPPED]);
     current.round += 1;
     current.attempts.rounds += 1;
+    count(current, 'rounds');
     Object.assign(current, {
       reviews: Object.fromEntries(reviews),
       skipReasons: scope.skipped,
@@ -146,7 +145,15 @@ function decide(job, limits) {
     return `Review round ${job.round} passed.`;
   }
   const names = failed.join(', ');
-  if (job.attempts.rounds >= limits.rounds) {
+  const isLastRound = job.attempts.rounds >= limits.rounds;
+  const freshBuilders = job.attempts.freshBuilders ?? 0;
+  if (isLastRound && freshBuilders < limits.freshBuilders) {
+    goTo(job, 'build');
+    Object.assign(job.attempts, { freshBuilders: freshBuilders + 1, rounds: limits.rounds - 1 });
+    job.fix = { kind: 'review', round: job.round, isFresh: true };
+    return `Still changes requested after round ${job.round}: ${names}. A fresh builder gets one more round.`;
+  }
+  if (isLastRound) {
     const question = 'Accept the findings as they are, or have it reworked?';
     stop(job, `Still changes requested after round ${job.round}: ${names}. ${question}`, 'rounds');
     return `Stopped: no review rounds left. Changes requested by ${names}.`;

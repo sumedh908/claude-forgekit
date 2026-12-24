@@ -16,9 +16,8 @@ function normalize(check) {
   return { name: check.name ?? check.context, url: check.detailsUrl ?? check.targetUrl ?? null, result };
 }
 
-/** Sorts the checks of a pull request. Anything unknown counts as pending, never as passed. */
-export function sortChecks(rollup) {
-  const checks = (rollup ?? []).map(normalize);
+/** Sorts normalized checks. Anything unknown counts as pending, never as passed. */
+function sortChecks(checks) {
   const those = (results) => checks.filter(({ result }) => results.includes(result));
   const known = [...PASSED, ...FAILED, ...HELD];
   return { failed: those(FAILED), held: those(HELD), pending: checks.filter(({ result }) => !known.includes(result)) };
@@ -30,17 +29,21 @@ const namesOf = (checks) => checks.map(({ name }) => name).join(', ');
  * What a pull request allows now.
  * @param {object} view from `viewPullRequest`
  * @param {string} sha the commit that was approved and tested
- * @returns {{outcome: string, reason?: string, failed?: object[]}} `pending` means ask again later
+ * @returns {{outcome: string, reason?: string, failed?: object[], hasPassed?: boolean}} `pending` means ask again
+ *   later. `hasPassed` says whether any check succeeded, because a pull request without checks is `ready` too
  */
 export function judge(view, sha) {
   if (view.state !== 'OPEN') return { outcome: view.state.toLowerCase() };
   if (view.headRefOid !== sha) return { outcome: 'pending', reason: 'its latest commit is not the approved one' };
-  const { failed, held, pending } = sortChecks(view.statusCheckRollup);
+  const checks = (view.statusCheckRollup ?? []).map(normalize);
+  const { failed, held, pending } = sortChecks(checks);
   if (pending.length) return { outcome: 'pending', reason: `checks are still running: ${namesOf(pending)}`, failed };
   if (failed.length) return { outcome: 'failed', failed };
   if (held.length) return { outcome: 'held', reason: `these checks need you: ${namesOf(held)}` };
   if (OUTDATED.includes(view.mergeStateStatus)) return { outcome: 'outdated' };
-  if (MERGEABLE.includes(view.mergeStateStatus)) return { outcome: 'ready' };
+  if (MERGEABLE.includes(view.mergeStateStatus)) {
+    return { outcome: 'ready', hasPassed: checks.some(({ result }) => result === 'SUCCESS') };
+  }
   if (view.mergeStateStatus === 'UNKNOWN') return { outcome: 'pending', reason: 'GitHub is still checking it' };
   return { outcome: 'held', reason: 'the repository requires a review or another condition first' };
 }

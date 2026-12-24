@@ -11,6 +11,7 @@ import {
   git,
   github,
   jobFile,
+  jobOf,
   projectTest,
   put,
   read,
@@ -29,6 +30,59 @@ useTemplate(() => readyJob('Ready', FILES));
 const CHECK_URL = 'https://github.com/me/app/actions/runs/7/job/8';
 const check = (conclusion) => ({ name: 'ci', status: 'COMPLETED', conclusion, detailsUrl: CHECK_URL });
 const RUNNING = Object.freeze({ name: 'ci', status: 'IN_PROGRESS', conclusion: '' });
+
+describe('who merges', CONCURRENT, () => {
+  projectTest('leaves a risky change to the person, and finishes after they merged it', async () => {
+    const id = await readyJob('Risky', { 'db/migrations/1.sql': 'create table a (b int);\n' });
+
+    const first = await factory('merge', id);
+    await factory('claim', id);
+    const again = await factory('merge', id);
+    const { prs } = await github();
+    await setGithub({ events: [{ merged: true }] });
+    await factory('list');
+
+    assert.deepStrictEqual([first.outcome, again.outcome], ['waiting', 'waiting']);
+    assert.match(first.reason, /you decide, because it changes database migrations \(db\/migrations\/1\.sql\)/);
+    assert.match(prs[0].body, /## Needs a person\n\n- It changes database migrations/);
+    assert.equal((await jobOf(id)).stage, 'merged');
+  });
+
+  projectTest('leaves a change to the person when the approver notes a risk', async () => {
+    await put(jobFile(READY, 'decision.md'), 'APPROVE\n\nFine.\n\n## Needs a person\n\n- Sends mail to customers\n');
+
+    const { outcome, reason } = await factory('merge', READY);
+
+    assert.equal(outcome, 'waiting');
+    assert.match(reason, /the approver noted: - Sends mail to customers/);
+  });
+
+  projectTest('merges nothing when automatic merging is off, and says what it would have merged', async () => {
+    await factory('configure', '--auto-merge', 'never');
+
+    const { outcome, reason } = await factory('merge', READY);
+
+    assert.equal(outcome, 'waiting');
+    assert.match(reason, /automatic merging is off \(otherwise this one would have been merged\)/);
+    assert.equal((await jobOf(READY)).wouldMerge, true);
+  });
+
+  projectTest('refuses a merge policy that it does not know', async () => {
+    await fails(factory('configure', '--auto-merge', 'always'), /low-risk\|never/);
+    const project = JSON.parse(await read(at('docs/factory/project.json')));
+    await put(at('docs/factory/project.json'), JSON.stringify({ ...project, risk: { maxLines: 'many' } }));
+
+    await fails(factory('merge', READY), /"risk" .* needs "paths"/);
+  });
+
+  projectTest('sees only changed dependencies in a package.json', async () => {
+    const id = await readyJob('Script', { 'package.json': '{"scripts":{"a":"b"}}\n' });
+    const other = await readyJob('Package', { 'pkg/package.json': '{"dependencies":{"a":"1"}}\n' });
+
+    assert.equal((await factory('merge', id)).outcome, 'merged');
+    assert.match((await factory('merge', other)).reason, /changes dependencies \(pkg\/package\.json\)/);
+  });
+});
 
 describe('checks', CONCURRENT, () => {
   projectTest('waits for running checks and merges when they pass', async () => {
