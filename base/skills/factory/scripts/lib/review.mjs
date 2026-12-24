@@ -6,6 +6,7 @@ import { FactoryError } from './errors.mjs';
 import { firstLine } from './files.mjs';
 import { REVIEWER_NAMES, reviewersFor } from './scope.mjs';
 import { VERDICT_CHANGES, VERDICT_PASS, complete, count, goTo, roundFolder, stop } from './steps.mjs';
+import { assertReviewers, parseReasons, teamOf } from './team.mjs';
 import { uncommittedFiles } from './worktree.mjs';
 
 const VERDICTS = new Map([
@@ -19,23 +20,8 @@ const SKIPPED = 'skipped';
 export async function showScope(context, id) {
   const job = findJob(await readBoard(context.paths), id);
   const { base, files, deleted, lines } = await readChange(context, job);
-  return { base, files, deleted, ...reviewersFor({ files, lines }) };
-}
-
-function assertNames(names) {
-  const unknown = names.find((name) => !REVIEWER_NAMES.includes(name));
-  if (unknown) throw new FactoryError(`Unknown reviewer "${unknown}". Use one of: ${REVIEWER_NAMES.join(', ')}.`);
-}
-
-/** `name: reason` entries as an object. */
-function parseExclusions(exclude) {
-  return Object.fromEntries(
-    exclude.map((entry) => {
-      const [name, ...reason] = entry.split(':');
-      if (!reason.join(':').trim()) throw new FactoryError(`Say why ${name} is skipped: --exclude "${name}: <reason>"`);
-      return [name.trim(), reason.join(':').trim()];
-    }),
-  );
+  const scope = adjust(reviewersFor({ files, lines }), { include: teamOf(job), excluded: {} });
+  return { base, files, deleted, ...scope, team: job.team ?? {} };
 }
 
 /** @throws {FactoryError} when a review is left out that must always run */
@@ -45,7 +31,7 @@ function assertMayExclude({ applies }, excluded) {
   }
 }
 
-/** The orchestrator's judgment on top of what the changed files say. */
+/** The team of the job and the orchestrator's judgment on top of what the changed files say. */
 function adjust({ applies, skipped }, { include, excluded }) {
   const wanted = [...applies, ...include];
   const names = REVIEWER_NAMES.filter((name) => wanted.includes(name) && !excluded[name]);
@@ -84,8 +70,8 @@ async function assertCommitted(paths, id) {
  */
 export async function startRound(context, id, { include = [], exclude = [] } = {}) {
   const { paths } = context;
-  const excluded = parseExclusions(exclude);
-  assertNames([...include, ...Object.keys(excluded)]);
+  const excluded = parseReasons(exclude, (name) => `Say why ${name} is skipped: --exclude "${name}: <reason>"`);
+  assertReviewers([...include, ...Object.keys(excluded)]);
   const before = findJob(await readBoard(paths), id);
   if (before.next !== 'review') {
     throw new FactoryError(`Job ${id} is not ready for review. Its next step is ${before.next}.`);
@@ -97,7 +83,7 @@ export async function startRound(context, id, { include = [], exclude = [] } = {
   const change = await readChange(context, before);
   const needed = reviewersFor(change);
   assertMayExclude(needed, excluded);
-  const scope = adjust(needed, { include, excluded });
+  const scope = adjust(needed, { include: [...teamOf(before), ...include], excluded });
   const job = await updateJob(context, id, (current) => {
     const verdictOf = (name) => (hasPassed(current, name) ? VERDICT_PASS : PENDING);
     const reviews = REVIEWER_NAMES.map((name) => [name, scope.applies.includes(name) ? verdictOf(name) : SKIPPED]);

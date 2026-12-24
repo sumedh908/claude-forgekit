@@ -16,6 +16,7 @@ import { syncPullRequests } from './lib/pull-requests.mjs';
 import { reportJobs } from './lib/report.mjs';
 import { collectVerdicts, showRound, showScope, startRound } from './lib/review.mjs';
 import { configure, initialize } from './lib/setup.mjs';
+import { setTeam } from './lib/team.mjs';
 import { ensureWorktree } from './lib/worktree.mjs';
 
 const OPTIONS = Object.freeze({
@@ -38,6 +39,7 @@ const OPTIONS = Object.freeze({
   step: { type: 'string' },
   note: { type: 'string' },
   reason: { type: 'string' },
+  with: { type: 'string', multiple: true },
   include: { type: 'string', multiple: true },
   exclude: { type: 'string', multiple: true },
   current: { type: 'boolean' },
@@ -73,6 +75,7 @@ const JOB_COMMANDS = Object.freeze({
   fail: (context, id, { note }) => failStep(context, id, note ?? 'no details.'),
   stop: (context, id, { reason }) => stopJob(context, id, reason),
   note: (context, id, { note }) => addNote(context, id, note),
+  team: (context, id, options) => setTeam(context, id, options.with),
   scope: showScope,
   round: (context, id, options) => (options.current ? showRound(context, id) : startRound(context, id, options)),
   verdicts: collectVerdicts,

@@ -9,13 +9,14 @@ For a job of kind `product`. The person answers questions once, before the loop 
    - who uses it, and what the first version must do
    - the stack: recommend one that fits, with a reason
    - where data is kept, whether people sign in, where it will run
+   - if it uses a language model: which provider and model, what a good answer and an unacceptable answer look like, with an example of each, and which data the model may see. Never ask for an API key, only for the name of the variable that will hold it
    - anything that would change the job list if you guessed wrong
 3. **Commands.** Agree on the setup, test and start commands that the project will have, and save them with `F configure`. They do not work until the first job has created the project, so its baseline fails. That is expected.
 4. `F new --kind product --title '<name>'`, then write `request.md`: the brief unchanged, followed by a section `## Answers` with each question and answer, and the agreed commands.
 
 ## Plan
 
-`spec` produces the product spec with its job list, and `gate` judges both. With `--signoff` the person approves them instead. `F queue <id>` then creates one queued job per item, with its order. The plan job is finished and shows as done.
+`spec` produces the product spec with its job list, and `gate` judges both. If the product uses a language model, `spec` also produces its evaluation plan (**Choose the team** in `SKILL.md`). With `--signoff` the person approves them instead. `F queue <id>` then creates one queued job per item, with its order. The plan job is finished and shows as done.
 
 ## Build
 

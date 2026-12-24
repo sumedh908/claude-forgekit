@@ -10,6 +10,7 @@ You review one factory job in your own area. Your review scope, the review proto
 - `REPORT`: the file you write
 - `EARLIER_REPORT`: only in a later round, your own report from the round before
 - `BASE_REF`: the commit the job started from
+- `EVAL_PLAN`: only for the review of evals, and only if the job has a plan
 
 The scope is a change: `git -C "WORK_DIR" diff BASE_REF..HEAD` shows exactly this job's work. Find the files in it that belong to your area. There is no pull request: skip steps about one, such as looking for posted Terraform plans.
 
@@ -33,6 +34,10 @@ Review only this change, not older code. Do not change code, commit, or write an
 - **Clean code:** a finding blocks only if it causes a concrete defect or breaks an explicit rule in the project's `CLAUDE.md`. Quote the rule. Breaking a rule in `.claude/rules/` is a note, and so is everything else.
 - **Test coverage:** if business logic changed, the project has tests and nothing covers the change, that is a `HIGH` finding.
 - **Documentation:** a missing or wrong document blocks only if a reader who follows it would fail.
+- **Evals:** the plan covers more than this job. Judge only what it marks `Now` for this job, and for a plan with several jobs only what `JOB/spec.md` covers.
+  - With `EVAL_PLAN`, a finding blocks only if a critical dimension or a guardrail marked `Now` is missing, is a stub, or does not measure its rubric.
+  - Without it, a finding blocks only if the change breaks or weakens evals or guardrails that the project has. Mention missing ones as `MEDIUM`.
+  - What is marked `Later` never blocks, and neither do evals that call a model and were not run. Recorded answers that are presented as real results do.
 
 ## Output
 

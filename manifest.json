@@ -68,6 +68,9 @@
         "agent:db-query-reviewer",
         "agent:infra-cicd-reviewer",
         "agent:documentation-accuracy-reviewer",
+        "agent:eval-planner",
+        "agent:eval-auditor",
+        "agent:db-query-analyzer",
         "shared:vertical-slices",
         "shared:review-protocol",
         "hook:factory-approval-guard"
@@ -221,7 +224,10 @@
       ]
     },
     "agent:eval-auditor": {
-      "path": "agents/eval-auditor.md"
+      "path": "agents/eval-auditor.md",
+      "requires": [
+        "shared:review-protocol"
+      ]
     },
     "agent:eval-planner": {
       "path": "agents/eval-planner.md"

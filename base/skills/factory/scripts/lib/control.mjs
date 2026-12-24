@@ -21,6 +21,7 @@ import {
   stepsOf,
   stop,
 } from './steps.mjs';
+import { EVAL_PLAN_FILE, findEvalPlan, needsEvalPlan } from './team.mjs';
 import { uncommittedFiles } from './worktree.mjs';
 
 const KEPT_ON_REWORK = Object.freeze(['request.md', 'rework.md', 'status.md']);
@@ -117,6 +118,16 @@ const SENT_BACK = Object.freeze({
   approval: { to: 'build', kind: 'approval' },
 });
 
+/** Retires what the spec gate judged, so that the next attempt has to leave new files. */
+async function retireSpec(paths, job) {
+  const folder = paths.job(job.id);
+  const earlier = await retireFile(folder, 'spec.md');
+  if (!needsEvalPlan(job)) return { earlier };
+  // The plan of a parent job stays where it is, because other jobs use it too
+  const earlierPlan = (await retireFile(folder, EVAL_PLAN_FILE)) ?? (await findEvalPlan(paths, job));
+  return { earlier, earlierPlan };
+}
+
 /** Sends a job back to the agent that can fix it, or stops it after the last time. */
 async function sendBack({ paths, project }, job, step, reason) {
   const count = (job.attempts.rebuilds?.[step] ?? 0) + 1;
@@ -128,14 +139,14 @@ async function sendBack({ paths, project }, job, step, reason) {
     };
   }
   const { to, kind } = SENT_BACK[step];
-  const folder = paths.job(job.id);
-  const detail = await retireFile(folder, DECISION_FILES[step]);
-  const earlier = step === 'gate' ? await retireFile(folder, 'spec.md') : null;
+  const detail = await retireFile(paths.job(job.id), DECISION_FILES[step]);
+  const retired = step === 'gate' ? await retireSpec(paths, job) : {};
   return (current) => {
     goTo(current, to);
     countInHistory(current, 'sentBack');
     current.attempts.rebuilds = { ...current.attempts.rebuilds, [step]: count };
-    current.fix = { kind, number: count, detail, ...(earlier && { earlier }) };
+    current.fix = { kind, number: count, detail, ...retired };
+    if (step === 'gate') current.evalPlan = null;
     if (step === 'approval') {
       current.attempts.rounds = 0;
       current.needsFullReview = true;
@@ -214,20 +225,31 @@ async function finishBuild(context, job) {
   };
 }
 
+const readOptional = async (path) => (path ? (await readText(path))?.trim() : undefined);
+
+async function isEvalPlanChanged(paths, job) {
+  if (!needsEvalPlan(job)) return false;
+  const [now, earlier] = await Promise.all([await findEvalPlan(paths, job), job.fix.earlierPlan].map(readOptional));
+  return now !== earlier;
+}
+
 async function assertSpecChanged({ paths }, job) {
   if (job.fix?.kind !== 'spec') return;
   const [now, earlier] = await Promise.all([join(paths.job(job.id), 'spec.md'), job.fix.earlier].map(readText));
-  if (now.trim() === earlier?.trim()) {
+  if (now.trim() === earlier?.trim() && !(await isEvalPlanChanged(paths, job))) {
     throw new FactoryError(`spec.md is the same as before. Fix what ${job.fix.detail} says.`);
   }
 }
 
-function finishSpec(current) {
-  current.fix = null;
-  complete(current, 'spec');
-  if (!current.signoff) return 'Spec written.';
-  stop(current, 'The spec is ready. Approve it, or have it reworked with a note.', 'signoff');
-  return 'Spec written. It waits for sign-off.';
+async function finishSpec({ paths }, job) {
+  const evalPlan = needsEvalPlan(job) ? await findEvalPlan(paths, job) : null;
+  return (current) => {
+    Object.assign(current, { fix: null, evalPlan });
+    complete(current, 'spec');
+    if (!current.signoff) return 'Spec written.';
+    stop(current, 'The spec is ready. Approve it, or have it reworked with a note.', 'signoff');
+    return 'Spec written. It waits for sign-off.';
+  };
 }
 
 /**
@@ -249,7 +271,7 @@ export async function finishStep(context, id, step) {
       assertJobList(job, await readSpec(context, job));
       await assertSpecChanged(context, job);
     }
-    change = step === 'spec' ? finishSpec : await finishBuild(context, job);
+    change = await (step === 'spec' ? finishSpec : finishBuild)(context, job);
   } else throw new FactoryError(`The ${step} step has its own command.`);
   return describe(context.paths, await updateJob(context, id, change));
 }
@@ -363,6 +385,8 @@ function reset(job, attempt) {
     branch: job.isPushed ? `factory/${job.id}-rework-${attempt}` : job.branch,
     pr: null,
     isPushed: false,
+    team: {},
+    evalPlan: null,
     round: 0,
     reviews: {},
     skipReasons: {},

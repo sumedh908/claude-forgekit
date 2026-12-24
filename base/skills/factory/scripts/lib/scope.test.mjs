@@ -18,6 +18,8 @@ describe('reviewersFor', () => {
     ['a repository class', ['src/user.repository.ts'], [], [...CODE_REVIEWS, 'db-query']],
     ['a query inside a service', ['src/user.service.ts'], ["  await prisma.user.findMany({})"], [...CODE_REVIEWS, 'db-query']],
     ['an exported function', ['src/price.ts'], ['export function total() {'], [...CODE_REVIEWS, 'docs']],
+    ['a prompt file', ['prompts/answer.md'], [], ['docs', 'evals']],
+    ['a promptfoo configuration', ['promptfooconfig.yaml'], [], ['security', 'evals']],
     ['a file no reviewer covers', ['logo.png'], [], []],
   ];
 
@@ -27,10 +29,45 @@ describe('reviewersFor', () => {
     });
   }
 
+  const aiLines = [
+    "import Anthropic from '@anthropic-ai/sdk';",
+    "import { streamText } from 'ai';",
+    "const { ChatOpenAI } = require('@langchain/openai');",
+    'from openai import OpenAI',
+    'import google.generativeai as genai',
+    'import dev.langchain4j.model.chat.ChatModel;',
+    'using Microsoft.SemanticKernel;',
+    '  const answer = await client.chat.completions.create({',
+    "  model: 'claude-sonnet-5-5',",
+  ];
+
+  for (const line of aiLines) {
+    it(`selects the eval review for: ${line.trim()}`, () => {
+      assert.ok(reviewersFor({ files: ['src/a.ts'], lines: [line] }).applies.includes('evals'));
+    });
+  }
+
+  const otherLines = [
+    "import { prompt } from 'inquirer';",
+    "import { main } from './ai';",
+    "const name = await prompt('Your name?');",
+    'await twilio.messages.create({ to, body });',
+    'score = evaluate(expression)',
+    'from .openai_pricing import total',
+  ];
+
+  for (const line of otherLines) {
+    it(`selects neither the eval nor the data access review for: ${line.trim()}`, () => {
+      const { applies } = reviewersFor({ files: ['src/a.ts'], lines: [line] });
+
+      assert.ok(!applies.includes('evals') && !applies.includes('db-architecture'));
+    });
+  }
+
   it('gives a reason for every reviewer it skips', () => {
     const { applies, skipped } = reviewersFor({ files: ['README.md'], lines: [] });
 
-    assert.equal(applies.length + Object.keys(skipped).length, 9);
+    assert.equal(applies.length + Object.keys(skipped).length, 11);
     assert.equal(skipped['db-schema'], 'no database schema or migration changed');
   });
 });
