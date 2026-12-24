@@ -188,8 +188,7 @@ Other common tasks:
 
 | Task                          | Command                          |
 | ----------------------------- | -------------------------------- |
-| Fix a tracked issue           | `/fix-issue <id or description>` |
-| Debug a failure               | `/debug-mode`                    |
+| Plan a fix for a GitHub issue | `/task-planner <#id or URL>`     |
 | Understand code               | `/explain-code <file or name>`   |
 | Get an overview of a codebase | `/codebase-onboarding`           |
 | Review database changes       | `/db-review`                     |

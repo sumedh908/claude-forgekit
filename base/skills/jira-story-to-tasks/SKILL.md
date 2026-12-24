@@ -37,7 +37,7 @@ allowed-tools:
 story, in the tracker the stories came from. Nothing else.**
 
 - DO NOT implement any code.
-- DO NOT delegate to `code-gen`, `fix-issue`, or any implementation skill.
+- DO NOT delegate to `code-gen`, `tdd`, or any implementation skill.
 - Each sub-task goes under its own story only. Never create a cross-story sub-task. The one
   exception to cross-story dependencies: a `Design` sub-task (backend-only mode) may block
   implementation sub-tasks of another story, via a blocking link. All other cross-story dependencies

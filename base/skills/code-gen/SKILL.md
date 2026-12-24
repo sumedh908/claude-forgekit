@@ -14,7 +14,7 @@ description: >
   any request to produce new business-logic source code from scratch.
   Do NOT invoke for: reviewing existing code (use review-code), style-only cleanup (use
   clean-code-audit), generating empty folder/file boilerplate without logic (use scaffold-feature),
-  end-to-end issue resolution from a ticket (use fix-issue), or multi-file refactoring (use refactor-code).
+  or multi-file refactoring.
 effort: medium
 argument-hint: '[description | plan path [unit-id]]'
 allowed-tools:

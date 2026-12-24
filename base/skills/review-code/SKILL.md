@@ -8,7 +8,7 @@ description: >
   "look at this diff", "lite review", "quick review", "check this for bugs", or when the user
   pastes or points to a set of changed files.
   Do NOT invoke for: style-only reviews (use clean-code-audit), explaining what code does
-  (use explain-code), debugging a specific failure (use debug-mode), or schema-only DB reviews
+  (use explain-code), debugging a specific failure, or schema-only DB reviews
   (use db-review).
 effort: medium
 argument-hint: '[lite] [PR link, files or current changes]'

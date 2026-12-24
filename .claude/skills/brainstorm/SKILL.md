@@ -7,7 +7,7 @@ description: >
   Triggers on: "brainstorm", "define requirements", "think through this", "help me scope",
   "what should we build", "requirements for", or any request to define a feature before
   implementation.
-  Do NOT invoke for: implementing code (use code-gen or fix-issue), reviewing code
+  Do NOT invoke for: implementing code (use code-gen or tdd), reviewing code
   (use review-code), or planning when requirements are already clear (use task-planner directly).
 disable-model-invocation: true
 effort: medium

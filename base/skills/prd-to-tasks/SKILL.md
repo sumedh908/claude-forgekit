@@ -11,7 +11,7 @@ description: >
   "turn PRD into issues", "vertical slices from PRD", "/forgekit:prd-to-tasks",
   "convert requirements to tasks", "PRD to issues", "task breakdown from requirements".
   Do NOT invoke for: general planning without a PRD (use brainstorm or task-planner),
-  code review (use review-code), or implementing tasks (use code-gen or fix-issue).
+  code review (use review-code), or implementing tasks (use code-gen or tdd).
 disable-model-invocation: true
 effort: high
 argument-hint: '[prd-file-path]'
@@ -30,7 +30,7 @@ allowed-tools:
 **This skill writes ONE file: the tasks document in `docs/tasks/`. Nothing else.**
 
 - DO NOT implement any code.
-- DO NOT delegate to `code-gen`, `fix-issue`, or any implementation skill.
+- DO NOT delegate to `code-gen`, `tdd`, or any implementation skill.
 - Vertical slices must be end-to-end — never horizontal (no "build all UI" or "build all API" tasks).
 - Each task must be independently implementable — one AI-agent-sized unit of work.
 - Task IDs (`T1`, `T2`, …) are stable — never renumber; splits keep the original ID on the original concept and new tasks take the next unused number.
@@ -238,7 +238,6 @@ Tasks written: docs/tasks/YYYY-MM-DD-<prd-slug>-tasks.md
 Slices: T1 … T{N}
 
 To implement a task:
-  /forgekit:fix-issue docs/tasks/<filename> T1   — full end-to-end workflow for one task
   /forgekit:code-gen docs/tasks/<filename>       — generate code for all tasks
   /forgekit:task-planner docs/tasks/<filename>   — deepen a task into an implementation plan
 ```

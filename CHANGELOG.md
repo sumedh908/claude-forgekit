@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.1.0-beta.10] - 2026-12-24
+
+### Removed
+
+- The skills `debug-mode`, `devops-setup`, `fix-issue` and `refactor-code`, and the agents `devops-agent` and
+  `refactor-agent` that only they used. Updating does not delete them from a project that has them: uninstall first for
+  a clean set. For a bug or an issue, use `/forgekit:factory`, or `/task-planner` and then `/tdd`.
+
 ## [0.1.0-beta.9] - 2026-12-24
 
 ### Added

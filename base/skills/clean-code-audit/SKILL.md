@@ -11,7 +11,7 @@ description: >
   too long", "enforce style", "/forgekit:clean-code-audit".
   Do NOT invoke for: correctness, security, or performance issues (use forgekit:review-code),
   general codebase health metrics like coverage or dependencies (use forgekit:analyze-codebase),
-  multi-file structural refactoring (use forgekit:refactor-code), API documentation generation
+  multi-file structural refactoring, API documentation generation
   (use forgekit:generate-api-docs).
 effort: medium
 argument-hint: '[PR link | file | glob | --diff]'

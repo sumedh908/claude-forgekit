@@ -8,7 +8,7 @@ description: >
   on request.
   Triggers on: "plan this", "deepen the plan", or when a brainstorm requirements doc is
   ready to be planned.
-  Do NOT invoke for: implementing code (use code-gen or fix-issue), gathering requirements
+  Do NOT invoke for: implementing code (use code-gen or tdd), gathering requirements
   before planning (use brainstorm first), or one-step tasks that need no breakdown.
 effort: medium
 argument-hint: '[feature description | issue URL | requirements doc path | plan path to deepen]'
@@ -31,7 +31,7 @@ allowed-tools:
 - DO NOT call `EnterPlanMode` or `ExitPlanMode` — those trigger Claude's native planning mode and allow file edits; use `AskUserQuestion` for scope confirmation instead.
 - DO NOT edit, create, or delete any source file, config, or test file.
 - DO NOT implement any code, even as an example inside the plan.
-- DO NOT delegate to `code-gen`, `fix-issue`, or any implementation skill.
+- DO NOT delegate to `code-gen`, `tdd`, or any implementation skill.
 
 ## U-ID stability rule
 
@@ -230,7 +230,6 @@ To implement, run one of:
   /forgekit:scaffold-feature docs/plans/<plan-path>   — scaffold the folder structure
   /forgekit:code-gen docs/plans/<plan-path> U1        — implement a specific unit
   /forgekit:tdd docs/plans/<plan-path> U1             — implement test-first (red→green→refactor per unit)
-  /forgekit:fix-issue docs/plans/<plan-path>          — implement via issue workflow
 ```
 
 **This skill's work is done. Await the user's next command.**

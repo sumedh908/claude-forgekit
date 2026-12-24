@@ -5,7 +5,7 @@ description: >
   file, function, class, or code block does. Accepts a file path or function name as $0.
   Triggers on: "explain this", "what does X do", "walk me through this function",
   "how does this work", "I don't understand this code".
-  Do NOT invoke for: codebase overviews (use codebase-onboarding), debugging (use debug-mode),
+  Do NOT invoke for: codebase overviews (use codebase-onboarding), debugging,
   code review for quality issues (use review-code), or style improvements (use clean-code-audit).
 disable-model-invocation: true
 effort: low
