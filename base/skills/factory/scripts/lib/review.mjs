@@ -5,7 +5,7 @@ import { readChange } from './change.mjs';
 import { FactoryError } from './errors.mjs';
 import { firstLine } from './files.mjs';
 import { REVIEWER_NAMES, reviewersFor } from './scope.mjs';
-import { VERDICT_CHANGES, VERDICT_PASS, complete, goTo, roundFolder, stop } from './steps.mjs';
+import { VERDICT_CHANGES, VERDICT_PASS, complete, count, goTo, roundFolder, stop } from './steps.mjs';
 import { uncommittedFiles } from './worktree.mjs';
 
 const VERDICTS = new Map([
@@ -103,6 +103,7 @@ export async function startRound(context, id, { include = [], exclude = [] } = {
     const reviews = REVIEWER_NAMES.map((name) => [name, scope.applies.includes(name) ? verdictOf(name) : SKIPPED]);
     current.round += 1;
     current.attempts.rounds += 1;
+    count(current, 'rounds');
     Object.assign(current, {
       reviews: Object.fromEntries(reviews),
       skipReasons: scope.skipped,

@@ -80,6 +80,9 @@
         "shared:vertical-slices",
         "shared:review-protocol",
         "hook:factory-approval-guard"
+      ],
+      "recommends": [
+        "hook:token-usage-tracker"
       ]
     },
     "skill:fix-issue": {

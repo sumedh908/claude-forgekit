@@ -29,6 +29,7 @@ const describe = (state, pr) => ({
   isCrossRepository: false,
   mergeStateStatus: state.mergeStateStatus,
   statusCheckRollup: state.checks,
+  mergeCommit: pr.mergeCommit ? { oid: pr.mergeCommit } : null,
 });
 
 function merge(pr) {
@@ -37,7 +38,7 @@ function merge(pr) {
   const identity = ['-c', 'user.name=GitHub', '-c', 'user.email=github@example.com'];
   const commit = git(...identity, 'commit-tree', tree, '-p', 'main', '-p', head, '-m', `Merge #${pr.number}`);
   git('update-ref', 'refs/heads/main', commit);
-  Object.assign(pr, { state: 'MERGED', mergedHead: head });
+  Object.assign(pr, { state: 'MERGED', mergedHead: head, mergeCommit: commit });
 }
 
 /** What happens on GitHub before the next look at the pull request. */

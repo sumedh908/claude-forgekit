@@ -219,10 +219,13 @@ async function openPullRequest(context, job) {
 /** The risk that the script finds, raised by what the final approver saw. An approver cannot lower it. */
 async function findRisk(context, job) {
   const { paths, project } = context;
-  const { level, reasons } = assessRisk(await readChange(context, job), project.risk);
+  const change = await readChange(context, job);
+  const { files } = change;
+  const risk = assessRisk(change, project.risk);
   const noted = oneLine(sectionOf(await readText(join(paths.job(job.id), 'decision.md')), NEEDS_PERSON));
-  if (!noted || /^[-*]?\s*none\.?$/i.test(noted)) return { level, reasons };
-  return { level: 'high', reasons: [...reasons, `has a risk that the approver noted: ${noted}`] };
+  if (!noted || /^[-*]?\s*none\.?$/i.test(noted)) return { risk, files };
+  const reasons = [...risk.reasons, `has a risk that the approver noted: ${noted}`];
+  return { risk: { level: 'high', reasons }, files };
 }
 
 /**
@@ -231,10 +234,10 @@ async function findRisk(context, job) {
  */
 async function publish(context, id) {
   const { paths, project } = context;
-  const risk = await findRisk(context, await loadJob(context, id));
+  const { risk, files } = await findRisk(context, await loadJob(context, id));
   // Saved first: a branch that may be on the remote never gets its name used again by a rework
   const job = await updateJob(context, id, (current) => {
-    Object.assign(current, { isPushed: true, risk });
+    Object.assign(current, { isPushed: true, risk, files });
     return `Pushing ${current.branch}.`;
   });
   const refs = `${job.approvedSha}:refs/heads/${job.branch}`;
@@ -281,10 +284,18 @@ async function hasMainMoved(context, job) {
   return !(await isAncestor(context.paths.root, await baseRefOf(context), job.approvedSha));
 }
 
+const setMergeAsked = (context, id, isMergeAsked) =>
+  updateJob(context, id, (current) => {
+    current.isMergeAsked = isMergeAsked;
+    return [];
+  });
+
 /** Merges the pull request on GitHub. */
 async function mergeOnGitHub(context, job, method) {
   const { paths, project } = context;
   const { repository } = project.pullRequests;
+  // Saved first, so that the report knows who merged it, also when this run ends before it can say so
+  await setMergeAsked(context, job.id, true);
   let refusal = null;
   try {
     await mergePullRequest(paths.root, repository, job.pr.number, { method, sha: job.approvedSha });
@@ -294,6 +305,7 @@ async function mergeOnGitHub(context, job, method) {
   }
   const { state } = await viewPullRequest(paths.root, repository, job.pr.number);
   if (state === 'MERGED') return finish(context, job.id);
+  if (refusal) await setMergeAsked(context, job.id, false);
   if (refusal) return stopMerge(context, job.id, `GitHub refused the merge of ${job.pr.url} ${oneLine(refusal)}`);
   return leaveWaiting(context, job.id, 'GitHub accepted it and will merge it later');
 }

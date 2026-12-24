@@ -15,6 +15,7 @@ import {
   REBUILD,
   acceptedFile,
   complete,
+  count as countInHistory,
   goTo,
   missingEvidence,
   stepsOf,
@@ -79,7 +80,10 @@ export async function claimJob(context, id, { takeover = false } = {}) {
     const isTaken = current.owner && current.owner !== session;
     const notes = [`Resumed by session ${session}${isTaken ? `, taken over from ${current.owner}` : ''}.`];
     current.owner = session;
-    if (current.stage === 'queued') goTo(current, 'spec');
+    if (current.stage === 'queued') {
+      goTo(current, 'spec');
+      current.startedAt = new Date().toISOString();
+    }
     if (current.stage === 'pull-request') goTo(current, 'merge');
     if (mismatch) {
       goTo(current, mismatch.step);
@@ -129,6 +133,7 @@ async function sendBack({ paths, project }, job, step, reason) {
   const earlier = step === 'gate' ? await retireFile(folder, 'spec.md') : null;
   return (current) => {
     goTo(current, to);
+    countInHistory(current, 'sentBack');
     current.attempts.rebuilds = { ...current.attempts.rebuilds, [step]: count };
     current.fix = { kind, number: count, detail, ...(earlier && { earlier }) };
     if (step === 'approval') {
@@ -196,6 +201,7 @@ async function finishBuild(context, job) {
   await assertFixAnswered(context, job);
   return (current) => {
     current.fix = null;
+    countInHistory(current, 'builds');
     complete(current, 'build');
     return 'Build finished.';
   };
@@ -366,6 +372,7 @@ function reset(job, attempt) {
     risk: null,
     isHeld: false,
     wouldMerge: null,
+    isMergeAsked: false,
     attempts: { steps: {}, rounds: 0, merges: 0, reworks: attempt },
   });
   goTo(job, 'spec');

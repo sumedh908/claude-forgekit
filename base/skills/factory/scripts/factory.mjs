@@ -12,6 +12,7 @@ import { FactoryError } from './lib/errors.mjs';
 import { createJob, listJobs, queueJobs, startNext } from './lib/jobs.mjs';
 import { mergeJob } from './lib/merge.mjs';
 import { syncPullRequests } from './lib/pull-requests.mjs';
+import { reportJobs } from './lib/report.mjs';
 import { collectVerdicts, showRound, showScope, startRound } from './lib/review.mjs';
 import { configure, initialize } from './lib/setup.mjs';
 import { ensureWorktree } from './lib/worktree.mjs';
@@ -56,6 +57,7 @@ const afterSync = (command) => async (context, ...rest) => {
 
 const COMMANDS = Object.freeze({
   list: afterSync((context) => listJobs(context)),
+  report: afterSync((context) => reportJobs(context)),
   new: (context, id, options) => createJob(context, options),
   next: afterSync((context, id, options) => startNext(context, options)),
 });
@@ -85,7 +87,7 @@ async function runCommand(cwd, command, id, options) {
     const known = [SETUP_COMMANDS, COMMANDS, JOB_COMMANDS].flatMap(Object.keys).join(', ');
     throw new FactoryError(`Unknown command "${command ?? ''}". Commands: ${known}.`);
   }
-  if (command !== 'list' && !options.session) throw new FactoryError('Pass the session id: --session <id>');
+  if (!['list', 'report'].includes(command) && !options.session) throw new FactoryError('Pass the session id: --session <id>');
   if (isJobCommand && !id) throw new FactoryError(`Which job? ${command} <job-id>`);
   const context = await openContext(cwd, options.session);
   return (isJobCommand ? JOB_COMMANDS : COMMANDS)[command](context, id, options);
