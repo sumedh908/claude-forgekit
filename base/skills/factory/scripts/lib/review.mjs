@@ -49,6 +49,13 @@ function parseExclusions(exclude) {
   );
 }
 
+/** @throws {FactoryError} when a review is left out that must always run */
+function assertMayExclude({ applies }, excluded) {
+  if (excluded.security && applies.includes('security')) {
+    throw new FactoryError('The security review cannot be left out when code or configuration changed.');
+  }
+}
+
 /** The orchestrator's judgment on top of what the changed files say. */
 function adjust({ applies, skipped }, { include, excluded }) {
   const wanted = [...applies, ...include];
@@ -99,7 +106,9 @@ export async function startRound(context, id, { include = [], exclude = [] } = {
   }
   await assertCommitted(paths, id);
   const change = await readChange(context, before);
-  const scope = adjust(reviewersFor(change), { include, excluded });
+  const needed = reviewersFor(change);
+  assertMayExclude(needed, excluded);
+  const scope = adjust(needed, { include, excluded });
   const job = await updateJob(context, id, (current) => {
     const verdictOf = (name) => (hasPassed(current, name) ? VERDICT_PASS : PENDING);
     const reviews = REVIEWER_NAMES.map((name) => [name, scope.applies.includes(name) ? verdictOf(name) : SKIPPED]);

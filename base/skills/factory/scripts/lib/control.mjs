@@ -1,6 +1,7 @@
 import { mkdir, readdir, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import { assertOwner, findJob, readBoard, record, updateBoard, updateJob } from './board.mjs';
+import { retireDecisions } from './decisions.mjs';
 import { FactoryError } from './errors.mjs';
 import { firstLine, hasContent, readText, writeAtomic } from './files.mjs';
 import { commitOf, git, isAncestor } from './git.mjs';
@@ -73,6 +74,7 @@ export async function claimJob(context, id, { takeover = false } = {}) {
     const current = findJob(board, id);
     assertCanTake(current, session, takeover);
     if (current.updated !== before.updated) throw new FactoryError(`Job ${id} changed meanwhile. Try again.`);
+    if (mismatch) await retireDecisions(paths, current, mismatch.step);
     const isTaken = current.owner && current.owner !== session;
     const notes = [`Resumed by session ${session}${isTaken ? `, taken over from ${current.owner}` : ''}.`];
     current.owner = session;

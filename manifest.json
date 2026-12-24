@@ -78,7 +78,8 @@
         "agent:infra-cicd-reviewer",
         "agent:documentation-accuracy-reviewer",
         "shared:vertical-slices",
-        "shared:review-protocol"
+        "shared:review-protocol",
+        "hook:factory-approval-guard"
       ]
     },
     "skill:fix-issue": {
@@ -432,6 +433,15 @@
       "register": {
         "event": "PreToolUse",
         "matcher": "Bash",
+        "timeout": 10
+      }
+    },
+    "hook:factory-approval-guard": {
+      "path": "hooks/factory-approval-guard.mjs",
+      "description": "Asks you before a factory job is approved or its settings change",
+      "register": {
+        "event": "PreToolUse",
+        "matcher": "Bash|PowerShell|Write|Edit",
         "timeout": 10
       }
     },

@@ -12,6 +12,7 @@ import {
   exists,
   factory,
   factoryProcess,
+  fails,
   git,
   github,
   jobFile,
@@ -136,7 +137,42 @@ describe('merge', CONCURRENT, () => {
     const second = await factory('merge', id, '--no-new-failures');
 
     assert.equal(first.outcome, 'compare');
-    assert.equal(second.outcome, 'merged');
+    assert.equal(second.outcome, 'waiting');
+    assert.match(second.reason, /no test command and no check on GitHub passed/);
+  });
+
+  projectTest('merges a change with old test failures when a check on GitHub passed', async () => {
+    await commitToMain({ broken: '' });
+    const id = await readyJob('Red', { 'src/b.mjs': 'const b = 1;\n' });
+    await setGithub({ checks: [{ name: 'ci', status: 'COMPLETED', conclusion: 'SUCCESS' }] });
+    await factory('merge', id);
+
+    assert.equal((await factory('merge', id, '--no-new-failures')).outcome, 'merged');
+  });
+
+  projectTest('leaves a change that nothing has tested to the person, also when it is run again', async () => {
+    await factory('configure', '--test', '');
+    const id = await readyJob('Untested', { 'src/b.mjs': 'const b = 1;\n' });
+
+    const first = await factory('merge', id);
+    await factory('claim', id);
+    const second = await factory('merge', id);
+
+    assert.deepStrictEqual([first.outcome, second.outcome], ['waiting', 'waiting']);
+    assert.equal((await github()).prs[0].state, 'OPEN');
+    assert.equal(await remoteHas('src/b.mjs'), false);
+  });
+
+  projectTest('does not take the approval of an earlier attempt for a new one', async () => {
+    const id = await readyJob('Clash', { 'a.flag': '', 'src/b.mjs': 'const b = 1;\n' });
+    await commitToMain({ 'b.flag': '' });
+    await factory('merge', id);
+    await commit(worktree(id), { 'src/b.mjs': 'const b = 2;\n' });
+    await factory('done', id, '--step', 'build');
+    await passReview(id);
+
+    await fails(factory('done', id, '--step', 'approval'), /must start with APPROVE/);
+    assert.match(await read(jobFile(id, 'earlier/decision-1.md')), /^APPROVE/);
   });
 
   projectTest('starts a job from the remote main and names local commits that it leaves out', async () => {
