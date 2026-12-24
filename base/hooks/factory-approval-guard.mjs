@@ -47,7 +47,8 @@ function questionForCommand(command) {
 function questionFor({ tool_input: input } = {}) {
   if (typeof input?.command === 'string') return questionForCommand(input.command);
   const path = typeof input?.file_path === 'string' ? input.file_path.replaceAll('\\', '/') : '';
-  return SETTINGS_FILE.test(path) ? 'Edit the state of the factory by hand? Only its script should change this file.' : null;
+  const question = 'Edit the state of the factory by hand? Only its script should change this file.';
+  return SETTINGS_FILE.test(path) ? question : null;
 }
 
 function parse(text) {

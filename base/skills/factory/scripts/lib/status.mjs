@@ -38,7 +38,9 @@ function nextText(job) {
     ].join('\n');
   }
   if (job.stage === 'pull-request' && job.status === 'waiting') {
-    if (job.isHeld) return 'You review the pull request and merge it on GitHub. The factory notices that when it runs next.';
+    if (job.isHeld) {
+      return 'You review the pull request and merge it on GitHub. The factory notices that when it runs next.';
+    }
     return [
       'The pull request waits for a person:',
       '',

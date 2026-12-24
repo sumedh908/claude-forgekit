@@ -1,0 +1,24 @@
+// Runs the ForgeKit software factory away from the files and sign-ins of your computer.
+// Read isolation.md of the factory skill first. Add what your project needs, such as Python or a database.
+{
+  "name": "Software factory",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": { "version": "22" },
+    "ghcr.io/devcontainers/features/github-cli:1": {},
+    "ghcr.io/anthropics/devcontainer-features/claude-code:1.0": {}
+  },
+  "remoteUser": "vscode",
+  // Keeps the sign-in of Claude Code when the container is built again. Nothing of your own home folder is mounted.
+  "mounts": ["source=forgekit-claude-${devcontainerId},target=/home/vscode/.claude,type=volume"],
+  "containerEnv": {
+    // The factory checks this one, so that a job never starts outside the container by mistake
+    "FORGEKIT_CONTAINER": "1",
+    "CLAUDE_CONFIG_DIR": "/home/vscode/.claude"
+  },
+  "remoteEnv": {
+    // A token for this one repository only
+    "GH_TOKEN": "${localEnv:FORGEKIT_GH_TOKEN}"
+  },
+  "postCreateCommand": "sudo chown vscode:vscode /home/vscode/.claude && gh auth setup-git --hostname github.com --force"
+}

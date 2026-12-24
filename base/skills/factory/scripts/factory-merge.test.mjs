@@ -26,6 +26,7 @@ import {
   readyJob,
   remoteHas,
   root,
+  SCENARIOS,
   setGithub,
   useTemplate,
   worktree,
@@ -40,7 +41,8 @@ describe('merge', CONCURRENT, () => {
     await passSpec(job.id);
     await build(job.id, { 'src/b.mjs': 'const b = 1;\n' });
     await passReview(job.id);
-    await put(jobFile(job.id, 'decision.md'), 'APPROVE\n\nFine.\n\n## Known limits\n\n- Slow\n\n## Reasons\n\nMine.\n');
+    const known = '\n## Known limits\n\n- Slow\n\n## Reasons\n\nMine.\n';
+    await put(jobFile(job.id, 'decision.md'), `APPROVE\n\nFine.\n${SCENARIOS}${known}`);
     await factory('done', job.id, '--step', 'approval');
     const before = await mainHead();
 

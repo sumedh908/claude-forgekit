@@ -1,10 +1,11 @@
 import { mkdir, realpath } from 'node:fs/promises';
 import { join, relative } from 'node:path';
-import { AUTO_MERGE, DEFAULT_LIMITS, DEFAULT_REMOTE, findRoot, pathsOf } from './context.mjs';
+import { AUTO_MERGE, DEFAULT_LIMITS, DEFAULT_REMOTE, ISOLATION, findRoot, pathsOf } from './context.mjs';
 import { FactoryError } from './errors.mjs';
 import { readText, writeAtomic, writeIfMissing } from './files.mjs';
 import { tryGit } from './git.mjs';
 import { checkRepository } from './github.mjs';
+import { addContainer } from './isolation.mjs';
 
 const IGNORE_ALL = '# Local state of the software factory. This file also ignores itself.\n*\n';
 const BACKLOG = `# Factory backlog
@@ -44,7 +45,8 @@ async function detectNode(root) {
   for (const [lockFile, command] of NODE_SETUP) {
     if (!setup && (await exists(root, lockFile))) setup = command;
   }
-  return { setup, test: hasTests ? 'npm test' : null };
+  const start = ['dev', 'start'].find((name) => scripts[name]);
+  return { setup, test: hasTests ? 'npm test' : null, start: start ? `npm run ${start}` : null };
 }
 
 /** A first guess at the project's commands. The person confirms or corrects it. */
@@ -114,24 +116,25 @@ async function readConsent(paths, project, answer) {
 /**
  * Saves what the person confirmed. An option that is not given keeps its value; '' clears a command.
  * @param {string} cwd
- * @param {{main?: string, setup?: string, test?: string, remote?: string, 'pull-requests'?: 'yes'|'no',
- *   'auto-merge'?: 'low-risk'|'never'}} options
+ * @param {{main?: string, setup?: string, test?: string, start?: string, remote?: string, 'pull-requests'?: 'yes'|'no',
+ *   'auto-merge'?: 'low-risk'|'never', isolation?: 'none'|'container'}} options
  * @throws {FactoryError} when pull requests are allowed but not possible, or an answer is not one of these
  */
-export async function configure(cwd, { main, setup, test, remote, ...answers }) {
-  const { 'pull-requests': pullRequests, 'auto-merge': autoMerge } = answers;
+export async function configure(cwd, { main, setup, test, start, remote, ...answers }) {
+  const { 'pull-requests': pullRequests, 'auto-merge': autoMerge, isolation } = answers;
   const paths = pathsOf(await findRoot(cwd));
   if ((await readText(paths.board)) === null) throw new FactoryError('Run "/forgekit:factory init" first.');
   const text = await readText(paths.project);
   const current = text
     ? JSON.parse(text)
     : { main: null, setup: null, test: null, remote: DEFAULT_REMOTE, limits: DEFAULT_LIMITS };
-  const given = Object.entries({ main, setup, test }).filter(([, value]) => value !== undefined);
+  const given = Object.entries({ main, setup, test, start }).filter(([, value]) => value !== undefined);
   const project = { ...current, ...Object.fromEntries(given.map(([key, value]) => [key, value || null])) };
   if (!project.main) throw new FactoryError('Say which branch is the main one: --main <branch>');
   project.remote = remote || project.remote || DEFAULT_REMOTE;
   if (autoMerge !== undefined) project.autoMerge = oneOf('auto-merge', autoMerge, AUTO_MERGE);
+  if (isolation !== undefined) project.isolation = oneOf('isolation', isolation, ISOLATION);
   if (pullRequests !== undefined) project.pullRequests = await readConsent(paths, project, pullRequests);
   await writeAtomic(paths.project, `${JSON.stringify(project, null, 2)}\n`);
-  return { project };
+  return isolation === 'container' ? { project, devcontainer: await addContainer(paths.root) } : { project };
 }

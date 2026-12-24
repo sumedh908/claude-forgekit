@@ -8,7 +8,7 @@ It is plain Markdown and Node.js, with no build step. This is a personal, experi
 
 ## The software factory
 
-**Give it a request. Get back tested, reviewed code, merged into your main branch through a pull request.** It works for a feature, a bug report or a brief for a new product.
+**Give it a request. Get back tested, reviewed code in a pull request. Low-risk changes merge by themselves, and you decide on the rest.** It works for a feature, a bug report or a brief for a new product.
 
 ```mermaid
 flowchart LR
@@ -19,13 +19,18 @@ flowchart LR
     E -- changes needed --> D
     E -- passed --> F{Final approval}
     F -- approved --> P[Pull request and checks]
+    C -- not good enough --> B
+    F -- not good enough --> D
     P -- failed --> D
-    P -- passed --> G([Merged])
+    P -- passed, low risk --> G([Merged])
+    P -- risky or untested --> M([You merge])
     C -. unclear .-> H([You decide])
-    F -. problem .-> H
+    F -. your call .-> H
 ```
 
 - **It checks its own work.** New agents, not the ones that did the work, check the spec, review the code and approve the merge.
+- **You merge what is risky.** Migrations, access control, secrets, billing, CI, dependencies, deleted tests and large changes wait for you at their pull request. So does a change that no test or check has covered. A script decides this, not an agent.
+- **It fixes its own mistakes.** A weak spec or a faulty change goes back to the agent that made it, a limited number of times, before it reaches you.
 - **Only the reviews you need.** Up to nine specialist reviewers cover areas such as security, tests, performance and databases. Those that do not apply are skipped.
 - **It asks instead of guessing.** An unclear request stops with a question before any code is written.
 - **Every change is tracked.** Each job is merged through its own pull request, with its description and checks. Nothing is pushed until you allow it once, in `init`.
@@ -149,12 +154,16 @@ What it does is described in [The software factory](#the-software-factory).
 | `/forgekit:factory <text or document path>`  | Start a job for a feature, a bug or a new product. Add `--signoff` to approve the spec yourself |
 | `/forgekit:factory next`                     | Start the next queued job, or the next item in `docs/factory/backlog.md`         |
 | `/forgekit:factory run <job-id>`             | Continue a job, for example after you closed the session                         |
+| `/forgekit:factory report`                   | Show time, stops, tokens and who merged each job, with later reverts and possible fixes |
 | `/forgekit:factory approve <job-id>`         | Accept a job that waits for you, and continue                                    |
 | `/forgekit:factory rework <job-id> <note>`   | Start a job again from the main branch. The earlier attempt is kept              |
 
-- **Reviews:** a critical or high finding sends the job back to the builder, for two rounds at most.
+- **Reviews:** a critical or high finding sends the job back to the builder, for two rounds at most. A fresh builder then gets one more round.
 - **When it needs you**, the job stops as `needs-human` with the question. Your main branch is unchanged.
-- **Pull requests:** the factory needs a GitHub repository that `gh` can push to. It pushes the branch of an approved job, opens a pull request, waits up to 30 minutes for the checks and merges it. Failed checks go back to the builder.
+- **Pull requests:** the factory needs a GitHub repository that `gh` can push to. It pushes the branch of an approved job, opens a pull request, waits up to 30 minutes for the checks and merges it if it has a low risk and was tested. Failed checks go back to the builder.
+- **Who merges:** `init` asks. With `"autoMerge": "never"` in `docs/factory/project.json` you merge everything, and the factory says what it would have merged: a good way to start, and a way to switch automatic merging off at any time. Add your own sensitive files and folders to `"risk": { "paths": [], "maxLines": 500 }`.
+- **Approving** a job or changing the settings of the factory always asks you to confirm, so an agent cannot do it alone.
+- **Container, optional:** `init` asks whether jobs run on your machine as usual, or in a [dev container](base/skills/factory/isolation.md) that keeps agents away from your other files and sign-ins.
 - **When GitHub does not allow the merge yet**, for example because a review is required, the job waits at its pull request. Merge it yourself, or run the job again after the review.
 - **Your checkout is never changed.** Jobs start from the main branch on GitHub, so push your own commits first, and pull to get what was merged.
 - **Dashboard:** `node .claude/skills/factory/scripts/serve.mjs`, then open the address it prints. It is reachable from your machine only.
@@ -203,6 +212,7 @@ Hooks run on their own once installed. `lint-on-save` and `typecheck` run your p
 | `lint-on-save.mjs`          | PostToolUse (Write, Edit) | Lint and format                                     |
 | `typecheck.mjs`             | PostToolUse (Write, Edit) | Typecheck                                           |
 | `token-usage-tracker.mjs`   | PostToolUse (Agent)       | Log each agent run's token use (estimate fallback)  |
+| `factory-approval-guard.mjs` | PreToolUse                | Ask you before a factory job is approved or its settings change |
 | `validate-memory-write.mjs` | PreToolUse (agent level)  | Limit reviewer agents to their memory and factory report |
 
 To turn a hook off, run Custom install again and untick it: its entry leaves `.claude/settings.json` and its script is removed (an edited script is kept). A hook that an installed component needs stays. You can also delete the entry by hand. Running the installer again with that hook selected adds it back.

@@ -23,6 +23,8 @@ export const DEFAULT_CHECKS = Object.freeze({
 export const DEFAULT_RISK = Object.freeze({ paths: [], maxLines: 500 });
 /** `low-risk` merges tested changes of low risk. `never` leaves every merge to the person. */
 export const AUTO_MERGE = Object.freeze(['low-risk', 'never']);
+/** Where jobs run: on this machine as it is, or only inside the project's dev container. */
+export const ISOLATION = Object.freeze(['none', 'container']);
 export const DEFAULT_REMOTE = 'origin';
 
 /** Every path the factory uses in a project. */
@@ -70,15 +72,17 @@ const withDefaults = (project) => ({
   ...project,
   remote: project.remote ?? DEFAULT_REMOTE,
   autoMerge: project.autoMerge ?? AUTO_MERGE[0],
+  isolation: project.isolation ?? ISOLATION[0],
   limits: { ...DEFAULT_LIMITS, ...project.limits },
   checks: { ...DEFAULT_CHECKS, ...project.checks },
   risk: { ...DEFAULT_RISK, ...project.risk },
 });
 
 /** Settings that decide what merges without a person must not be misread. */
-function assertPolicy({ autoMerge, risk }) {
+function assertPolicy({ autoMerge, isolation, risk }) {
   const at = 'in docs/factory/project.json';
   if (!AUTO_MERGE.includes(autoMerge)) throw new FactoryError(`"autoMerge" ${at} must be ${AUTO_MERGE.join(' or ')}.`);
+  if (!ISOLATION.includes(isolation)) throw new FactoryError(`"isolation" ${at} must be ${ISOLATION.join(' or ')}.`);
   const hasPaths = Array.isArray(risk.paths) && risk.paths.every((path) => typeof path === 'string' && path);
   if (!hasPaths || !Number.isInteger(risk.maxLines)) {
     throw new FactoryError(`"risk" ${at} needs "paths" (a list of files and folders) and "maxLines" (a number).`);

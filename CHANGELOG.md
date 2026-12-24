@@ -2,6 +2,33 @@
 
 ## [Unreleased]
 
+## [0.1.0-beta.9] - 2026-12-24
+
+### Added
+
+- `/forgekit:factory report` shows time, stops, tokens and who merged each job. It also lists reverts and possible fixes
+  on the main branch within 28 days of the merge. Tokens need the `token-usage-tracker` hook.
+- A dev container for factory jobs, if you want one. `init` asks once. Without it, jobs run on your machine as before.
+- The hook `factory-approval-guard`, installed with the factory, asks you to confirm before a job is approved or the
+  settings of the factory change.
+- The factory can start your application (`configure --start`), so that the final approver can try it.
+
+### Changed
+
+- **The factory no longer merges every approved job by itself.** You merge the pull request when the change is risky:
+  migrations, access control, secrets, billing, CI, dependencies, `.claude/`, deleted tests or more than 500 lines of
+  source code. You also merge it when neither your test command nor a check on GitHub passed. Set `autoMerge` to `never`
+  in `docs/factory/project.json` to merge everything yourself.
+- An unclear criterion in a spec, or a defect found at the final approval, goes back to the agent that can fix it, twice
+  at most. Before, the job stopped for you.
+- When the review rounds run out, a fresh builder gets one more round before the job stops.
+- The final approver writes its own scenarios before it reads the code, and tries them on the change.
+- The security review can no longer be left out when code or configuration changed.
+
+### Fixed
+
+- After a failed merge, the approval of the earlier attempt could count for the new one if the next approver wrote nothing.
+
 ## [0.1.0-beta.8] - 2026-12-24
 
 ### Changed

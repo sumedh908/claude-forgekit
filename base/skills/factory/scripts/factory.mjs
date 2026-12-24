@@ -9,6 +9,7 @@ import { parseArgs } from 'node:util';
 import { openContext } from './lib/context.mjs';
 import { addNote, approveJob, claimJob, failStep, finishStep, reworkJob, stopJob } from './lib/control.mjs';
 import { FactoryError } from './lib/errors.mjs';
+import { assertIsolated } from './lib/isolation.mjs';
 import { createJob, listJobs, queueJobs, startNext } from './lib/jobs.mjs';
 import { mergeJob } from './lib/merge.mjs';
 import { syncPullRequests } from './lib/pull-requests.mjs';
@@ -23,9 +24,11 @@ const OPTIONS = Object.freeze({
   main: { type: 'string' },
   setup: { type: 'string' },
   test: { type: 'string' },
+  start: { type: 'string' },
   remote: { type: 'string' },
   'pull-requests': { type: 'string' },
   'auto-merge': { type: 'string' },
+  isolation: { type: 'string' },
   title: { type: 'string' },
   kind: { type: 'string' },
   request: { type: 'string' },
@@ -80,6 +83,9 @@ const JOB_COMMANDS = Object.freeze({
   rework: afterSync(reworkJob),
 });
 
+/** Commands that start or continue a job, so they run only where the person wants jobs to run. */
+const WORKING_COMMANDS = Object.freeze(['new', 'next', 'claim', 'worktree', 'merge', 'approve', 'rework']);
+
 async function runCommand(cwd, command, id, options) {
   if (Object.hasOwn(SETUP_COMMANDS, command)) return SETUP_COMMANDS[command](cwd, options);
   const isJobCommand = Object.hasOwn(JOB_COMMANDS, command);
@@ -87,9 +93,12 @@ async function runCommand(cwd, command, id, options) {
     const known = [SETUP_COMMANDS, COMMANDS, JOB_COMMANDS].flatMap(Object.keys).join(', ');
     throw new FactoryError(`Unknown command "${command ?? ''}". Commands: ${known}.`);
   }
-  if (!['list', 'report'].includes(command) && !options.session) throw new FactoryError('Pass the session id: --session <id>');
+  if (!['list', 'report'].includes(command) && !options.session) {
+    throw new FactoryError('Pass the session id: --session <id>');
+  }
   if (isJobCommand && !id) throw new FactoryError(`Which job? ${command} <job-id>`);
   const context = await openContext(cwd, options.session);
+  if (WORKING_COMMANDS.includes(command)) assertIsolated(context);
   return (isJobCommand ? JOB_COMMANDS : COMMANDS)[command](context, id, options);
 }
 

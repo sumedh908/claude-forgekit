@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { assertOwner, findJob, readBoard, record, updateBoard, updateJob } from './board.mjs';
 import { retireDecisions, retireFile } from './decisions.mjs';
 import { FactoryError } from './errors.mjs';
-import { firstLine, hasContent, readText, writeAtomic } from './files.mjs';
+import { firstLine, hasContent, readText, sectionOf, writeAtomic } from './files.mjs';
 import { commitOf, git, isAncestor } from './git.mjs';
 import { assertJobList, hasJobList } from './jobs.mjs';
 import { baseRefOf } from './remote.mjs';
@@ -144,6 +144,12 @@ async function sendBack({ paths, project }, job, step, reason) {
   };
 }
 
+/** An approval has to say how the change behaved, not only that its tests pass. */
+async function assertScenarios(path) {
+  if (sectionOf(await readText(path), 'Scenarios')) return;
+  throw new FactoryError('decision.md has no "## Scenarios" section with what was tried and what happened.');
+}
+
 async function finishDecision(context, job, step) {
   const path = join(context.paths.job(job.id), DECISION_FILES[step]);
   const verdict = await firstLine(path);
@@ -159,6 +165,7 @@ async function finishDecision(context, job, step) {
     };
   }
   if (verdict === REBUILD) return sendBack(context, job, step, reason);
+  if (step === 'approval') await assertScenarios(path);
   const approvedSha = step === 'approval' ? await commitOf(context.paths.root, job.branch) : job.approvedSha;
   const isSplit = await isSplitBy(context, job, step);
   return (current) => {

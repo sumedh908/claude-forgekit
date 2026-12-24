@@ -13,7 +13,7 @@ const QUERY_CODE = /\b(SELECT\s.+\sFROM|INSERT\s+INTO|UPDATE\s.+\sSET|DELETE\s+F
 const DOCUMENTED_CODE = /^\s*(\/\*\*|\*\s|\/\/\/|"""|''')|^\s*(export|public|pub|def|func|module\.exports)\b/;
 
 export const isSource = (file) => SOURCE.test(file) && !TEST.test(file);
-export const isLogic = (file) => isSource(file) && !STYLE.test(file) && !DOCS.test(file);
+const isLogic = (file) => isSource(file) && !STYLE.test(file) && !DOCS.test(file);
 
 /** In the order the dashboard shows them. `reason` says why a reviewer that does not apply is skipped. */
 const REVIEWERS = Object.freeze([

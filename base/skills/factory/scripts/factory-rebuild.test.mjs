@@ -105,6 +105,12 @@ describe('sent back by the final approval', CONCURRENT, () => {
     assert.equal((await factory('approve', ID)).next, 'merge');
   });
 
+  projectTest('does not accept an approval that does not say how the change behaved', async () => {
+    await reviewedJob();
+
+    await fails(judgeChange('APPROVE\n\nAll tests pass.\n'), /no "## Scenarios" section/);
+  });
+
   projectTest('works for a job that an earlier version of the factory started', async () => {
     await reviewedJob();
     const { jobs } = await board();

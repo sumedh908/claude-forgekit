@@ -35,7 +35,8 @@ async function commitAfterMerge(files, message) {
 
 describe('report', CONCURRENT, () => {
   projectTest('says how a merged job went', async () => {
-    await put(at('.claude/logs/token-usage.jsonl'), '{"skill":"001 build","source":"usage","scope":"run","total":42}\n');
+    const usage = { skill: '001 build', source: 'usage', scope: 'run', total: 42 };
+    await put(at('.claude/logs/token-usage.jsonl'), `${JSON.stringify(usage)}\n`);
     await factory('merge', READY);
 
     const { summary, jobs } = await factory('report');

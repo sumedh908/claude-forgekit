@@ -1,6 +1,6 @@
 // Decides from paths and sizes, never from an agent's opinion, whether a person has to merge a change.
 
-import { DOCS, INFRA, TEST, isLogic, isSource } from './scope.mjs';
+import { DOCS, INFRA, TEST, isSource } from './scope.mjs';
 
 const MAX_LISTED = 3;
 
@@ -53,7 +53,7 @@ const isIn = (paths) => (file) =>
 
 /** Changed lines of the program itself, because tests and generated files make a change longer, not riskier. */
 function sourceLines({ files, counts }) {
-  const counted = files.filter((file) => (isSource(file) || isLogic(file)) && !DOCS.test(file) && !LOCK_FILE.test(file));
+  const counted = files.filter((file) => isSource(file) && !DOCS.test(file) && !LOCK_FILE.test(file));
   return counted.reduce((sum, file) => sum + (counts[file] ?? 0), 0);
 }
 

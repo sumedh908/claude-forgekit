@@ -41,7 +41,9 @@ export function judge(view, sha) {
   if (failed.length) return { outcome: 'failed', failed };
   if (held.length) return { outcome: 'held', reason: `these checks need you: ${namesOf(held)}` };
   if (OUTDATED.includes(view.mergeStateStatus)) return { outcome: 'outdated' };
-  if (MERGEABLE.includes(view.mergeStateStatus)) return { outcome: 'ready', hasPassed: checks.some(({ result }) => result === 'SUCCESS') };
+  if (MERGEABLE.includes(view.mergeStateStatus)) {
+    return { outcome: 'ready', hasPassed: checks.some(({ result }) => result === 'SUCCESS') };
+  }
   if (view.mergeStateStatus === 'UNKNOWN') return { outcome: 'pending', reason: 'GitHub is still checking it' };
   return { outcome: 'held', reason: 'the repository requires a review or another condition first' };
 }
