@@ -1,7 +1,7 @@
 ---
 name: security-code-reviewer
 description: 'Reviews source and configuration for security vulnerabilities. Invoked by the review-code and factory skills. Takes a plain-language request that names the worktree, branch, changes or paths to review, and finds the relevant files itself. Do NOT invoke directly; use the review-code skill instead.'
-model: claude-sonnet-5-5
+model: claude-opus-5-6
 effort: high
 tools: Glob, Grep, Read, WebFetch, WebSearch, Bash, Write
 color: red

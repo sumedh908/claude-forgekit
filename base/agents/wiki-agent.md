@@ -6,8 +6,8 @@ description: >
   structured markdown files for features, domains, and project-level docs.
   Invoked by the /project-wiki command to create or refresh docs/wiki/ content.
   Never invoked directly by users.
-model: claude-sonnet-5-5
-effort: medium
+model: claude-haiku-5-5
+effort: high
 memory: project
 tools:
   - Read

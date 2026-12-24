@@ -4,7 +4,7 @@ description:
   'Creates initial file trees, writes skeleton classes/components, and wires up basic routing
   and dependency injection based on existing project conventions. Invoked by the
   scaffold-feature skill. Do NOT invoke directly — use /forgekit:scaffold-feature instead.'
-model: claude-sonnet-5-5
+model: claude-haiku-5-5
 effort: medium
 tools:
   - Read

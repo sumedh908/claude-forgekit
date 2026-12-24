@@ -2,7 +2,7 @@
 name: code-gen-agent
 description: 'Generates business-logic code and matching tests for a single plan unit (or a small chain of dependent units) in an isolated context. Receives a minimal payload (unit section, stack label, DB label) and reads CLAUDE.md, AGENTS.md and stack conventions itself. Invoked by the code-gen skill, and by the factory skill as the builder of a whole job; never call directly.'
 tools: Read, Write, Edit, Glob, Grep, Bash
-model: claude-sonnet-5-5
+model: claude-sonnet-5-6
 effort: high
 color: cyan
 ---

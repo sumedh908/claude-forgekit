@@ -1,8 +1,8 @@
 ---
 name: performance-reviewer
 description: 'Reviews source and schema files for performance bottlenecks. Invoked by the review-code and factory skills. Takes a plain-language request that names the worktree, branch, changes or paths to review, and finds the relevant files itself. Do NOT invoke directly; use the review-code skill instead.'
-model: claude-sonnet-5-5
-effort: high
+model: claude-sonnet-5-6
+effort: medium
 tools:
   - Glob
   - Grep

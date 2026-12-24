@@ -6,7 +6,7 @@ description: >
   the key-value pairs into JSON or YAML locale files. Invoked by the i18n-sync skill.
   Do NOT invoke directly — use /forgekit:i18n-sync instead.
 model: claude-haiku-5-5
-effort: low
+effort: medium
 tools:
   - Read
   - Write

@@ -1,7 +1,7 @@
 ---
 name: 'infra-cicd-reviewer'
 description: 'Reviews Terraform (*.tf, *.tfvars, terraform/), CI/CD (GitHub Actions, Jenkins, GitLab CI) and Kubernetes or Helm files for safety, correctness and the project conventions in CLAUDE.md. Invoked by the review-code and factory skills when infrastructure or pipeline files change. Takes a plain-language request that names the worktree, branch, changes or paths to review, and finds the relevant files itself.'
-model: claude-sonnet-5-5
+model: claude-opus-5-6
 effort: medium
 tools:
   - Glob

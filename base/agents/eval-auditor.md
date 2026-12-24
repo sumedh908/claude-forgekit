@@ -6,8 +6,8 @@ description: >
   an evaluation plan such as docs/evals/EVAL-PLAN.md. Scores each eval dimension COVERED/PARTIAL/MISSING with
   severity. Produces a scored docs/evals/EVAL-REVIEW.md with findings, gaps, and remediation guidance.
   Do NOT invoke for general code review — this agent is AI eval coverage auditing only.
-model: claude-sonnet-5-5
-effort: high
+model: claude-sonnet-5-6
+effort: medium
 tools:
   - Read
   - Write

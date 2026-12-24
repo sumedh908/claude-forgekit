@@ -1,8 +1,8 @@
 ---
 name: documentation-accuracy-reviewer
 description: 'Verifies that documentation and comments match the implementation. Invoked by the review-code and factory skills. Takes a plain-language request that names the worktree, branch, changes or paths to review, and finds the relevant files itself. Do NOT invoke directly; use the review-code skill instead.'
-model: claude-sonnet-5-5
-effort: medium
+model: claude-haiku-5-5
+effort: high
 tools:
   - Glob
   - Grep

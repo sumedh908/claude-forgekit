@@ -1,7 +1,7 @@
 ---
 name: code-quality-reviewer
 description: 'Reviews source code for bugs, logic errors and code that causes defects. Invoked by the review-code and factory skills. Takes a plain-language request that names the worktree, branch, changes or paths to review, and finds the relevant files itself. Do NOT invoke directly; use the review-code skill instead.'
-model: claude-sonnet-5-5
+model: claude-sonnet-5-6
 effort: high
 tools:
   - Glob

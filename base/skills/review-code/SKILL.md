@@ -89,7 +89,7 @@ git -C "$WORK_DIR" diff --shortstat "$BASE_REF...HEAD"
 
 If the command fails because the base does not exist, ask the user which branch to compare with. No files → output `No changed files found — nothing to review.` and stop.
 
-Take `FILE_COUNT` and `ADDITIONS_COUNT` from that output. `MODEL_TIER` is the display name of the `model` pinned in the reviewer agents' frontmatter (they all share one pin).
+Take `FILE_COUNT` and `ADDITIONS_COUNT` from that output. `MODEL_TIER` is the display name of each different `model` pinned in the frontmatter of the agents you start, joined with ` + `, such as `Opus 5.6 + Sonnet 5.6`.
 
 **Large-change question** (never for `SOURCE=explicit`): if `FILE_COUNT > 100`, call `AskUserQuestion` — `Question: "<FILE_COUNT> files changed — continue with the full review, or stop?"`, `Option 1: label="Continue"`, `Option 2: label="Stop"`. **"Stop"** → clean up the worktree if there is one ([pr-review-workflow.md](../shared/pr-review-workflow.md) § Cleanup), output `Review cancelled — no agents were started.` and stop.
 

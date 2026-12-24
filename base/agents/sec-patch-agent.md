@@ -5,7 +5,7 @@ description: >
   Bumps vulnerable package versions in manifest files, resolves dependency tree conflicts, and
   writes compatibility fixes for deprecated APIs introduced by the upgrades.
   Invoked by the patch-security skill. Do NOT invoke directly — use /forgekit:patch-security instead.
-model: claude-sonnet-5-5
+model: claude-sonnet-5-6
 effort: medium
 tools:
   - Read

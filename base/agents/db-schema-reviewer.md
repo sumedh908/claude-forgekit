@@ -14,7 +14,7 @@ description: >
   constraints, indexing, migration safety, and security.
   </commentary>
   </example>
-model: claude-sonnet-5-5
+model: claude-opus-5-6
 effort: high
 memory: project
 tools:
