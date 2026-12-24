@@ -1,8 +1,8 @@
 ---
 name: 'clean-code-auditor'
 description: 'Audits source code against clean code principles in eight categories: Naming, Function Design, Comments, Formatting, Error Handling, SOLID, DRY/Duplication and Code Structure, in any language. Invoked by the forgekit:clean-code-audit and forgekit:factory skills. Takes a plain-language request that names the worktree, branch, changes, paths or project to audit, and finds the relevant files itself. Do NOT invoke directly; use /forgekit:clean-code-audit instead.'
-model: claude-sonnet-5-5
-effort: high
+model: claude-sonnet-5-6
+effort: medium
 tools:
   - Read
   - Glob

@@ -83,7 +83,7 @@ git -C "$WORK_DIR" diff --shortstat "$BASE_REF...HEAD"
 
 If the command fails because the base does not exist, ask the user which branch to compare with. No files → output `No changed files found — nothing to review.` and stop.
 
-Take `FILE_COUNT` and `ADDITIONS_COUNT` from that output. `MODEL_TIER` is the display name of the `model` pinned in the agents' frontmatter.
+Take `FILE_COUNT` and `ADDITIONS_COUNT` from that output. `MODEL_TIER` is the display name of each different `model` pinned in the frontmatter of the agents you start, joined with ` + `, such as `Opus 5.6 + Sonnet 5.6`.
 
 ---
 

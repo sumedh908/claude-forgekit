@@ -6,8 +6,8 @@ description: >
   selects eval dimensions with rubrics, recommends tooling, and specifies the reference dataset.
   Writes docs/evals/EVAL-PLAN.md (Evaluation Strategy, Guardrails, Production Monitoring).
   Do NOT invoke for general code review — this agent is AI system evaluation only.
-model: claude-opus-5-5
-effort: high
+model: claude-opus-5-6
+effort: medium
 tools:
   - Read
   - Write

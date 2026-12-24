@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+## [0.1.0-beta.14] - 2026-12-24
+
+### Changed
+
+- Each agent uses the model and effort that fit its work. Architecture, specs, evaluation plans and the security, database
+  schema and infrastructure reviews use Opus 5.6. Code generation and the other code reviews use Sonnet 5.6. Scaffolding,
+  wiki pages, API docs, translations and the documentation review use Haiku 5.5. Reviews that include the Opus agents
+  can cost more than before.
+- Opus 5.6 and Sonnet 5.6 are not on every cloud platform yet, and Opus 5.6 has data retention requirements. Check both
+  if you use a cloud provider or zero data retention.
+- The header of `/forgekit:review-code` and `/forgekit:db-review` names every model that took part.
+
 ## [0.1.0-beta.13] - 2026-12-24
 
 ### Added

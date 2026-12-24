@@ -22,6 +22,9 @@ skills stats status statusline steward stickers stop subtask tags tasks team-onb
 terminal-setup theme tui ultraplan ultrareview update-config upgrade usage verify vim voice web-setup
 whiteboard workflows explore plan general-purpose claude claude-code-guide statusline-setup`.split(/\s+/);
 
+const MODEL_PIN = /^model: claude-(opus|sonnet|haiku|fable)-\d+-\d+\r?$/m;
+const EFFORT_PIN = /^effort: (low|medium|high|xhigh|max)\r?$/m;
+
 async function filesUnder(dir) {
   const entries = await readdir(join(BASE, dir), { withFileTypes: true, recursive: true });
   return entries
@@ -74,6 +77,16 @@ describe('manifest.json', () => {
       undeclared.push(...referred.filter((ref) => !closure.has(ref)).map((ref) => `${id} -> ${ref}`));
     }
     assert.deepStrictEqual(undeclared, []);
+  });
+
+  it('pins a full model ID and a valid effort for every agent', async () => {
+    const agents = components.filter(([id]) => typeOf(id) === 'agent');
+    const texts = await Promise.all(agents.map(([, { path }]) => textOf(path)));
+    const unpinned = agents.map(([id]) => id).filter((_, index) => {
+      const [, frontmatter = ''] = texts[index].split(/^---\r?$/m);
+      return !MODEL_PIN.test(frontmatter) || !EFFORT_PIN.test(frontmatter);
+    });
+    assert.deepStrictEqual(unpinned, []);
   });
 });
 

@@ -15,7 +15,7 @@ description: >
   fetches their diff, then inspects SQL safety, N+1 patterns, transactions, and ORM hygiene.
   </commentary>
   </example>
-model: claude-sonnet-5-5
+model: claude-sonnet-5-6
 effort: high
 memory: project
 tools:

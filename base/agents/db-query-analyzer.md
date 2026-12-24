@@ -17,7 +17,7 @@ description: >
   diff and greps for their other uses, to surface architectural problems that span multiple files.
   </commentary>
   </example>
-model: claude-sonnet-5-5
+model: claude-sonnet-5-6
 effort: high
 memory: project
 tools:

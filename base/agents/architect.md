@@ -9,7 +9,7 @@ description: >
   component, or needs a second opinion on a structural decision.
   Do NOT invoke for: bug fixes, code style, individual function review, or debugging. The
   forgekit:factory skill also invokes it to approve specs and changes, bugs included.
-model: claude-opus-5-5
+model: claude-opus-5-6
 effort: high
 memory: project
 tools:

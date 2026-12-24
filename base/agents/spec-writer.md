@@ -5,7 +5,7 @@ description: >
   Writes the spec for one software factory job: a product, a feature or a bug. Researches the
   codebase, states testable acceptance criteria and, for work too large for one builder, the
   ordered job list. Invoked by the forgekit:factory skill; never call directly.
-model: claude-opus-5-5
+model: claude-opus-5-6
 effort: high
 tools:
   - Read
