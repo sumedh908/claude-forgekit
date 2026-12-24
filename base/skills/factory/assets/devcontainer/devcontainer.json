@@ -5,7 +5,8 @@
   "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
   "features": {
     "ghcr.io/devcontainers/features/node:1": { "version": "22" },
-    "ghcr.io/devcontainers/features/github-cli:1": {},
+    // From the signed package source of GitHub. Some networks block the download of a release
+    "ghcr.io/devcontainers/features/github-cli:1": { "installDirectlyFromGitHubRelease": false },
     "ghcr.io/anthropics/devcontainer-features/claude-code:1.0": {}
   },
   "remoteUser": "vscode",
@@ -20,5 +21,6 @@
     // A token for this one repository only
     "GH_TOKEN": "${localEnv:FORGEKIT_GH_TOKEN}"
   },
-  "postCreateCommand": "sudo chown vscode:vscode /home/vscode/.claude && gh auth setup-git --hostname github.com --force"
+  // Git refuses a mounted folder that belongs to another user, and each job has a folder of its own
+  "postCreateCommand": "git config --global --add safe.directory '*' && sudo chown vscode:vscode /home/vscode/.claude && gh auth setup-git --hostname github.com --force"
 }

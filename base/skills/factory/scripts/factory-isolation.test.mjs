@@ -1,4 +1,4 @@
-import { afterEach, describe } from 'node:test';
+import { after, beforeEach, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { at, exists, factory, fails, newJob, projectTest, put, read, useTemplate } from './fixture.test.mjs';
 
@@ -8,11 +8,13 @@ useTemplate();
 
 // These tests change the environment, so they run one after the other
 describe('isolation', () => {
-  const before = process.env.FORGEKIT_CONTAINER;
-  delete process.env.FORGEKIT_CONTAINER;
-  afterEach(() => {
+  const original = process.env.FORGEKIT_CONTAINER;
+  beforeEach(() => {
     delete process.env.FORGEKIT_CONTAINER;
-    if (before) process.env.FORGEKIT_CONTAINER = before;
+  });
+  after(() => {
+    delete process.env.FORGEKIT_CONTAINER;
+    if (original) process.env.FORGEKIT_CONTAINER = original;
   });
 
   projectTest('works on this machine without a container file unless a container was chosen', async () => {
