@@ -19,6 +19,11 @@ const STAGES = Object.freeze({
   merge: 'approval',
 });
 
+export const KINDS = Object.freeze(['feature', 'bug', 'product']);
+export const STAGE_NAMES = Object.freeze([
+  ...new Set(['queued', ...Object.values(STAGES), 'pull-request', 'needs-human', 'merged']),
+]);
+
 export const VERDICT_PASS = 'PASS';
 export const VERDICT_CHANGES = 'CHANGES';
 export const APPROVE = 'APPROVE';

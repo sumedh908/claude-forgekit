@@ -1,14 +1,14 @@
 import { mkdir, readdir, rename } from 'node:fs/promises';
 import { join } from 'node:path';
-import { assertOwner, findJob, readBoard, record, updateBoard, updateJob } from './board.mjs';
+import { assertOwner, describeOwner, findJob, readBoard, record, updateBoard, updateJob } from './board.mjs';
 import { readChange } from './change.mjs';
 import { retireDecisions, retireFile } from './decisions.mjs';
 import { FactoryError } from './errors.mjs';
 import { firstLine, hasContent, readText, sectionOf, writeAtomic } from './files.mjs';
 import { commitOf, git, isAncestor } from './git.mjs';
 import { assertJobList, hasJobList, start } from './jobs.mjs';
-import { baseRefOf } from './remote.mjs';
-import { assertRoom, blockersOf, describeBlockers, hasRoom, park, parseTouches } from './schedule.mjs';
+import { baseRefOf, fetchJobBranch } from './remote.mjs';
+import { assertRoom, blockersOf, describeBlockers, hasRoom, own, park, parseTouches } from './schedule.mjs';
 import { oneLine } from './status.mjs';
 import {
   APPROVE,
@@ -59,7 +59,7 @@ function assertCanTake(job, session, takeover) {
   }
   if (job.status === 'running' && job.owner !== session && !takeover) {
     throw new FactoryError(
-      `Job ${job.id} is running in session ${job.owner}, last update ${job.updated}. ` +
+      `Job ${job.id} is running in ${describeOwner(job)}, last update ${job.updated}. ` +
         'Ask the person whether that session has stopped, then use --takeover.',
     );
   }
@@ -85,6 +85,7 @@ export async function claimJob(context, id, { takeover = false, now = false } = 
   const { paths, project, session } = context;
   const before = findJob(await readBoard(paths), id);
   assertCanTake(before, session, takeover);
+  await fetchJobBranch(context, before);
   const mismatch = await findMismatch(context, before);
   const isMerged = !mismatch && (await isAlreadyMerged(context, before));
   const job = await updateBoard(paths, async (board) => {
@@ -94,10 +95,10 @@ export async function claimJob(context, id, { takeover = false, now = false } = 
     assertCanRun(board, current, { project, now });
     if (mismatch) await retireDecisions(paths, current, mismatch.step);
     const isTaken = current.owner && current.owner !== session;
-    const notes = [`Resumed by session ${session}${isTaken ? `, taken over from ${current.owner}` : ''}.`];
-    current.owner = session;
+    const notes = [`Resumed by session ${session}${isTaken ? `, taken over from ${describeOwner(current)}` : ''}.`];
+    own(current, context);
     if (now) current.ignoresBlockers = true;
-    if (current.stage === 'queued') start(current, session);
+    if (current.stage === 'queued') start(current, context);
     if (current.stage === 'pull-request') goTo(current, 'merge');
     if (mismatch) {
       goTo(current, mismatch.step);
@@ -382,14 +383,15 @@ function queueIfFull(board, job, project) {
  * it has to wait for other jobs.
  */
 export async function approveJob(context, id, note) {
-  const { paths, project, session } = context;
+  const { paths, project } = context;
+  await fetchJobBranch(context, findJob(await readBoard(paths), id));
   const job = await updateBoard(paths, async (board) => {
     const current = findJob(board, id);
     if (current.stage !== 'needs-human') {
       throw new FactoryError(`Job ${id} does not wait for approval. Its stage is ${current.stage}.`);
     }
     await applyApproval(context, current, oneLine(note));
-    current.owner = session;
+    own(current, context);
     const notes = [`Approved by the person${note ? `: ${note}` : '.'}`];
     notes.push(...(await holdIfBlocked(context, { board, job: current, isApprovedByPerson: true })));
     notes.push(...queueIfFull(board, current, project));
@@ -437,6 +439,7 @@ function reset(job, attempt) {
     branch: job.isPushed ? `factory/${job.id}-rework-${attempt}` : job.branch,
     pr: null,
     isPushed: false,
+    sharedHead: null,
     team: {},
     evalPlan: null,
     touches: [],
@@ -479,7 +482,7 @@ export async function reworkJob(context, id, { note, takeover = false }) {
       await writeAtomic(path, `${(await readText(path)) ?? ''}## Rework ${attempt}\n\n${note.trim()}\n\n`);
     }
     reset(current, attempt);
-    current.owner = session;
+    own(current, context);
     const queued = queueIfFull(board, current, project);
     await record(paths, current, [`Rework ${attempt} started${note ? `: ${note}` : '.'}`, ...kept, ...queued]);
     return current;
@@ -491,4 +494,23 @@ export async function reworkJob(context, id, { note, takeover = false }) {
 export async function addNote(context, id, note) {
   if (!note?.trim()) throw new FactoryError('Give the text: --note "<text>"');
   return describe(context.paths, await updateJob(context, id, () => note));
+}
+
+/**
+ * Puts a job of this session back in the queue, so that any session, also one of a teammate, can continue it.
+ * @throws {FactoryError} when work would stay behind on this machine
+ */
+export async function handOff(context, id) {
+  const before = findJob(await readBoard(context.paths), id);
+  assertOwner(before, context.session);
+  if (before.status !== 'running') {
+    throw new FactoryError(`Job ${id} does not run now (${before.stage}), so anyone can already continue it.`);
+  }
+  const files = before.base ? await uncommittedFiles(context.paths.worktree(id)) : [];
+  if (files.length) throw new FactoryError(`Commit these files on the job branch first: ${files.join(', ')}`);
+  const job = await updateJob(context, id, (current) => {
+    park(current);
+    return `Handed over by session ${context.session}. Anyone can continue it.`;
+  });
+  return describe(context.paths, job);
 }

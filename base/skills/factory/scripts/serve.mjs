@@ -12,13 +12,16 @@ import { extname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { openBrowser } from './lib/browser.mjs';
-import { findRoot, pathsOf } from './lib/context.mjs';
+import { findRoot, openContext, pathsOf } from './lib/context.mjs';
+import { newsOf, pullState } from './lib/share.mjs';
 
 const HOST = '127.0.0.1';
 const DEFAULT_PORT = 4780;
 const PORT_ATTEMPTS = 10;
 const PROBE_TIMEOUT_MS = 1000;
 const CLOSE_TIMEOUT_MS = 1000;
+/** How often the state of the team is taken over, when it is shared. */
+const TEAM_POLL_MS = 60_000;
 const PROJECT_HEADER = 'X-Factory-Project';
 const STOP_HEADER = 'X-Factory-Stop';
 const STOP_PATH = '/stop';
@@ -173,10 +176,32 @@ export async function stopDashboard(folder, port) {
   return true;
 }
 
+/** Takes over the state of the team now and then, until the server stops. A problem is shown once. */
+function followTeam(server) {
+  let shown = null;
+  let timer;
+  const update = async () => {
+    let problem;
+    try {
+      const context = await openContext(process.cwd());
+      await pullState(context);
+      problem = newsOf(context).shareProblem;
+    } catch (error) {
+      problem = error.message;
+    }
+    if (problem && problem !== shown) console.error(problem);
+    shown = problem;
+    if (server.listening) timer = setTimeout(update, TEAM_POLL_MS).unref();
+  };
+  server.once('close', () => clearTimeout(timer));
+  update();
+}
+
 async function start(folder, port) {
   const server = await createDashboardServer(folder);
   const url = addressOf(await listen(server, port));
   console.log(`Factory dashboard: ${url}  (Ctrl+C to stop)\n${STOP_HINT}`);
+  followTeam(server);
   return url;
 }
 

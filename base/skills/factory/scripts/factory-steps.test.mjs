@@ -104,7 +104,7 @@ describe('ownership and resume', CONCURRENT, () => {
     const taken = await factoryAs('s2', 'claim', id, '--takeover');
 
     assert.equal(taken.job.owner, 's2');
-    assert.match(await read(jobFile(id, 'status.md')), /taken over from s1/);
+    assert.match(await read(jobFile(id, 'status.md')), /taken over from session s1/);
   });
 
   projectTest('repeats a step whose output is gone and records the mismatch', async () => {

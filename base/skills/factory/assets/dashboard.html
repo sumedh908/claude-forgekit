@@ -224,7 +224,7 @@ function card(job, rounds) {
   const node = el('button', 'card');
   node.type = 'button';
   node.dataset.id = job.id;
-  node.append(el('b', '', job.title), el('span', 'small', `${job.id} · ${job.kind}`));
+  node.append(el('b', '', job.title), el('span', 'small', [job.id, job.kind, job.ownerName].filter(Boolean).join(' · ')));
   if (job.stage === 'needs-human') node.append(el('div', 'reason', job.reason));
   if (job.stage === 'pull-request') node.append(el('div', 'small', job.reason));
   if (job.stage === 'queued') node.append(...waitingLine(job));

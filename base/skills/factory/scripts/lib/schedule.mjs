@@ -101,24 +101,33 @@ export function blockersOf(board, job, { parallel }) {
 export const describeBlockers = (blockers) =>
   blockers.map(({ id, files }) => (files.length ? `${id} (both change ${files.join(', ')})` : id)).join('; ');
 
-/** The jobs that take a place now. Those that wait for a person take none. */
-export const runningJobs = (board) => board.jobs.filter(({ status }) => status === 'running');
+/** Whether a job counts for this checkout. Teammates have places of their own. */
+export const isOwnPlace = (job, { checkout }) => !checkout || !job.checkout || job.checkout === checkout;
+
+/** The jobs that take a place here now. Those that wait for a person take none. */
+export const runningJobs = (board, project) =>
+  board.jobs.filter((job) => job.status === 'running' && isOwnPlace(job, project));
 
 /** Whether one more job may run, or this one again. */
-export const hasRoom = (board, { parallel }, id) =>
-  runningJobs(board).filter((job) => job.id !== id).length < parallel.max;
+export const hasRoom = (board, project, id) =>
+  runningJobs(board, project).filter((job) => job.id !== id).length < project.parallel.max;
 
 /** @throws {FactoryError} when as many jobs run as the project allows */
 export function assertRoom(board, project, id) {
   if (hasRoom(board, project, id)) return;
-  const running = runningJobs(board).map((job) => `${job.id} (session ${job.owner}, last update ${job.updated})`);
+  const running = runningJobs(board, project).map((job) => `${job.id} (session ${job.owner}, last update ${job.updated})`);
   throw new FactoryError(
     `${project.parallel.max} jobs may run at once, and these do: ${running.join(', ')}. ` +
       `Job ${id} can continue when one of them is done or waits for a person.`,
   );
 }
 
+/** Gives a job to this session. Edits the job in place. */
+export const own = (job, { session, project }) =>
+  Object.assign(job, { owner: session, ownerName: project.person ?? '', checkout: project.checkout ?? '' });
+
 /** Puts a job back in the queue. It continues later at its next step. Edits the job in place. */
 export function park(job, waitsFor = []) {
-  Object.assign(job, { stage: 'queued', status: 'queued', owner: '', reason: '', stoppedAt: null, waitsFor });
+  const nobody = { owner: '', ownerName: '', checkout: '' };
+  Object.assign(job, { stage: 'queued', status: 'queued', ...nobody, reason: '', stoppedAt: null, waitsFor });
 }

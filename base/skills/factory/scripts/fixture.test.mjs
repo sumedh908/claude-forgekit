@@ -154,6 +154,22 @@ export async function waitingJob() {
   return READY;
 }
 
+/** Runs the body in a second checkout of the same remote, as a teammate has it. */
+export const asTeammate = (clone, body) => projects.run(clone, body);
+
+/** A second checkout that shares the state of the factory. */
+export async function cloneProject() {
+  const clone = await makeFolder('forgekit teammate-');
+  await exec('git', ['clone', '-c', 'core.autocrlf=false', at('docs/factory/remote.git'), clone]);
+  await asTeammate(clone, async () => {
+    await git(clone, 'config', 'user.email', 'other@example.com');
+    await git(clone, 'config', 'user.name', 'Other');
+    await factory('init');
+    await factory('configure', '--main', 'main', '--test', 'node check.mjs', '--share', 'yes');
+  });
+  return clone;
+}
+
 const makeFolder = async (name) => realpath(await mkdtemp(join(tmpdir(), name)));
 
 /** A repository with the factory set up. Copying it is much faster than running git for each test. */
@@ -174,7 +190,7 @@ async function fillTemplate() {
   await put(at('docs/factory/project.json'), JSON.stringify({ ...project, checks }));
 }
 
-const remove = (path) => rm(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+export const remove = (path) => rm(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 
 /** Worktrees and the repository refer to each other by full path, which a copy has to correct. */
 async function repairWorktrees() {
