@@ -31,7 +31,8 @@ flowchart LR
 - **It checks its own work.** New agents, not the ones that did the work, check the spec, review the code and approve the merge.
 - **You merge what is risky.** Migrations, access control, secrets, billing, CI, dependencies, deleted tests and large changes wait for you at their pull request. So does a change that no test or check has covered. A script decides this, not an agent.
 - **It fixes its own mistakes.** A weak spec or a faulty change goes back to the agent that made it, a limited number of times, before it reaches you.
-- **Only the reviews you need.** Up to nine specialist reviewers cover areas such as security, tests, performance and databases. Those that do not apply are skipped.
+- **Only the reviews you need.** Specialist reviewers cover areas such as security, tests, performance and databases. The factory picks them by what you want to achieve and by the files that changed, and skips the rest.
+- **AI features get evals.** When a job builds on a language model, the factory plans how to check its answers, builds the dataset, evals and guardrails with the feature, and reviews them. It never runs evals that call a paid model: you do that with the command it leaves you.
 - **It asks instead of guessing.** An unclear request stops with a question before any code is written.
 - **Every change is tracked.** Each job is merged through its own pull request, with its description and checks. Nothing is pushed until you allow it once, in `init`.
 - **Main stays safe.** Each job has its own Git worktree, and is tested together with the latest main before it is merged. The factory never bypasses the rules of your repository.

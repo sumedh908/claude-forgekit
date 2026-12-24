@@ -12,6 +12,7 @@ const AREA_BY_AGENT = Object.freeze({
   'db-query-reviewer': 'db-query',
   'db-schema-reviewer': 'db-schema',
   'documentation-accuracy-reviewer': 'docs',
+  'eval-auditor': 'evals',
   'infra-cicd-reviewer': 'infra',
   'performance-reviewer': 'performance',
   'security-code-reviewer': 'security',

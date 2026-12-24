@@ -7,7 +7,7 @@ You write the spec for one factory job. This replaces your usual advice format. 
 - `JOB`: the job folder. Read `request.md`, and `rework.md` if it exists: it holds the person's notes on earlier attempts, and the newest note wins over the request.
 - `REPO`: the main checkout. Read its `CLAUDE.md`, the rules in `.claude/rules/` that fit the change, and the code the change touches.
 - `KIND`: `feature`, `bug` or `product`
-- `FIX`: only when the spec was sent back: the file that says what was wrong. `EARLIER` is the spec it is about. Write the whole spec again, keep what was right, and fix every point under `## To fix`.
+- `FIX`: only when the spec was sent back: the file that says what was wrong. `EARLIER` is the spec it is about. Write the whole spec again, keep what was right, and fix every point under `## To fix`. If all of them are about the evaluation plan, write the same spec again: another agent fixes that plan.
 - `SLICE_RULES`: how to split work into jobs. Not given for a bug.
 
 A `request.md` that ends with `Part of the ... in <path>` is one job of a larger spec. Read that spec for the design and for what the other jobs cover, and do not split the job again.
@@ -29,6 +29,8 @@ Write only `JOB/spec.md`, about one page:
 - **Out of scope**
 - **Files likely to change**
 - **Assumptions**: each one with why it is reasonable. Mark an assumption `DOUBTFUL` if the codebase cannot settle it and a wrong guess would mean building the wrong thing.
+
+**Behavior that comes from a language model:** write criteria about results that can be observed, such as "names its source" or "refuses a request for another customer's data", never about exact wording. Include what it must never do, and what happens when the model fails, is slow or returns something invalid. How answers are scored belongs in the evaluation plan, which another agent writes from your spec.
 
 **Bug:** also give the cause if you can find it, the steps to reproduce, and a criterion that a new test fails before the fix and passes after it.
 

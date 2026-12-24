@@ -22,9 +22,10 @@ Arguments: `$ARGUMENTS`
 
 ```
 request
-  -> spec-writer (spec) <- REBUILD - spec gate (an architect, or the person with --signoff)
+  -> spec-writer (spec), then you choose the team, then eval-planner if the team has evals
+  -> spec gate (an architect, or the person with --signoff) -- REBUILD: back to the spec
   -> builder (code-gen-agent) <---------------------------------+
-  -> the reviewers this change needs, in parallel               |
+  -> the team and the reviewers this change needs, in parallel  |
   -> wait for all -- any CHANGES, rounds remain ----------------+
   -> final approval (a new architect) -- REBUILD ---------------+
                                       +- ESCALATE -> needs-human <- approve / rework
@@ -36,6 +37,7 @@ request
 | Step                      | Agent                             | Model  | Role file     |
 | ------------------------- | --------------------------------- | ------ | ------------- |
 | `spec`                    | `spec-writer`                     | opus   | `spec.md`     |
+| `spec`, with `evals`      | `eval-planner`                    | opus   | `eval-planner.md` |
 | `gate`, `approval`        | `architect`, always a new one     | opus   | `approver.md` |
 | `build`                   | `code-gen-agent`                  | opus   | `builder.md`  |
 | `review` by `security`    | `security-code-reviewer`          | opus   | `reviewer.md` |
@@ -47,6 +49,8 @@ request
 | `review` by `db-query`    | `db-query-reviewer`               | sonnet | `reviewer.md` |
 | `review` by `infra`       | `infra-cicd-reviewer`             | opus   | `reviewer.md` |
 | `review` by `docs`        | `documentation-accuracy-reviewer` | haiku  | `reviewer.md` |
+| `review` by `evals`       | `eval-auditor`                    | sonnet | `reviewer.md` |
+| `review` by `db-architecture` | `db-query-analyzer`           | sonnet | `reviewer.md` |
 
 ## Rules
 
@@ -106,31 +110,49 @@ Do the step in `next` until the job is `merged` or `needs-human`, or `F merge` a
 
 ### spec
 
-Spawn `spec-writer` with `KIND`, `FIX: <fix.detail>` and `EARLIER: <fix.earlier>` if `fix` is set, and, except for a bug, `SLICE_RULES: ${CLAUDE_SKILL_DIR}/../shared/vertical-slices.md`. Then `F done <id> --step spec`.
+1. Spawn `spec-writer` with `KIND`, `FIX: <fix.detail>` and `EARLIER: <fix.earlier>` if `fix` is set, and, except for a bug, `SLICE_RULES: ${CLAUDE_SKILL_DIR}/../shared/vertical-slices.md`.
+2. **Choose the team**, below.
+3. If `F team` answers `needsEvalPlan` and either `evalPlan` is null or `fix` is set: spawn `eval-planner` with `SPEC` (the job's `spec.md`), and `FIX: <fix.detail>` and `EARLIER_PLAN: <fix.earlierPlan>` if they are set. It is the only agent that writes `eval-plan.md`.
+4. `F done <id> --step spec`. From then on `evalPlan` on the job is the plan to pass as `EVAL_PLAN`, if it is set.
+
+### Choose the team
+
+Most reviewers are chosen later, from the files that changed. The team adds those that the **intent** of the job calls for. Read `request.md` and `spec.md` and judge what the person wants to achieve, not which words they use.
+
+| The job is about                                                                                                          | Member            |
+| ------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| behavior that comes from a language model: a chatbot, RAG, an agent, extraction or generation, prompts, a change of model | `evals`           |
+| how data access is organized: repositories, transactions, moving to another ORM or database                               | `db-architecture` |
+| speed, load, memory or cost of running                                                                                    | `performance`     |
+| anything else where one reviewer of the table above matters even if the file names will not show it                       | that reviewer     |
+
+`F team <id> --with '<name>: <why this job needs it>'`, with one `--with` per member. Without any, the team is empty, which is right for most jobs. Do not add a reviewer only to be safe: each one costs tokens. Using a coding assistant, or a library with "AI" in its name, does not make it a job for `evals`. The product has to call a model.
+
+For a product or a split feature, choose for the whole plan. Then choose again for each queued job by what **that** job builds: one that only sets up the project or a page needs no `evals`. The queued jobs use the evaluation plan of the whole.
 
 ### gate
 
-Spawn a **new** `architect` with `GATE: spec`. Then `F done <id> --step gate`. If it sent the spec back, `next` is `spec`.
+Spawn a **new** `architect` with `GATE: spec` and, if set, `EVAL_PLAN`. Then `F done <id> --step gate`. If it sent the spec back, `next` is `spec`.
 
 ### build
 
 1. `F worktree <id>`.
-2. First build: spawn `code-gen-agent`, named `builder-<id>`, with `WORK_DIR` (the `worktree`), `KIND` and `TEST_COMMAND` (from `docs/factory/project.json`).
+2. First build: spawn `code-gen-agent`, named `builder-<id>`, with `WORK_DIR` (the `worktree`), `KIND`, `TEST_COMMAND` (from `docs/factory/project.json`) and, if set, `EVAL_PLAN`.
 3. Sent back (`fix` is set): use `SendMessage` to `builder-<id>` with `FIX: <fix.kind>` and `ROUND_DIR` (for `review`), `DETAIL` and `NUMBER` (the `fix.detail` and `fix.number`, for `approval`), or `MAIN` (the `main` that `F merge` or `F claim` returned) and `DETAIL`. If it cannot be resumed, as in a new session, spawn a new builder with the same lines and everything from item 2.
 4. With `fix.isFresh`, do not resume the earlier builder: spawn a new one, named `builder-<id>-fresh`, with everything from items 2 and 3 and `FRESH: yes`. Resume that one from then on.
 5. When it has finished: `F done <id> --step build`.
 
 ### review
 
-1. `F scope <id>` shows the changed files, which reviewers apply and why the others do not. Look at the diff where file names cannot settle it, such as queries inside a service file. If in doubt, include the reviewer.
+1. `F scope <id>` shows the changed files, which reviewers apply, the team included, and why the others do not. Look at the diff where file names cannot settle it, such as queries inside a service file. If in doubt, include the reviewer.
 2. `F round <id>`, with `--include <name>` or `--exclude '<name>: <reason>'` if you decided differently. The `security` review cannot be left out. If a round is already running, use `F round <id> --current`.
-3. Spawn **only the returned `reviewers`, all in one message**. The others are skipped and never spawned. Each gets `WORK_DIR`, `BASE_REF` (the `base`), `REPORT` (its `report`), `PROTOCOL: ${CLAUDE_SKILL_DIR}/../shared/review-protocol.md` and, after round 1, `EARLIER_REPORT` if it has one. Do not list files or findings for them: they find their own scope.
+3. Spawn **only the returned `reviewers`, all in one message**. The others are skipped and never spawned. Each gets `WORK_DIR`, `BASE_REF` (the `base`), `REPORT` (its `report`), `PROTOCOL: ${CLAUDE_SKILL_DIR}/../shared/review-protocol.md` and, after round 1, `EARLIER_REPORT` if it has one. `evals` also gets `EVAL_PLAN`, if set. Do not list files or findings for them: they find their own scope.
 4. Run `F verdicts <id>` as reviewers finish. The round ends when `isComplete`. **Never message the builder before that.** For a reviewer that has finished but is still in `waitingFor`, run `F fail`, then spawn that one again.
 5. The result is in `next`: `build` (changes requested, or a fresh builder when the rounds ran out), `approval`, or the job stopped because no rounds are left.
 
 ### approval
 
-Spawn a **new** `architect` with `GATE: final`, `WORK_DIR`, `BASE_REF`, `TEST_COMMAND`, `START_COMMAND` (`start` in `docs/factory/project.json`, if set) and `UNRERUN`: each reviewer whose `passedRound` on the job is lower than its `round`, with that round. Then `F done <id> --step approval`. If it sent the change back, `next` is `build`, and everything is reviewed again.
+Spawn a **new** `architect` with `GATE: final`, `WORK_DIR`, `BASE_REF`, `TEST_COMMAND`, `START_COMMAND` (`start` in `docs/factory/project.json`, if set), `EVAL_PLAN`, if set, and `UNRERUN`: each reviewer whose `passedRound` on the job is lower than its `round`, with that round. Then `F done <id> --step approval`. If it sent the change back, `next` is `build`, and everything is reviewed again.
 
 ### merge
 

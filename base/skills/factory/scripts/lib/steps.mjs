@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { firstLine, hasContent } from './files.mjs';
 import { commitOf, git, isAncestor } from './git.mjs';
 import { baseRefOf } from './remote.mjs';
+import { EVAL_PLAN_FILE, findEvalPlan, needsEvalPlan } from './team.mjs';
 
 export const STEPS = Object.freeze({
   change: Object.freeze(['spec', 'gate', 'build', 'review', 'approval', 'merge']),
@@ -68,6 +69,12 @@ export function waitForPerson(job, reason) {
   Object.assign(job, { stage: 'pull-request', status: 'waiting', reason, stoppedAt: null });
 }
 
+async function checkSpec({ paths }, job) {
+  if (!(await hasContent(join(paths.job(job.id), 'spec.md')))) return 'spec.md is missing or empty';
+  if (!needsEvalPlan(job) || (await findEvalPlan(paths, job))) return null;
+  return `${EVAL_PLAN_FILE} is missing or empty, and evals is on the team`;
+}
+
 async function checkBuild({ paths }, job) {
   const head = await commitOf(paths.root, job.branch);
   if (!head) return `the branch ${job.branch} does not exist`;
@@ -114,8 +121,7 @@ async function checkMerge(context, job) {
 }
 
 const CHECKS = Object.freeze({
-  spec: async ({ paths }, job) =>
-    (await hasContent(join(paths.job(job.id), 'spec.md'))) ? null : 'spec.md is missing or empty',
+  spec: checkSpec,
   gate: (context, job) => checkDecision(context, job, 'gate'),
   build: checkBuild,
   review: checkReview,

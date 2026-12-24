@@ -173,7 +173,7 @@ function card(job, rounds) {
 function filesOf(job) {
   const rounds = Array.from({ length: job.round || 0 }, (_, i) => `round-${i + 1}`);
   return [
-    'status.md', 'request.md', 'spec.md', 'spec-decision.md', 'build.md',
+    'status.md', 'request.md', 'spec.md', 'eval-plan.md', 'spec-decision.md', 'build.md',
     ...rounds.flatMap((round) => [
       ...Object.keys(job.reviews).map((name) => `${round}/review-${name}.md`),
       `${round}/accepted.md`,

@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+## [0.1.0-beta.12] - 2026-12-24
+
+### Added
+
+- The factory chooses a team by the intent of each job, and saves the reasons: `evals` for features that use a language
+  model, `db-architecture` for how data access is organized, or any other reviewer that the job calls for.
+- For a job that uses a language model, `eval-planner` writes an evaluation plan that is approved with the spec. The
+  builder adds its dataset, evals and guardrails with the feature, and `eval-auditor` reviews them. Evals that call a
+  model are never run by the factory.
+
+### Changed
+
+- Installing the factory also installs `eval-planner`, `eval-auditor` and `db-query-analyzer`.
+
 ## [0.1.0-beta.11] - 2026-12-24
 
 ### Changed

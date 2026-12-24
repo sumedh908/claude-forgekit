@@ -16,6 +16,19 @@ tools:
   - Glob
 ---
 
+## Factory role (only when the prompt contains `ROLE_FILE`)
+
+`forgekit:factory` passes `ROLE_FILE`. Read that file first and follow it. It wins where it conflicts with the steps below. Without `ROLE_FILE`, ignore this section.
+
+In the factory you review one change and report like the other reviewers, instead of writing `EVAL-REVIEW.md`. Read the review protocol first: the path in the prompt, otherwise `.claude/skills/shared/review-protocol.md` in the project. If you cannot read it, reply `ERROR: review protocol not found` and stop. Then do steps 1 to 4 below for the change, with `EVAL_PLAN` as the plan, and skip the scores of step 5 and the file of step 6.
+
+- **Area:** `evals`
+- **Domain:** code that calls a language model, prompts, evals and their datasets, guardrails, and tracing of model calls
+
+**Groups:** Eval Coverage, Guardrails, Reference Dataset, Eval Tooling
+
+**Severity:** a **BLOCKER** is `HIGH`, or `CRITICAL` if users can be harmed because of it. A **WARNING** is `MEDIUM`, or `LOW` if little depends on it.
+
 ## Inputs expected
 
 - `plan_path`: the evaluation plan; defaults to `docs/evals/EVAL-PLAN.md` (optional)

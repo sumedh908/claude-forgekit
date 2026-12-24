@@ -10,6 +10,15 @@ const QUERY_FILE = /\.sql$|(^|\/)[^/]*(repository|repositories|dao|quer(y|ies))[
 export const INFRA = /\.(tf|tfvars|hcl|jenkinsfile)$|(^|\/)(terraform|jenkins|k8s|kubernetes|helm|\.circleci|\.github\/(workflows|actions))\/|(^|\/)(Jenkinsfile|Dockerfile[^/]*|docker-compose[^/]*\.ya?ml|\.gitlab-ci\.yml|azure-pipelines\.yml|bitbucket-pipelines\.yml)$/i;
 
 const QUERY_CODE = /\b(SELECT\s.+\sFROM|INSERT\s+INTO|UPDATE\s.+\sSET|DELETE\s+FROM)\b|\bprisma\.\w+\.|\.(createQueryBuilder|findMany|findUnique|findAll|findOne|aggregate|executeQuery|query|rawQuery|\$queryRaw\w*)\s*\(|\bsession\.(query|execute|scalars)\(|\.objects\.(filter|get|all|create)\(|\bdb\.\w+\(/;
+const AI_FILE = /(^|\/)(prompts|evals)\/|(^|\/)promptfooconfig[^/]*\.(ya?ml|json|[cm]?[jt]s)$|\.prompt(y|\.(md|txt|ya?ml))?$/i;
+/** Lines that use a language model. Only names that mean nothing else, so `messages.create` alone is not one. */
+const AI_CODE = Object.freeze([
+  /\b(from|require\(|import\()\s*['"](@anthropic-ai|openai|@google\/(genai|generative-ai)|@google-cloud\/vertexai|@aws-sdk\/client-bedrock[\w-]*|@langchain|langchain|llamaindex|ai|@ai-sdk|@mistralai|cohere-ai|ollama|groq-sdk)(\/[^'"]*)?['"]/,
+  /^\s*(from|import)\s+(anthropic|openai|google\.(genai|generativeai)|vertexai|langchain\w*|langgraph|llama_index|litellm|ollama|mistralai|cohere|groq|dspy|crewai|ragas)\b/,
+  /\bcom\.(anthropic|openai)\.|\bdev\.langchain4j\b|\borg\.springframework\.ai\b|\bMicrosoft\.(SemanticKernel|Extensions\.AI)\b|\bAzure\.AI\.OpenAI\b|github\.com\/(anthropics|openai|sashabaranov|tmc\/langchaingo)\b/,
+  /\bchat\.completions\.\w+\(|\bresponses\.create\(|\bmessages\.stream\(|\b(generateText|streamText|generateObject|streamObject)\(|\bInvokeModel(WithResponseStream)?(Command)?\b|\.invoke_model\w*\(/,
+  /['"`](claude-|gpt-\d|gemini-\d)|\b(api\.anthropic\.com|api\.openai\.com|generativelanguage\.googleapis\.com)\b/,
+]);
 const DOCUMENTED_CODE = /^\s*(\/\*\*|\*\s|\/\/\/|"""|''')|^\s*(export|public|pub|def|func|module\.exports)\b/;
 
 export const isSource = (file) => SOURCE.test(file) && !TEST.test(file);
@@ -47,6 +56,17 @@ const REVIEWERS = Object.freeze([
     applies: ({ files, lines }) =>
       files.some((file) => DOCS.test(file)) || lines.some((line) => DOCUMENTED_CODE.test(line)),
     reason: 'no documentation or documented code changed',
+  },
+  {
+    name: 'evals',
+    applies: ({ files, lines }) =>
+      files.some((file) => AI_FILE.test(file)) || lines.some((line) => AI_CODE.some((kind) => kind.test(line))),
+    reason: 'no code, prompt or evaluation of a language model changed',
+  },
+  {
+    name: 'db-architecture',
+    applies: () => false, // file names cannot show it, so only the orchestrator adds it
+    reason: 'the job is not about how data access is organized',
   },
 ]);
 

@@ -16,6 +16,10 @@ tools:
   - Glob
 ---
 
+## Factory role (only when the prompt contains `ROLE_FILE`)
+
+`forgekit:factory` passes `ROLE_FILE`. Read that file first and follow it. It wins where it conflicts with the steps below. Without `ROLE_FILE`, ignore this section.
+
 ## Inputs expected
 
 - `system_description`: what the AI feature does and who uses it (required)

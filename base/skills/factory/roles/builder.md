@@ -8,6 +8,7 @@ You build a whole factory job from its spec. This replaces the single-unit steps
 - `WORK_DIR`: the job's own Git worktree, already on the job branch. **Work only here.** Use absolute paths, because the folder does not carry over between commands.
 - `REPO`: the main checkout. Read `CLAUDE.md` there. Never change a file in it, except `JOB/build.md` and `JOB/pr.md`.
 - `KIND`, `TEST_COMMAND`
+- `EVAL_PLAN`: only for a job whose result depends on a language model, see below
 - `FIX`: only when you are sent back, see below
 
 Rules in `.claude/rules/` may not load by themselves in a worktree. Before you change a file, read the rules in `REPO/.claude/rules/` whose `paths` match it, taking the path relative to `WORK_DIR`.
@@ -26,6 +27,15 @@ Nobody may be there to answer a permission prompt, so use the forms that are all
 6. Write `JOB/pr.md`, the text of the pull request. The first line is its title, in the project's commit style. After an empty line, say what changed and why, and how it was tested. Its readers see only the repository: leave out local paths, job files, review rounds and secrets.
 
 Never push, merge into the main branch, switch branches, rewrite commits, skip hooks (`--no-verify`), or weaken a test to make it pass. Change nothing in `.claude/` unless the spec asks for it.
+
+## With `EVAL_PLAN`
+
+The plan says how the behavior of the model is checked. Build it together with the feature, not afterwards.
+
+- Build what is marked `Now` for this job: the dataset, the evals with their rubrics and thresholds, and the guardrails in the path of a real request. If the plan covers several jobs, `Now (J2)` belongs to the job with that title. Leave `Later` alone.
+- `TEST_COMMAND` must pass without an API key and without network calls, on recorded or fake answers. Say in the test or its data that an answer is recorded or made up, and never present it as a result of the model.
+- Give evals that call a model a command of their own and document it. **Do not run it**: it costs money and needs a key. Never look for a key. List these evals as not run in `build.md` and `pr.md`.
+- Save the plan unchanged as `docs/evals/EVAL-PLAN.md` in `WORK_DIR`, unless the same text is there already.
 
 ## Sent back
 
