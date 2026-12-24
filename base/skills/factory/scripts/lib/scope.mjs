@@ -2,18 +2,18 @@
 
 const SOURCE = /\.(m|c)?(j|t)sx?$|\.(vue|svelte|astro|html|s?css|less|py|go|rs|java|kts?|scala|groovy|cs|fs|vb|php|rb|swift|dart|exs?|erl|clj|c|h|cc|cpp|cxx|hpp|m|mm|lua|r|jl|sh|bash|ps1|sql|graphql|proto)$/i;
 const STYLE = /\.(s?css|less)$/i;
-const TEST = /(^|\/)(tests?|__tests__|spec|e2e)\/|[._-](test|spec)s?\.[^/]+$|(^|\/)test_[^/]+\.py$|Tests?\.(java|kt|cs)$|Spec\.cs$/;
+export const TEST = /(^|\/)(tests?|__tests__|spec|e2e)\/|[._-](test|spec)s?\.[^/]+$|(^|\/)test_[^/]+\.py$|Tests?\.(java|kt|cs)$|Spec\.cs$/;
 const CONFIG = /\.(json|jsonc|ya?ml|toml|ini|cfg|conf|properties|xml|env|gradle|csproj|lock|mod|sum)$|(^|\/)(\.env[^/]*|Dockerfile[^/]*|Makefile|Gemfile|Procfile|requirements[^/]*\.txt)$|(^|\/)\.[^/]+rc$/i;
-const DOCS = /\.(md|mdx|rst|adoc|txt)$|(^|\/)docs\/|(openapi|swagger)[^/]*\.(ya?ml|json)$/i;
+export const DOCS = /\.(md|mdx|rst|adoc|txt)$|(^|\/)docs\/|(openapi|swagger)[^/]*\.(ya?ml|json)$/i;
 const SCHEMA = /(^|\/)(migrations?|migrate|alembic|flyway|liquibase)\/|(^|\/)schema\.(prisma|rb|sql|graphql)$|\.(prisma|dbml)$|[._-](schema|migration|entity)\.[^/]+$|(^|\/)V\d+__[^/]+\.sql$|(^|\/)(models|entities)\/[^/]+$/i;
 const QUERY_FILE = /\.sql$|(^|\/)[^/]*(repository|repositories|dao|quer(y|ies))[^/]*\.[a-z]+$|(^|\/)(repositories|dao|queries)\//i;
-const INFRA = /\.(tf|tfvars|hcl|jenkinsfile)$|(^|\/)(terraform|jenkins|k8s|kubernetes|helm|\.circleci|\.github\/(workflows|actions))\/|(^|\/)(Jenkinsfile|Dockerfile[^/]*|docker-compose[^/]*\.ya?ml|\.gitlab-ci\.yml|azure-pipelines\.yml|bitbucket-pipelines\.yml)$/i;
+export const INFRA = /\.(tf|tfvars|hcl|jenkinsfile)$|(^|\/)(terraform|jenkins|k8s|kubernetes|helm|\.circleci|\.github\/(workflows|actions))\/|(^|\/)(Jenkinsfile|Dockerfile[^/]*|docker-compose[^/]*\.ya?ml|\.gitlab-ci\.yml|azure-pipelines\.yml|bitbucket-pipelines\.yml)$/i;
 
 const QUERY_CODE = /\b(SELECT\s.+\sFROM|INSERT\s+INTO|UPDATE\s.+\sSET|DELETE\s+FROM)\b|\bprisma\.\w+\.|\.(createQueryBuilder|findMany|findUnique|findAll|findOne|aggregate|executeQuery|query|rawQuery|\$queryRaw\w*)\s*\(|\bsession\.(query|execute|scalars)\(|\.objects\.(filter|get|all|create)\(|\bdb\.\w+\(/;
 const DOCUMENTED_CODE = /^\s*(\/\*\*|\*\s|\/\/\/|"""|''')|^\s*(export|public|pub|def|func|module\.exports)\b/;
 
-const isSource = (file) => SOURCE.test(file) && !TEST.test(file);
-const isLogic = (file) => isSource(file) && !STYLE.test(file) && !DOCS.test(file);
+export const isSource = (file) => SOURCE.test(file) && !TEST.test(file);
+export const isLogic = (file) => isSource(file) && !STYLE.test(file) && !DOCS.test(file);
 
 /** In the order the dashboard shows them. `reason` says why a reviewer that does not apply is skipped. */
 const REVIEWERS = Object.freeze([

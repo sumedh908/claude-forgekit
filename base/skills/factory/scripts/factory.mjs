@@ -24,6 +24,7 @@ const OPTIONS = Object.freeze({
   test: { type: 'string' },
   remote: { type: 'string' },
   'pull-requests': { type: 'string' },
+  'auto-merge': { type: 'string' },
   title: { type: 'string' },
   kind: { type: 'string' },
   request: { type: 'string' },

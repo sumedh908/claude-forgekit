@@ -237,7 +237,8 @@ async function refresh() {
   }
   const { jobs } = JSON.parse(text);
   const rounds = await Promise.all(jobs.map(readRounds));
-  const waiting = jobs.filter((job) => job.stage === 'needs-human').length;
+  const isWaiting = (job) => job.stage === 'needs-human' || (job.stage === 'pull-request' && job.status === 'waiting');
+  const waiting = jobs.filter(isWaiting).length;
   const count = jobs.length === 1 ? '1 job' : `${jobs.length} jobs`;
   byId('status').textContent = jobs.length
     ? `${count}${waiting ? `, ${waiting} waiting for you` : ''}`

@@ -1,9 +1,10 @@
 import { join } from 'node:path';
 import { assertOwner, findJob, readBoard, updateJob } from './board.mjs';
+import { readChange } from './change.mjs';
 import { waitForChecks } from './checks.mjs';
 import { retireDecisions } from './decisions.mjs';
 import { FactoryError } from './errors.mjs';
-import { readText, writeAtomic } from './files.mjs';
+import { readText, sectionOf, writeAtomic } from './files.mjs';
 import { commitOf, git, isAncestor, tryGit } from './git.mjs';
 import {
   checkRepository,
@@ -17,6 +18,7 @@ import {
 import { withLock } from './lock.mjs';
 import { closedReason, finishMerged } from './pull-requests.mjs';
 import { baseRefOf, fetchBase } from './remote.mjs';
+import { assessRisk } from './risk.mjs';
 import { runProjectCommand } from './shell.mjs';
 import { oneLine } from './status.mjs';
 import { goTo, missingEvidence, stop, waitForPerson } from './steps.mjs';
@@ -27,7 +29,7 @@ const MERGE_WAIT_MS = 240 * MINUTE_MS;
 const MERGE_POLL_MS = 500;
 /** How often the main branch may move on while a pull request waits for its checks. */
 const MAX_UPDATES = 5;
-const KNOWN_LIMITS = /^## Known limits[^\S\n]*\n([\s\S]*?)(?=^## |(?![\s\S]))/m;
+const NEEDS_PERSON = 'Needs a person';
 
 const result = (outcome, job, extra = {}) => ({
   outcome,
@@ -49,9 +51,13 @@ async function stopMerge(context, id, reason, cause = 'blocked') {
   return result('needs-human', job);
 }
 
-/** Leaves an open pull request to the person. Any session can continue the job later. */
-async function leaveWaiting(context, id, reason) {
+/**
+ * Leaves an open pull request to the person. Any session can continue the job later. A held one is never merged by
+ * the factory, also not when it is run again.
+ */
+async function leaveWaiting(context, id, reason, isHeld = false) {
   const job = await updateJob(context, id, (current) => {
+    current.isHeld = isHeld;
     waitForPerson(current, `The pull request is not merged yet: ${reason}. ${current.pr.url}`);
     return `Waiting for the pull request: ${reason}.`;
   });
@@ -175,12 +181,16 @@ async function updateAndTest(context, id, { hasNoNewFailures, failure }) {
   return null;
 }
 
-/** The title and text that the builder wrote, with the known limits from the final approval. */
+/** The title and text that the builder wrote, with the risks and the known limits from the final approval. */
 async function describePullRequest(paths, job) {
   const [first = '', ...rest] = ((await readText(join(paths.job(job.id), 'pr.md'))) ?? '').trim().split(/\r?\n/);
-  const decision = ((await readText(join(paths.job(job.id), 'decision.md'))) ?? '').replaceAll('\r\n', '\n');
-  const limits = decision.match(KNOWN_LIMITS)?.[1].trim();
-  const parts = [rest.join('\n').trim(), limits && `## Known limits\n\n${limits}`];
+  const limits = sectionOf(await readText(join(paths.job(job.id), 'decision.md')), 'Known limits');
+  const risks = job.risk.reasons.map((reason) => `- It ${reason}`).join('\n');
+  const parts = [
+    rest.join('\n').trim(),
+    risks && `## ${NEEDS_PERSON}\n\n${risks}`,
+    limits && `## Known limits\n\n${limits}`,
+  ];
   return { title: oneLine(first.replace(/^#+\s*/, '')) || job.title, body: `${parts.filter(Boolean).join('\n\n')}\n` };
 }
 
@@ -206,15 +216,25 @@ async function openPullRequest(context, job) {
   return { pr: { ...job.pr, title }, note: 'The pull request has the latest commits and text.' };
 }
 
+/** The risk that the script finds, raised by what the final approver saw. An approver cannot lower it. */
+async function findRisk(context, job) {
+  const { paths, project } = context;
+  const { level, reasons } = assessRisk(await readChange(context, job), project.risk);
+  const noted = oneLine(sectionOf(await readText(join(paths.job(job.id), 'decision.md')), NEEDS_PERSON));
+  if (!noted || /^[-*]?\s*none\.?$/i.test(noted)) return { level, reasons };
+  return { level: 'high', reasons: [...reasons, `has a risk that the approver noted: ${noted}`] };
+}
+
 /**
  * Pushes the tested commit and makes sure that it has a pull request.
  * @returns {Promise<string|null>} why that failed, or null
  */
 async function publish(context, id) {
   const { paths, project } = context;
+  const risk = await findRisk(context, await loadJob(context, id));
   // Saved first: a branch that may be on the remote never gets its name used again by a rework
   const job = await updateJob(context, id, (current) => {
-    current.isPushed = true;
+    Object.assign(current, { isPushed: true, risk });
     return `Pushing ${current.branch}.`;
   });
   const refs = `${job.approvedSha}:refs/heads/${job.branch}`;
@@ -311,9 +331,23 @@ async function settleEarlier(context, id) {
   return state === 'CLOSED' ? stopMerge(context, id, closedReason({ url }), 'closed') : null;
 }
 
-/** Why the factory leaves the merge of a ready pull request to the person. */
-function reasonsToHold(job, { hasPassed }) {
-  return job.tested.hasPassed || hasPassed ? [] : ['no test command and no check on GitHub passed'];
+/** Leaves a ready pull request to the person when the project's policy says so, or returns null. */
+async function hold(context, job, { hasPassed }) {
+  const isTested = job.tested.hasPassed || hasPassed;
+  const reasons = [
+    ...job.risk.reasons.map((reason) => `it ${reason}`),
+    ...(isTested ? [] : ['no test command and no check on GitHub passed']),
+  ];
+  const wouldMerge = !reasons.length;
+  await updateJob(context, job.id, (current) => {
+    current.wouldMerge = wouldMerge;
+    return [];
+  });
+  if (context.project.autoMerge !== 'low-risk') {
+    reasons.push(`automatic merging is off${wouldMerge ? ' (otherwise this one would have been merged)' : ''}`);
+  }
+  if (!reasons.length) return null;
+  return leaveWaiting(context, job.id, `you decide, because ${reasons.join('; ')}`, true);
 }
 
 /** One attempt: test, publish, wait, merge. Returns null when the main branch moved on meanwhile. */
@@ -333,9 +367,7 @@ async function attempt(context, id, method, options) {
   if (await hasMainMoved(context, job)) return null;
   if (outcome === 'outdated') return leaveWaiting(context, id, 'GitHub says that it conflicts or is out of date');
   if (outcome === 'held') return leaveWaiting(context, id, reason);
-  const reasons = reasonsToHold(job, checks);
-  if (reasons.length) return leaveWaiting(context, id, `you decide, because ${reasons.join('; ')}`);
-  return mergeOnGitHub(context, job, method);
+  return (await hold(context, job, checks)) ?? mergeOnGitHub(context, job, method);
 }
 
 async function tryMerge(context, id, options) {
