@@ -4,19 +4,21 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { applyWrites } from './apply.mjs';
-import { detectRules } from './detect.mjs';
+import { detectStack } from './detect.mjs';
 import { readIfExists } from './fs-safe.mjs';
 import { readLock } from './lock.mjs';
 import { loadManifest, typeOf } from './manifest.mjs';
 import { planInstall, planUninstall } from './plan.mjs';
 import { missingRecommendations, parseSelection, resolveDependencies } from './resolve.mjs';
+import { chooseRules, describeRules } from './rule-choice.mjs';
 import { hookCommand, isRegistered, LOCAL_SETTINGS_PATH, parseSettings, SETTINGS_PATH } from './settings.mjs';
 
 const PACKAGE_ROOT = fileURLToPath(new URL('..', import.meta.url));
 
 export const USAGE = `Usage: claude-forgekit [install | uninstall | list] [options]
 
-  --all               install everything (recommended)
+  --all               install everything, with the rules that fit the project
+                      (recommended)
   --select <a,b>      install only these components and what they need
                       (--all, --select and --force apply to install only)
   --dir <path>        target project (default: current folder)
@@ -68,19 +70,30 @@ async function installedIds(manifest, projectRoot) {
   });
 }
 
-/** `pruneHooks` is set only when the user picked hooks one by one, so unticked ones go. */
-async function chooseIds({ flags, isInteractive, manifest, projectRoot }) {
-  const everything = Object.keys(manifest.components);
+/** Every component, with only the rules that fit the project. */
+async function chooseEverything(context) {
+  const rules = await chooseRules(context);
+  const ids = Object.keys(context.manifest.components);
+  return { ids: ids.filter((id) => typeOf(id) !== 'rule' || rules.ids.includes(id)), rules };
+}
+
+/**
+ * `pruneHooks` is set only when the user picked hooks one by one, so unticked ones go.
+ * `rules` is set only when the rules were chosen for the user, so the choice is explained.
+ */
+async function chooseIds(context) {
+  const { flags, isInteractive, loadUi, manifest, projectRoot } = context;
   if (flags.all && flags.select) throw new Error('Use either --all or --select');
-  if (flags.all) return { ids: everything };
+  if (flags.all) return chooseEverything(context);
   if (flags.select) {
     const names = flags.select.flatMap((value) => value.split(',')).map((name) => name.trim());
     return { ids: parseSelection(manifest, names.filter(Boolean)) };
   }
   if (!isInteractive) throw new Error('Without a terminal, pass --all or --select');
-  const ui = await import('./ui.mjs');
-  if ((await ui.askMode()) === 'all') return { ids: everything };
-  const preselected = [...(await detectRules(projectRoot)), ...(await installedIds(manifest, projectRoot))];
+  const ui = await loadUi();
+  if ((await ui.askMode()) === 'all') return chooseEverything(context);
+  const { rules } = await detectStack(projectRoot);
+  const preselected = [...rules.keys(), ...(await installedIds(manifest, projectRoot))];
   return { ids: await ui.askComponents(manifest, preselected), pruneHooks: true };
 }
 
@@ -115,10 +128,10 @@ function describeInstall({ manifest, projectRoot, log }, resolved, plan) {
   if (optional.length) log(`\nOptional, not included: ${optional.join(', ')}`);
 }
 
-async function isConfirmed({ flags, isInteractive }, message) {
+async function isConfirmed({ flags, isInteractive, loadUi }, message) {
   if (flags.yes) return true;
   if (!isInteractive) throw new Error('Without a terminal, pass --yes to confirm');
-  const ui = await import('./ui.mjs');
+  const ui = await loadUi();
   return ui.askConfirm(message);
 }
 
@@ -132,8 +145,8 @@ async function confirmAndApply(context, writes, message) {
 }
 
 async function install(context) {
-  const { manifest, flags, projectRoot } = context;
-  const { ids, pruneHooks } = await chooseIds(context);
+  const { manifest, flags, projectRoot, log } = context;
+  const { ids, pruneHooks, rules } = await chooseIds(context);
   const resolved = resolveDependencies(manifest, ids);
   const { version } = JSON.parse(await readFile(join(PACKAGE_ROOT, 'package.json'), 'utf8'));
   const plan = await planInstall({
@@ -146,6 +159,7 @@ async function install(context) {
     force: flags.force,
     pruneHooks,
   });
+  if (rules) describeRules(rules, log);
   describeInstall(context, resolved, plan);
   await confirmAndApply(context, plan.writes, 'Apply these changes?');
   return plan.skipped.size ? 1 : 0;
@@ -175,11 +189,12 @@ const COMMANDS = { install, uninstall, list };
 
 /**
  * @param {string[]} argv arguments after the script name
- * @param {{isInteractive: boolean, log: (line: string) => void}} io
+ * @param {{isInteractive: boolean, log: (line: string) => void, loadUi?: () => Promise<object>}} io
+ *   `loadUi` returns the prompts, and tests replace it
  * @returns {Promise<number>} exit code, 1 when some components were skipped
  * @throws {Error} on bad input or an unsafe or unreadable target
  */
-export async function run(argv, { isInteractive, log }) {
+export async function run(argv, { isInteractive, log, loadUi = () => import('./ui.mjs') }) {
   const { values: flags, positionals } = parseArgs({ args: argv, options: OPTIONS, allowPositionals: true });
   const [command = 'install', ...extra] = positionals;
   if (flags.help) {
@@ -190,7 +205,7 @@ export async function run(argv, { isInteractive, log }) {
   const misused = command !== 'install' && INSTALL_ONLY_FLAGS.find((name) => flags[name] !== undefined);
   if (misused) throw new Error(`--${misused} applies only to install`);
   const manifest = await loadManifest(join(PACKAGE_ROOT, 'manifest.json'));
-  const context = { flags, isInteractive, log, manifest };
+  const context = { flags, isInteractive, loadUi, log, manifest };
   if (command !== 'list') context.projectRoot = await projectRootFrom(flags.dir ?? process.cwd(), log);
   return COMMANDS[command](context);
 }

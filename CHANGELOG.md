@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+## [0.1.0-beta.11] - 2026-12-24
+
+### Changed
+
+- **"Everything" and `--all` no longer install every rule.** They install the general rules and those that fit the
+  project, and say what led to each. In a new repo, where no tech stack is found, the installer asks which rules you
+  want. Without a terminal, or with `--yes`, it installs only the rules that do not depend on a stack. Rules you already
+  have stay and are updated. To add another, use `--select rule:<name>`.
+- Detection covers the folders of the project, such as the apps of a monorepo, and not only the top folder. It can now
+  also suggest the rules `api-conventions`, `data-integrity` and `infra-cicd`.
+
 ## [0.1.0-beta.10] - 2026-12-24
 
 ### Removed
