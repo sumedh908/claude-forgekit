@@ -84,12 +84,20 @@ npx github:sumedh908/claude-forgekit
 
 **Step 4.** Choose one of the two options:
 
-- **Everything (recommended):** all components.
+- **Everything (recommended):** all components, with only the [rules that fit your project](#which-rules-are-installed).
 - **Custom install:** pick skills, commands, agents, rules and hooks, one step each. Use the arrow keys to move, Space to select and Enter to confirm. Already ticked: rules that match your project, what you installed before, and anything your earlier picks need. What a component needs is installed even if you untick it.
 
 **Step 5.** Read the list of files and hooks, then confirm. Hooks are commands that Claude Code runs on your machine.
 
 > `npx` may ask before downloading the package. It may also reuse a cached copy. To get a specific version, add a tag or commit: `npx github:sumedh908/claude-forgekit#<tag-or-commit>`.
+
+### Which rules are installed
+
+`Everything` and `--all` look at the files, folders and `package.json` dependencies of your project, and install the rules that match, plus five general ones: `clean-code`, `documentation`, `performance`, `security` and `testing`. The installer lists each rule with what led to it.
+
+- **In a new repo**, where no tech stack is found, it asks which rules you want. Without a terminal, or with `--yes`, it does not ask, and leaves the stack rules out.
+- **To add a rule** later, name it: `--select rule:python`. The names are in `list`.
+- **Not scanned:** links, folders that start with a dot, and dependencies and build output such as `node_modules` and `dist`.
 
 ### Install without prompts
 
@@ -105,7 +113,7 @@ npx github:sumedh908/claude-forgekit --select review-code,tdd --yes
 | Command or option | Effect                                                          |
 | ----------------- | --------------------------------------------------------------- |
 | `list`            | List the components and their names                             |
-| `--all`           | Install everything (install only)                               |
+| `--all`           | Install everything, with the rules that fit (install only)      |
 | `--select a,b`    | Install these components and what they need (install only)      |
 | `--dry-run`       | Show what would change                                          |
 | `--yes`           | Skip the confirmation (required without a terminal)             |
@@ -230,7 +238,7 @@ Run the installer again with the same choice. Files you have not edited are upda
 npx github:sumedh908/claude-forgekit#<tag-or-commit> --all
 ```
 
-To replace your edits with the kit's version, add `--force`. Your copies are saved in `.claude/forgekit-backup/`. Updating does not remove components that were dropped from your selection or from the kit, except hooks you untick in Custom install; uninstall first for a clean set.
+To replace your edits with the kit's version, add `--force`. Your copies are saved in `.claude/forgekit-backup/`. Updating does not remove components that were dropped from your selection or from the kit, except hooks you untick in Custom install; uninstall first for a clean set. The same goes for rules that do not match your project: they stay, and are listed.
 
 Updating also moves a hook's matcher and timeout in `settings.json` to the kit's values, unless you have changed them. Installs made by an earlier beta did not record those values, so entries that differ there are left alone.
 

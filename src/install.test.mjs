@@ -165,6 +165,103 @@ describe('install', () => {
   });
 });
 
+describe('rules of an install of everything', () => {
+  const GENERAL = ['clean-code', 'documentation', 'performance', 'security', 'testing'];
+  const withUi = (ui, ...args) =>
+    run([...args, '--dir', project], {
+      isInteractive: true,
+      log: (line) => output.push(line),
+      loadUi: async () => ({ askConfirm: async () => true, ...ui }),
+    });
+  const installedRules = async () =>
+    (await readdir(join(project, '.claude/rules'))).map((name) => name.replace('.md', '')).sort();
+  const unexpected = () => assert.fail('should not ask');
+  const hasLine = (text) => output.some((line) => line.includes(text));
+
+  it('are the general ones and those of the detected stack, with the reason', async () => {
+    await put('services/billing/go.mod', 'module x');
+
+    await forgekit('--all', '--yes');
+
+    assert.deepStrictEqual(await installedRules(), [...GENERAL, 'data-integrity', 'go'].sort());
+    assert.ok(hasLine('rule:go (found services/billing/go.mod)'));
+  });
+
+  it('are not asked about when a stack is detected', async () => {
+    await put('go.mod', 'module x');
+
+    await withUi({ askMode: async () => 'all', askRules: unexpected });
+
+    assert.deepStrictEqual(await installedRules(), [...GENERAL, 'go'].sort());
+  });
+
+  for (const [label, args] of [
+    ['the Everything option', []],
+    ['--all', ['--all']],
+  ]) {
+    it(`are asked about in a new repo with ${label}`, async () => {
+      let ticked;
+      const askRules = async (_, preselected) => {
+        ticked = preselected;
+        return ['rule:security', 'rule:python'];
+      };
+
+      await withUi({ askMode: async () => 'all', askRules }, ...args);
+
+      assert.deepStrictEqual(ticked, GENERAL.map((name) => `rule:${name}`));
+      assert.deepStrictEqual(await installedRules(), ['python', 'security']);
+      assert.match(await read('.claude/skills/tdd/SKILL.md'), /./);
+    });
+  }
+
+  it('are the general ones in a new repo without a terminal', async () => {
+    await forgekit('--all', '--yes');
+
+    assert.deepStrictEqual(await installedRules(), GENERAL);
+    assert.ok(hasLine('No tech stack was found'));
+  });
+
+  it('are not asked about with --yes', async () => {
+    await withUi({ askRules: unexpected }, '--all', '--yes');
+
+    assert.deepStrictEqual(await installedRules(), GENERAL);
+  });
+
+  it('include an installed rule that does not match, and say so', async () => {
+    await put('main.py', '');
+    await forgekit('--select', 'rule:rust', '--yes');
+
+    await forgekit('--all', '--yes');
+
+    assert.deepStrictEqual(await installedRules(), [...GENERAL, 'python', 'rust'].sort());
+    assert.ok(hasLine('keep   rule:rust (installed earlier'));
+  });
+
+  it('leave out an unmatched rule that the user deleted', async () => {
+    await put('main.py', '');
+    await forgekit('--select', 'rule:rust', '--yes');
+    await rm(join(project, '.claude/rules/rust.md'));
+
+    await forgekit('--all', '--yes');
+
+    assert.deepStrictEqual(await installedRules(), [...GENERAL, 'python'].sort());
+  });
+
+  it('are ticked at the start of a custom install', async () => {
+    await put('main.py', '');
+    let ticked;
+    const askComponents = async (_, preselected) => {
+      ticked = preselected;
+      return ['rule:python'];
+    };
+
+    await withUi({ askMode: async () => 'custom', askComponents });
+
+    assert.ok(ticked.includes('rule:python'));
+    assert.deepStrictEqual(await installedRules(), ['python']);
+  });
+});
+
 describe('uninstall', () => {
   it('leaves an empty project empty again', async () => {
     await forgekit('--all', '--yes');
@@ -175,6 +272,7 @@ describe('uninstall', () => {
   });
 
   it('keeps edited files and settings it did not add', async () => {
+    await put('go.mod', 'module x');
     await put('.claude/settings.json', JSON.stringify({ model: 'x' }));
     await forgekit('--all', '--yes');
     await put('.claude/rules/go.md', 'edited');
@@ -216,6 +314,7 @@ describe('uninstall', () => {
 
   for (const flags of [['--select', 'rule:go'], ['--all'], ['--force']]) {
     it(`refuses ${flags[0]} instead of removing everything`, async () => {
+      await put('go.mod', 'module x');
       await forgekit('--all', '--yes');
 
       await assert.rejects(forgekit('uninstall', ...flags, '--yes'), /only to install/);
