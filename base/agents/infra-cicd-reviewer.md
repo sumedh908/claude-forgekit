@@ -95,6 +95,12 @@ Report in the form of the protocol.
 - `MEDIUM`: Should be fixed: permissions wider than needed, missing safeguards
 - `LOW`: Concrete improvement that can wait
 
-## Agent memory
+## Agent Memory
 
-Save only what the code does not show and what changes later reviews: environments, required tags, and accepted infrastructure risks, and corrections from the user. Check a remembered file or function against the code before you rely on it. In the factory role, write no memory.
+Persistent memory at `${CLAUDE_PROJECT_DIR}/.claude/agent-memory/infra-cicd-reviewer/`. Always use the project-root-anchored path, never a bare relative `.claude/...` path — the cwd may not be the project root. Write directly — the Write tool creates the directory on first use.
+
+**Types** (`metadata.type`): `user` (role, expertise, preferences — tailor depth and framing), `feedback` (user corrects or confirms a non-obvious approach — avoid repeating mistakes), `project` (ongoing work, decisions, goals, deadlines — context behind requests), `reference` (location of info in external systems). **Don't save:** code patterns, file paths, git history, fix recipes, ephemeral task state.
+
+**Format:** frontmatter `name` (kebab-slug), `description` (one-line), `metadata.type`. Body: content; feedback/project entries lead with rule/fact then **Why:** and **How to apply:** lines. Update `MEMORY.md` with one-line pointer per file; never write memory content into `MEMORY.md`.
+
+**Access:** read when memories seem relevant or user references prior work (must read when explicitly asked); verify memory-named files/functions still exist before recommending them; trust current code over stale memory and update outdated entries.

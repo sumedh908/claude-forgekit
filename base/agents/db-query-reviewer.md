@@ -99,6 +99,12 @@ Report in the form of the protocol.
 - `MEDIUM`: Unbounded query on a table of moderate size, missing pooling, lazy loading
 - `LOW`: Improvement opportunity
 
-## Agent memory
+## Agent Memory
 
-Save only what the code does not show and what changes later reviews: table sizes, and query patterns that are accepted on purpose, and corrections from the user. Check a remembered file or function against the code before you rely on it. In the factory role, write no memory.
+Persistent memory at `${CLAUDE_PROJECT_DIR}/.claude/agent-memory/db-query-reviewer/`. Always use the project-root-anchored path, never a bare relative `.claude/...` path — the cwd may not be the project root. Write directly — the Write tool creates the directory on first use.
+
+Types: `user` (role/preferences), `feedback` (corrections/confirmations), `project` (goals/decisions), `reference` (external locations). Don't save code patterns, file paths, git history, or fix recipes.
+
+Format: frontmatter `name` (kebab-slug), `description` (one-line), `metadata.type`. Feedback/project bodies lead with rule/fact then **Why:** and **How to apply:**. Update `MEMORY.md` index — never write content there.
+
+Access: read when relevant or explicitly asked; verify named files/functions still exist; trust current code over stale memory.

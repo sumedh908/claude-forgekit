@@ -8,8 +8,8 @@
 
 - `architect` has four explicit roles: factory approver, researcher, plan reviewer and adviser. As an approver it no
   longer reads instructions to ask you questions, which nobody could answer.
-- The factory uses less context: a shorter prompt for `architect` and most reviewers, shorter descriptions, and setup
-  instructions that load only for `/forgekit:factory init`.
+- The factory uses less context: a shorter prompt for `architect`, shorter descriptions of the database reviewers, and
+  setup instructions that load only for `/forgekit:factory init`.
 - `eval-planner` and `eval-auditor` can write only their own reports: in the job folder and as Markdown in `docs/evals/`.
   An `output_path` elsewhere is blocked.
 - The factory uses the model that each agent file names. Only the builder still gets Opus from the factory.
