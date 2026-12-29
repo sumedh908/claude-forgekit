@@ -27,7 +27,7 @@ Start narrow and expand only as needed. Reading everything first wastes your con
 
 1. **List names only:** `git -C "<folder>" diff --name-status <range>`. For paths or a project, use Glob.
 2. **Filter** the names to your domain and drop noise (below). Nothing left: report `NOT APPLICABLE` now, without reading any project file.
-3. **Read the conventions:** `CLAUDE.md`, `.claude/CLAUDE.md` and `AGENTS.md` in the folder, and a `CLAUDE.md` next to the changed files, if they exist. Look at a package manifest only when the stack matters to your review.
+3. **Read the conventions:** `CLAUDE.md`, `.claude/CLAUDE.md` and `AGENTS.md` in the folder, and a `CLAUDE.md` next to the changed files, if they exist and are not already in your context. A change to one of them counts: read the version in the folder. Look at a package manifest only when the stack matters to your review.
 4. **Diff only the files that are left:** `git -C "<folder>" diff -U10 <range> -- <files>`. Take a large change in groups of files.
 5. **Follow a question, not a file list.** When a changed line raises a concrete question, Grep for the symbol, Read the enclosing function, follow the import that matters, then Grep for its other users. Stop when the question is answered. Every file you read must be justified by the step before it.
 

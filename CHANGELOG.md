@@ -2,6 +2,25 @@
 
 ## [Unreleased]
 
+## [0.1.0-beta.17] - 2026-12-29
+
+### Changed
+
+- `architect` has four explicit roles: factory approver, researcher, plan reviewer and adviser. As an approver it no
+  longer reads instructions to ask you questions, which nobody could answer.
+- The factory uses less context: a shorter prompt for `architect` and most reviewers, shorter descriptions, and setup
+  instructions that load only for `/forgekit:factory init`.
+- `eval-planner` and `eval-auditor` can write only their own reports: in the job folder and as Markdown in `docs/evals/`.
+  An `output_path` elsewhere is blocked.
+- The factory uses the model that each agent file names. Only the builder still gets Opus from the factory.
+
+### Fixed
+
+- The final approval of a factory job takes your rework notes into account when it writes its scenarios.
+- `eval-auditor` searches the worktree of the job, not the main checkout.
+- A reviewer that skipped a round gets its latest earlier report.
+- The final approval can stop the application that it started.
+
 ## [0.1.0-beta.16] - 2026-12-24
 
 ### Added

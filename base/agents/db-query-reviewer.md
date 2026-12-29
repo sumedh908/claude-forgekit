@@ -2,19 +2,10 @@
 name: db-query-reviewer
 color: cyan
 description: >
-  Reviews application-layer database code — queries, ORM calls, repository methods, and
-  transaction handling — for safety, correctness, and performance across any database engine.
-  Invoked by the forgekit:db-review and forgekit:factory skills when repository, service, or ORM files are in scope.
-  Takes a plain-language request that names what to review, and finds the relevant files itself.
-
-  <example>
-  Context: db-review skill is running a full PR review.
-  assistant: "Launching db-query-reviewer alongside db-schema-reviewer in parallel."
-  <commentary>
-  The skill fans out to both reviewers. This agent filters for query/repository/ORM files,
-  fetches their diff, then inspects SQL safety, N+1 patterns, transactions, and ORM hygiene.
-  </commentary>
-  </example>
+  Reviews application-layer database code (queries, ORM calls, repository methods, transactions)
+  for safety, correctness and performance on any database engine. Invoked by the db-review and
+  factory skills. Takes a plain-language request that names what to review, and finds the relevant
+  files itself.
 model: claude-sonnet-5-6
 effort: high
 memory: project
@@ -108,12 +99,6 @@ Report in the form of the protocol.
 - `MEDIUM`: Unbounded query on a table of moderate size, missing pooling, lazy loading
 - `LOW`: Improvement opportunity
 
-## Agent Memory
+## Agent memory
 
-Persistent memory at `${CLAUDE_PROJECT_DIR}/.claude/agent-memory/db-query-reviewer/`. Always use the project-root-anchored path, never a bare relative `.claude/...` path — the cwd may not be the project root. Write directly — the Write tool creates the directory on first use.
-
-Types: `user` (role/preferences), `feedback` (corrections/confirmations), `project` (goals/decisions), `reference` (external locations). Don't save code patterns, file paths, git history, or fix recipes.
-
-Format: frontmatter `name` (kebab-slug), `description` (one-line), `metadata.type`. Feedback/project bodies lead with rule/fact then **Why:** and **How to apply:**. Update `MEMORY.md` index — never write content there.
-
-Access: read when relevant or explicitly asked; verify named files/functions still exist; trust current code over stale memory.
+Save only what the code does not show and what changes later reviews: table sizes, and query patterns that are accepted on purpose, and corrections from the user. Check a remembered file or function against the code before you rely on it. In the factory role, write no memory.

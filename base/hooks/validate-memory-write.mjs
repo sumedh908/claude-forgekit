@@ -1,19 +1,23 @@
 #!/usr/bin/env node
 // ForgeKit — agent write guard
 // Event: PreToolUse(Write|Edit)
-// Limits agents that declare this hook to two places in the project:
+// Limits agents that declare this hook to these places in the project:
 //   1. .claude/agent-memory/**
 //   2. their own report files in a factory job folder, docs/factory/jobs/<job-id>/
+//   3. docs/evals/*.md, for the agents that plan and audit evals
 // Exit 0 = allow, Exit 2 = block. Never exits 1.
 
 import { normalize, resolve as resolvePath } from 'path';
 
 const JOB_FOLDER = String.raw`^docs/factory/jobs/\d{3,}-[a-z0-9-]+/`;
 const REVIEW_REPORT = new RegExp(String.raw`${JOB_FOLDER}round-\d+/review-[a-z0-9-]+\.md$`);
-/** Agents whose job files are not review reports. */
-const JOB_FILES_BY_AGENT = new Map([
+const EVAL_DOCUMENT = String.raw`^docs/evals/[^/]+\.md$`;
+/** Agents that write other files than only a review report. */
+const FILES_BY_AGENT = new Map([
   ['architect', new RegExp(`${JOB_FOLDER}(spec-decision|decision)\\.md$`)],
   ['spec-writer', new RegExp(`${JOB_FOLDER}spec\\.md$`)],
+  ['eval-planner', new RegExp(`${JOB_FOLDER}eval-plan\\.md$|${EVAL_DOCUMENT}`)],
+  ['eval-auditor', new RegExp(`${REVIEW_REPORT.source}|${EVAL_DOCUMENT}`)],
 ]);
 
 function readStdin() {
@@ -36,14 +40,14 @@ function pathInProject(filePath, projectDir) {
   return fold(target).startsWith(fold(root)) ? target.slice(root.length) : null;
 }
 
-/** Whether the path is a file this agent reports to in a factory job folder. */
-function isOwnJobFile(filePath, agentType) {
+/** Whether the path is a file this agent reports to. */
+function isOwnReport(filePath, agentType) {
   const projectDir = process.env.CLAUDE_PROJECT_DIR;
   if (!projectDir) return false;
   const relativePath = pathInProject(filePath, projectDir);
   // A plugin prefixes its agents' names: `plugin:architect`
   const agent = String(agentType ?? '').split(':').pop();
-  return relativePath !== null && (JOB_FILES_BY_AGENT.get(agent) ?? REVIEW_REPORT).test(relativePath);
+  return relativePath !== null && (FILES_BY_AGENT.get(agent) ?? REVIEW_REPORT).test(relativePath);
 }
 
 function block(message) {
@@ -75,13 +79,14 @@ async function main() {
     block(`Path traversal detected.\n  Path: ${filePath}`);
   }
 
-  if (isOwnJobFile(filePath, agentType)) process.exit(0);
+  if (isOwnReport(filePath, agentType)) process.exit(0);
 
   // Covers both relative (.claude/agent-memory/…) and absolute (…/.claude/agent-memory/…)
   if (!normalized.includes('.claude/agent-memory/')) {
     block(
       `This agent may only write to .claude/agent-memory/<agent-name>/ ` +
-        `or its own report in a factory job folder (docs/factory/jobs/<job-id>/)\n` +
+        `or its own report in a factory job folder (docs/factory/jobs/<job-id>/). ` +
+        `Agents for evals may also write docs/evals/*.md\n` +
         `  Attempted path: ${filePath}\n` +
         `  To persist information, write to .claude/agent-memory/<agent-name>/<slug>.md`
     );

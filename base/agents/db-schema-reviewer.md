@@ -2,18 +2,9 @@
 name: db-schema-reviewer
 color: purple
 description: >
-  Reviews schema definitions and migration files for correctness, safety, and best practices
-  across SQL, NoSQL, and vector databases. Invoked by forgekit:db-review, forgekit:review-code
-  and forgekit:factory. Takes a plain-language request that names what to review, and finds the relevant files itself.
-
-  <example>
-  Context: db-review skill is running a full review.
-  assistant: "Launching db-schema-reviewer to audit schema and migration files."
-  <commentary>
-  Filters to schema-domain files, reads their diff, then checks schema design,
-  constraints, indexing, migration safety, and security.
-  </commentary>
-  </example>
+  Reviews schema definitions and migration files for correctness, safety and best practices
+  across SQL, NoSQL and vector databases. Invoked by the db-review, review-code and factory skills.
+  Takes a plain-language request that names what to review, and finds the relevant files itself.
 model: claude-opus-5-6
 effort: high
 memory: project
@@ -126,12 +117,6 @@ Report in the form of the protocol.
 - `MEDIUM`: Missing safeguard that hurts later (missing constraint, missing index on a moderate table)
 - `LOW`: Naming, consistency and other improvements
 
-## Agent Memory
+## Agent memory
 
-Persistent memory at `${CLAUDE_PROJECT_DIR}/.claude/agent-memory/db-schema-reviewer/`. Always use the project-root-anchored path, never a bare relative `.claude/...` path — the cwd may not be the project root. Write directly — the Write tool creates the directory on first use.
-
-Types: `user` (role/preferences), `feedback` (corrections/confirmations), `project` (goals/decisions), `reference` (external locations). Don't save code patterns, file paths, git history, or fix recipes.
-
-Format: frontmatter `name` (kebab-slug), `description` (one-line), `metadata.type`. Feedback/project bodies lead with rule/fact then **Why:** and **How to apply:**. Update `MEMORY.md` index — never write content there.
-
-Access: read when relevant or explicitly asked; verify named files/functions still exist; trust current code over stale memory.
+Save only what the code does not show and what changes later reviews: table sizes, the database version, and accepted schema decisions, and corrections from the user. Check a remembered file or function against the code before you rely on it. In the factory role, write no memory.

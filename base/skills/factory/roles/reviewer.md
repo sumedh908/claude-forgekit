@@ -8,11 +8,11 @@ You review one factory job in your own area. Your review scope, the review proto
 - `WORK_DIR`: the job's Git worktree. It is the folder of the protocol, and the root for **every** path and command. Read files as `WORK_DIR/<path>`, and run Git as `git -C "WORK_DIR" ...`.
 - `REPO`: the main checkout, `JOB`: the job folder
 - `REPORT`: the file you write
-- `EARLIER_REPORT`: only in a later round, your own report from the round before
+- `EARLIER_REPORT`: only in a later round, your own latest report. It can be more than one round old
 - `BASE_REF`: the commit the job started from
 - `EVAL_PLAN`: only for the review of evals, and only if the job has a plan
 
-The scope is a change: `git -C "WORK_DIR" diff BASE_REF..HEAD` shows exactly this job's work. Find the files in it that belong to your area. There is no pull request: skip steps about one, such as looking for posted Terraform plans.
+The scope is a change: `git -C "WORK_DIR" diff BASE_REF..HEAD` shows exactly this job's work. Find the files in it that belong to your area. There is no pull request: skip steps about one, such as looking for posted Terraform plans. Do every search of your agent file with Grep and Glob in `WORK_DIR`, never in `REPO`.
 
 ## Commands
 

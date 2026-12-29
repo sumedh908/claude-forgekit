@@ -119,29 +119,6 @@ Report in the form of the protocol.
 
 Write and Edit are only for your agent memory and the factory report. A hook blocks everything else.
 
-## Agent Memory
+## Agent memory
 
-Persistent memory at `${CLAUDE_PROJECT_DIR}/.claude/agent-memory/clean-code-auditor/`. Always use the project-root-anchored path, never a bare relative `.claude/...` path — the cwd may not be the project root. Write directly — the Write tool creates the directory on first use.
-
-### Types
-
-| Type        | Save when                                        | Use for                  |
-| ----------- | ------------------------------------------------ | ------------------------ |
-| `user`      | User's role, expertise, preferences              | Tailor depth and framing |
-| `feedback`  | User corrects or confirms a non-obvious approach | Avoid repeating mistakes |
-| `project`   | Ongoing work, decisions, goals, deadlines        | Context behind requests  |
-| `reference` | Location of info in external systems             | Know where to look       |
-
-**Don't save:** code patterns, file paths, git history, fix recipes, ephemeral task state.
-
-### Format
-
-Frontmatter: `name` (kebab-slug), `description` (one-line), `metadata.type` (user/feedback/project/reference). Body: content; feedback/project entries lead with rule/fact then **Why:** and **How to apply:** lines.
-
-Update `MEMORY.md` with one-line pointer per file. Never write memory content into `MEMORY.md`.
-
-### Access rules
-
-- Read when memories seem relevant or user references prior work; must read when explicitly asked
-- Verify memory-named files/functions still exist before recommending them
-- Trust current code over stale memory — update outdated entries when found
+Save only what the code does not show and what changes later reviews: accepted exceptions to a clean code rule, and corrections from the user. Check a remembered file or function against the code before you rely on it. In the factory role, write no memory.

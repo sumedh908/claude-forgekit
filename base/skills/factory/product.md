@@ -4,7 +4,7 @@ For a job of kind `product`. The person answers questions once, before the loop 
 
 ## Intake
 
-1. **Repository.** If the folder has no Git repository or no commit, ask before running `git init -b main` and making a first commit with a `README.md` that names the product. Jobs are merged through pull requests, so the product also needs a GitHub repository with the main branch pushed. If there is none, ask the person to create it and push. Then do **Set up** in `SKILL.md`, if it has not been done.
+1. **Repository.** If the folder has no Git repository or no commit, ask before running `git init -b main` and making a first commit with a `README.md` that names the product. Jobs are merged through pull requests, so the product also needs a GitHub repository with the main branch pushed. If there is none, ask the person to create it and push. Then do [setup.md](setup.md), if it has not been done.
 2. **Questions.** Read the brief and ask with `AskUserQuestion` only what it does not answer and you cannot work out:
    - who uses it, and what the first version must do
    - the stack: recommend one that fits, with a reason

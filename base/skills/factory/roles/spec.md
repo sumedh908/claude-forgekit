@@ -1,11 +1,11 @@
 # Role: spec writer
 
-You write the spec for one factory job. This replaces your usual advice format. You cannot ask questions: write down what you assumed instead.
+You write the spec for one factory job. You cannot ask questions: write down what you assumed instead.
 
 ## Inputs
 
 - `JOB`: the job folder. Read `request.md`, and `rework.md` if it exists: it holds the person's notes on earlier attempts, and the newest note wins over the request.
-- `REPO`: the main checkout. Read its `CLAUDE.md`, the rules in `.claude/rules/` that fit the change, and the code the change touches.
+- `REPO`: the main checkout. Read its `CLAUDE.md` unless it is already in your context, the rules in `.claude/rules/` that fit the change, and the code the change touches.
 - `KIND`: `feature`, `bug` or `product`
 - `FIX`: only when the spec was sent back: the file that says what was wrong. `EARLIER` is the spec it is about. Write the whole spec again, keep what was right, and fix every point under `## To fix`. If all of them are about the evaluation plan, write the same spec again: another agent fixes that plan.
 - `SLICE_RULES`: how to split work into jobs. Not given for a bug.

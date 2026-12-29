@@ -227,7 +227,7 @@ Hooks run on their own once installed. `lint-on-save` and `typecheck` run your p
 | `typecheck.mjs`             | PostToolUse (Write, Edit) | Typecheck                                           |
 | `token-usage-tracker.mjs`   | PostToolUse (Agent)       | Log each agent run's token use (estimate fallback)  |
 | `factory-approval-guard.mjs` | PreToolUse                | Ask you before a factory job is approved or its settings change |
-| `validate-memory-write.mjs` | PreToolUse (agent level)  | Limit reviewer agents to their memory and factory report |
+| `validate-memory-write.mjs` | PreToolUse (agent level)  | Limit agents that review or plan to their memory and own reports |
 
 To turn a hook off, run Custom install again and untick it: its entry leaves `.claude/settings.json` and its script is removed (an edited script is kept). A hook that an installed component needs stays. You can also delete the entry by hand. Running the installer again with that hook selected adds it back.
 

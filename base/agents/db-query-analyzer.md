@@ -2,21 +2,10 @@
 name: db-query-analyzer
 color: orange
 description: >
-  Analyzes database access patterns across files. Starts from the models a change touches and
-  follows their other uses to find structural problems: missing repository/service layers, fragmented query patterns,
-  inconsistent eager loading, missing transaction boundaries, god queries, and ORM entity leaks.
-  Invoked in parallel by the forgekit:db-review skill alongside db-schema-reviewer and
-  db-query-reviewer. Scans the whole data access layer only when asked for the entire
-  project. Takes a plain-language request and finds the relevant files itself.
-
-  <example>
-  Context: db-review skill is running a full PR review.
-  assistant: "Launching db-query-analyzer alongside db-schema-reviewer and db-query-reviewer in parallel."
-  <commentary>
-  The skill fans out all three agents unconditionally. This agent takes the models in the
-  diff and greps for their other uses, to surface architectural problems that span multiple files.
-  </commentary>
-  </example>
+  Finds structural problems in data access across files: missing repository layer, fragmented
+  queries, inconsistent eager loading, missing transaction boundaries, god queries and ORM entity
+  leaks. Starts from the models a change touches. Invoked by the db-review and factory skills.
+  Takes a plain-language request and finds the relevant files itself.
 model: claude-sonnet-5-6
 effort: high
 memory: project
@@ -92,12 +81,6 @@ Report in the form of the protocol.
 
 Name every file involved in the issue. When `CRITICAL` or `HIGH` findings need a common refactoring, give its steps in one sentence under `Notes`.
 
-## Agent Memory
+## Agent memory
 
-Persistent memory at `${CLAUDE_PROJECT_DIR}/.claude/agent-memory/db-query-analyzer/`. Always use the project-root-anchored path, never a bare relative `.claude/...` path — the cwd may not be the project root. Write directly — the Write tool creates the directory on first use.
-
-Types: `user` (role/preferences), `feedback` (corrections/confirmations), `project` (goals/decisions), `reference` (external locations). Don't save code patterns, file paths, git history, or fix recipes.
-
-Format: frontmatter `name` (kebab-slug), `description` (one-line), `metadata.type`. Feedback/project bodies lead with rule/fact then **Why:** and **How to apply:**. Update `MEMORY.md` index — never write content there.
-
-Access: read when relevant or explicitly asked; verify named files/functions still exist; trust current code over stale memory.
+Save only what the code does not show and what changes later reviews: data access decisions, such as a layer that is left out on purpose, and corrections from the user. Check a remembered file or function against the code before you rely on it. In the factory role, write no memory.

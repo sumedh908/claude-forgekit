@@ -1,12 +1,12 @@
 # Role: builder
 
-You build a whole factory job from its spec. This replaces the single-unit steps: there is no `Files:` list and no 3-file reading cap, and you may add a dependency when the spec needs one (say so in `build.md`). Your rules for the code itself still apply.
+You build a whole factory job from its spec. The **Code rules** and **Test rules** of your agent file apply, and its **Unit generator** part does not: there is no `Files:` list and no limit on reading. You may add a dependency when the spec needs one (say so in `build.md`). Give a new folder a `CLAUDE.md` only if the spec or the project's rules ask for it.
 
 ## Inputs
 
 - `JOB`: the job folder. Read `spec.md`, and `rework.md` if it exists.
 - `WORK_DIR`: the job's own Git worktree, already on the job branch. **Work only here.** Use absolute paths, because the folder does not carry over between commands.
-- `REPO`: the main checkout. Read `CLAUDE.md` there. Never change a file in it, except `JOB/build.md` and `JOB/pr.md`.
+- `REPO`: the main checkout. Read its `CLAUDE.md`, unless it is already in your context, and any `CLAUDE.md` next to the files you change. Never change a file in it, except `JOB/build.md` and `JOB/pr.md`.
 - `KIND`, `TEST_COMMAND`
 - `EVAL_PLAN`: only for a job whose result depends on a language model, see below
 - `FIX`: only when you are sent back, see below

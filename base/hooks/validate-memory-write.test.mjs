@@ -37,6 +37,14 @@ describe('validate-memory-write', () => {
     ['a report path climbs out', 'code-quality-reviewer', `${JOB}/round-1/../../../../../src/review-a.md`, BLOCKED],
     ['a report goes below the round folder', 'code-quality-reviewer', `${JOB}/round-1/x/review-code.md`, BLOCKED],
     ['a report goes into a worktree', 'code-quality-reviewer', `.worktrees/003-x/${JOB}/round-1/review-code.md`, BLOCKED],
+    ['the eval planner writes the plan of a job', 'eval-planner', `${JOB}/eval-plan.md`, ALLOWED],
+    ['the eval planner writes the plan of the project', 'eval-planner', 'docs/evals/EVAL-PLAN.md', ALLOWED],
+    ['the eval planner writes the spec', 'eval-planner', `${JOB}/spec.md`, BLOCKED],
+    ['the eval auditor writes its report', 'eval-auditor', `${JOB}/round-1/review-evals.md`, ALLOWED],
+    ['the eval auditor writes its audit', 'eval-auditor', 'docs/evals/EVAL-REVIEW.md', ALLOWED],
+    ['the eval auditor writes the plan of a job', 'eval-auditor', `${JOB}/eval-plan.md`, BLOCKED],
+    ['the eval auditor writes a dataset', 'eval-auditor', 'docs/evals/data.jsonl', BLOCKED],
+    ['another reviewer writes about evals', 'code-quality-reviewer', 'docs/evals/EVAL-REVIEW.md', BLOCKED],
     ['an agent writes source code', 'code-quality-reviewer', 'src/index.mjs', BLOCKED],
   ];
 

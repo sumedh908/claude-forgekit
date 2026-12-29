@@ -226,11 +226,15 @@
     "agent:eval-auditor": {
       "path": "agents/eval-auditor.md",
       "requires": [
+        "hook:validate-memory-write",
         "shared:review-protocol"
       ]
     },
     "agent:eval-planner": {
-      "path": "agents/eval-planner.md"
+      "path": "agents/eval-planner.md",
+      "requires": [
+        "hook:validate-memory-write"
+      ]
     },
     "agent:i18n-agent": {
       "path": "agents/i18n-agent.md"
