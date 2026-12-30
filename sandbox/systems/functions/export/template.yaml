@@ -1,0 +1,4 @@
+Resources:
+  Export:
+    Type: AWS::Serverless::Function
+    Properties: { Handler: handler.handler, Runtime: nodejs22.x, Timeout: 29 }

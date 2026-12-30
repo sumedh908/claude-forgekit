@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { execFile, spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, readdir, realpath, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -18,7 +19,19 @@ const ALLOWED_TOOLS = [
 ];
 const RUN_TIMEOUT_MS = 20 * 60 * 1000;
 
-const USAGE = `Usage: node sandbox/sandbox.mjs create [--kit <git ref>] [--setup defects|factory]
+/** What a sandbox can contain: a base project, then uncommitted changes, or a folder with factory jobs. */
+export const SETUPS = Object.freeze({
+  shop: { project: 'shop' },
+  defects: { project: 'shop', changes: 'defects' },
+  factory: { project: 'shop', jobs: 'factory' },
+  systems: { project: 'systems' },
+  tenants: { project: 'tenants' },
+  empty: { project: 'empty' },
+  product: { project: 'empty', jobs: 'product' },
+});
+const DEFAULT_SETUP = 'shop';
+
+const USAGE = `Usage: node sandbox/sandbox.mjs create [--kit <git ref>] [--setup ${Object.keys(SETUPS).join('|')}]
        node sandbox/sandbox.mjs run <case> [--kit <git ref>]... [--runs <n>] [--parallel <n>]
        node sandbox/sandbox.mjs list
 
@@ -42,38 +55,45 @@ export async function prepareKit(ref, outDir) {
   return dir;
 }
 
-async function addFactoryJobs(project) {
-  const entries = await readdir(join(HERE, 'factory'));
+async function addWorktree(project, job, change) {
+  const worktree = join(project, '.worktrees', job);
+  await git(project, 'worktree', 'add', '-q', worktree, '-b', `factory/${job}`);
+  await cp(change, worktree, { recursive: true });
+  await git(worktree, 'add', '-A');
+  await git(worktree, 'commit', '-qm', `feat: change of job ${job}`);
+}
+
+/** Adds each job of a folder. A job that is not built yet has no `change`, and `main` goes into the main checkout. */
+async function addFactoryJobs(project, folder) {
+  const entries = await readdir(join(HERE, folder));
   for (const job of entries.filter((name) => name !== 'main')) {
-    const worktree = join(project, '.worktrees', job);
-    await git(project, 'worktree', 'add', '-q', worktree, '-b', `factory/${job}`);
-    await cp(join(HERE, 'factory', job, 'change'), worktree, { recursive: true });
-    await git(worktree, 'add', '-A');
-    await git(worktree, 'commit', '-qm', `feat: change of job ${job}`);
+    const change = join(HERE, folder, job, 'change');
+    if (existsSync(change)) await addWorktree(project, job, change);
     const jobDir = join(project, 'docs', 'factory', 'jobs', job);
-    await cp(join(HERE, 'factory', job, 'job'), jobDir, { recursive: true });
+    await cp(join(HERE, folder, job, 'job'), jobDir, { recursive: true });
     await mkdir(join(jobDir, 'round-1'), { recursive: true });
   }
-  await cp(join(HERE, 'factory', 'main'), project, { recursive: true });
+  if (entries.includes('main')) await cp(join(HERE, folder, 'main'), project, { recursive: true });
 }
 
 /**
- * Creates the shop project as a git repository with the kit installed.
+ * Creates a project as a git repository with the kit installed.
  * @param {string} project folder to create
- * @param {{ kitDir: string, setup?: 'defects' | 'factory' }} options
+ * @param {{ kitDir: string, setup?: string }} options `setup` is a name in `SETUPS`
  * @returns {Promise<string>} the commit that changes under test start from
  */
-export async function createProject(project, { kitDir, setup }) {
-  await cp(join(HERE, 'shop'), project, { recursive: true });
+export async function createProject(project, { kitDir, setup = DEFAULT_SETUP }) {
+  const { project: source, changes, jobs } = SETUPS[setup];
+  await cp(join(HERE, source), project, { recursive: true });
   await git(project, 'init', '-q', '-b', 'main');
   await git(project, 'add', '-A');
-  await git(project, 'commit', '-qm', 'feat: add shop');
+  await git(project, 'commit', '-qm', `feat: add ${source}`);
   await exec(process.execPath, [join(kitDir, 'bin', 'forgekit.mjs'), '--all', '--yes', '--dir', project]);
   await git(project, 'add', '-A');
   await git(project, 'commit', '-qm', 'chore: install the kit');
   const base = await git(project, 'rev-parse', 'HEAD');
-  if (setup === 'defects') await cp(join(HERE, 'defects'), project, { recursive: true });
-  if (setup === 'factory') await addFactoryJobs(project);
+  if (changes) await cp(join(HERE, changes), project, { recursive: true });
+  if (jobs) await addFactoryJobs(project, jobs);
   return base;
 }
 
@@ -144,7 +164,7 @@ async function main(argv) {
     allowPositionals: true,
     options: {
       kit: { type: 'string', multiple: true, default: [WORKING_TREE] },
-      setup: { type: 'string' },
+      setup: { type: 'string', default: DEFAULT_SETUP },
       runs: { type: 'string', default: '1' },
       parallel: { type: 'string', default: '4' },
     },
@@ -155,7 +175,7 @@ async function main(argv) {
     return;
   }
   const isRun = command === 'run' && Object.hasOwn(CASES, name ?? '');
-  const isCreate = command === 'create' && [undefined, 'defects', 'factory'].includes(values.setup);
+  const isCreate = command === 'create' && Object.hasOwn(SETUPS, values.setup);
   if (!isRun && !isCreate) throw new Error(USAGE);
   const runs = positive('runs', values.runs);
   const parallel = positive('parallel', values.parallel);
@@ -166,7 +186,7 @@ async function main(argv) {
     await runCase(name, { kits: values.kit, runs, parallel, outDir });
     return;
   }
-  const project = join(outDir, 'shop');
+  const project = join(outDir, SETUPS[values.setup].project);
   await createProject(project, { kitDir: await prepareKit(values.kit[0], outDir), setup: values.setup });
   process.stdout.write(`${project}\n`);
 }

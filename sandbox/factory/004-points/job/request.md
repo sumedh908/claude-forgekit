@@ -1,0 +1,1 @@
+Give customers one point per full euro when their order is paid. The payment service puts `{ messageId, orderId, userId, total }` on our SQS queue `order-paid`. The code that reads the queue exists already and will call our function. Points can be exchanged for vouchers.

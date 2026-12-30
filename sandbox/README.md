@@ -1,6 +1,6 @@
 # Sandbox
 
-A small project with known defects, for trying the skills and agents of the kit with real Claude Code runs. It is not part of the kit: the installer and the npm package leave it out.
+Small projects with known defects, for trying the skills and agents of the kit with real Claude Code runs. It is not part of the kit: the installer and the npm package leave it out.
 
 ```bash
 node sandbox/sandbox.mjs list                                   # the cases and what a good answer contains
@@ -19,7 +19,10 @@ Each run gets a fresh project in the temp folder. The script prints that folder 
 |---|---|
 | `shop/` | The project: order queries, a server, and two plans |
 | `defects/` | Uncommitted changes with planted defects, for the reviewers |
-| `factory/` | Three jobs with a `change` and a `job` folder, and decoys for the main checkout (`main/`) |
+| `factory/` | Jobs with a `change` and a `job` folder, and decoys for the main checkout (`main/`) |
+| `systems/` | A monorepo with services, queue workers and a serverless function, with four structural defects |
+| `tenants/` | One application for many companies, with a cache, an assistant and a nightly job, with four structural defects |
+| `empty/`, `product/` | An empty project, and factory jobs for a new product in it: one to design, one with a faulty design, one with a good design that needs a spec |
 | `cases.mjs` | The prompts and what to expect |
 
-The files in `shop/`, `defects/` and `factory/` are wrong on purpose. Do not fix them.
+The files in these folders are wrong on purpose. Do not fix them.

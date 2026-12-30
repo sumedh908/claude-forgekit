@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CASES } from './cases.mjs';
-import { createProject, summarize } from './sandbox.mjs';
+import { createProject, SETUPS, summarize } from './sandbox.mjs';
 
 const kitDir = fileURLToPath(new URL('..', import.meta.url));
 const status = (dir) => execFileSync('git', ['status', '--short', '-uall'], { cwd: dir, encoding: 'utf8' });
@@ -17,16 +17,14 @@ describe('createProject', () => {
   before(async () => {
     dir = await mkdtemp(join(tmpdir(), 'sandbox-test-'));
     await Promise.all(
-      ['plain', 'defects', 'factory'].map((name) =>
-        createProject(join(dir, name), { kitDir, setup: name === 'plain' ? undefined : name }),
-      ),
+      Object.keys(SETUPS).map((setup) => createProject(join(dir, setup), { kitDir, setup })),
     );
   });
   after(() => rm(dir, { recursive: true, force: true }));
 
   it('installs the kit and leaves a clean checkout', () => {
-    assert.ok(existsSync(join(dir, 'plain', '.claude', 'agents', 'architect.md')));
-    assert.equal(status(join(dir, 'plain')), '');
+    assert.ok(existsSync(join(dir, 'shop', '.claude', 'agents', 'architect.md')));
+    for (const setup of ['shop', 'systems', 'tenants', 'empty']) assert.equal(status(join(dir, setup)), '', setup);
   });
 
   it('leaves the planted defects uncommitted', () => {
@@ -41,13 +39,22 @@ describe('createProject', () => {
     assert.ok(existsSync(join(dir, 'factory', '.worktrees', '002-bot', 'src', 'bot.mjs')));
   });
 
+  it('adds a job that is not built yet without a worktree', () => {
+    assert.ok(existsSync(join(dir, 'product', 'docs', 'factory', 'jobs', '002-booking', 'design.md')));
+    assert.equal(existsSync(join(dir, 'product', '.worktrees')), false);
+  });
+
+  it('uses a setup that exists in every case', () => {
+    for (const [name, { setup = 'shop' }] of Object.entries(CASES)) assert.ok(Object.hasOwn(SETUPS, setup), name);
+  });
+
   it('has every agent, skill and role file that a case uses', () => {
     for (const [name, { agent, prompt }] of Object.entries(CASES)) {
-      if (agent) assert.ok(existsSync(join(dir, 'plain', '.claude', 'agents', `${agent}.md`)), name);
+      if (agent) assert.ok(existsSync(join(dir, 'shop', '.claude', 'agents', `${agent}.md`)), name);
       const skill = prompt.match(/^\/forgekit:([\w-]+)/)?.[1];
-      if (skill) assert.ok(existsSync(join(dir, 'plain', '.claude', 'skills', skill, 'SKILL.md')), name);
+      if (skill) assert.ok(existsSync(join(dir, 'shop', '.claude', 'skills', skill, 'SKILL.md')), name);
       const file = prompt.match(/^ROLE_FILE: \{\{PROJECT\}\}\/(.+)$/m)?.[1];
-      if (file) assert.ok(existsSync(join(dir, 'plain', file)), name);
+      if (file) assert.ok(existsSync(join(dir, 'shop', file)), name);
     }
   });
 });
