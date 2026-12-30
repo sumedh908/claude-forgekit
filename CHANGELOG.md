@@ -26,6 +26,7 @@
   for `/forgekit:factory init`.
 - `eval-planner` and `eval-auditor` can write only their own reports: in the job folder and as Markdown in `docs/evals/`.
   An `output_path` elsewhere is blocked.
+- `spec-writer` runs on Sonnet instead of Opus. The approval of the spec stays on Opus.
 - The factory uses the model that each agent file names. Only the builder still gets Opus from the factory.
 
 ### Fixed

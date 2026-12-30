@@ -39,7 +39,7 @@ request
 | Step                      | Agent                             | Model  | Role file     |
 | ------------------------- | --------------------------------- | ------ | ------------- |
 | `design`                  | `architect`                       | opus   | `designer.md` |
-| `spec`                    | `spec-writer`                     | opus   | `spec.md`     |
+| `spec`                    | `spec-writer`                     | sonnet | `spec.md`     |
 | `spec`, with `evals`      | `eval-planner`                    | opus   | `eval-planner.md` |
 | `gate`, `approval`        | `architect`, always a new one     | opus   | `approver.md` |
 | `build`                   | `code-gen-agent`                  | opus   | `builder.md`  |
