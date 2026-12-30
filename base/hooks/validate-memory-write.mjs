@@ -5,6 +5,7 @@
 //   1. .claude/agent-memory/**
 //   2. their own report files in a factory job folder, docs/factory/jobs/<job-id>/
 //   3. docs/evals/*.md, for the agents that plan and audit evals
+//   4. docs/architecture/*.md, for the architect
 // Exit 0 = allow, Exit 2 = block. Never exits 1.
 
 import { normalize, resolve as resolvePath } from 'path';
@@ -12,9 +13,10 @@ import { normalize, resolve as resolvePath } from 'path';
 const JOB_FOLDER = String.raw`^docs/factory/jobs/\d{3,}-[a-z0-9-]+/`;
 const REVIEW_REPORT = new RegExp(String.raw`${JOB_FOLDER}round-\d+/review-[a-z0-9-]+\.md$`);
 const EVAL_DOCUMENT = String.raw`^docs/evals/[^/]+\.md$`;
+const ARCHITECTURE_DOCUMENT = String.raw`^docs/architecture/[^/]+\.md$`;
 /** Agents that write other files than only a review report. */
 const FILES_BY_AGENT = new Map([
-  ['architect', new RegExp(`${JOB_FOLDER}(spec-decision|decision)\\.md$`)],
+  ['architect', new RegExp(`${JOB_FOLDER}(design|spec-decision|decision)\\.md$|${ARCHITECTURE_DOCUMENT}`)],
   ['spec-writer', new RegExp(`${JOB_FOLDER}spec\\.md$`)],
   ['eval-planner', new RegExp(`${JOB_FOLDER}eval-plan\\.md$|${EVAL_DOCUMENT}`)],
   ['eval-auditor', new RegExp(`${REVIEW_REPORT.source}|${EVAL_DOCUMENT}`)],
@@ -86,7 +88,7 @@ async function main() {
     block(
       `This agent may only write to .claude/agent-memory/<agent-name>/ ` +
         `or its own report in a factory job folder (docs/factory/jobs/<job-id>/). ` +
-        `Agents for evals may also write docs/evals/*.md\n` +
+        `Agents for evals may also write docs/evals/*.md, and the architect docs/architecture/*.md\n` +
         `  Attempted path: ${filePath}\n` +
         `  To persist information, write to .claude/agent-memory/<agent-name>/<slug>.md`
     );

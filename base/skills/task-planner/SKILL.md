@@ -209,6 +209,7 @@ Identify:
 1. Any implementation unit with missing or vague test scenarios
 2. Any decision that is still open (not locked in)
 3. Any risk that has no mitigation
+4. Any unit that breaks a boundary, or leaves data ownership, a contract or a failure path undecided
 Return a short list of findings — 5 items max.
 ```
 

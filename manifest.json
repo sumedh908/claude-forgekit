@@ -172,7 +172,8 @@
     "agent:architect": {
       "path": "agents/architect.md",
       "requires": [
-        "hook:validate-memory-write"
+        "hook:validate-memory-write",
+        "shared:architecture-guide"
       ]
     },
     "agent:clean-code-auditor": {
@@ -381,6 +382,9 @@
     },
     "rule:vue": {
       "path": "rules/claude/vue.md"
+    },
+    "shared:architecture-guide": {
+      "path": "skills/shared/architecture-guide.md"
     },
     "shared:pr-review-workflow": {
       "path": "skills/shared/pr-review-workflow.md"

@@ -136,9 +136,19 @@ Before writing any code:
 
 - [ ] Confirm with user what interface changes are needed
 - [ ] Confirm with user which behaviors to test (prioritize)
-- [ ] Identify opportunities for deep modules (small interface, deep implementation) — run the `architect` agent for the vocabulary and the testability checks
+- [ ] Identify opportunities for deep modules (small interface, deep implementation) — run the `architect` agent with the prompt below
 - [ ] List the behaviors to test (not implementation steps)
 - [ ] Get user approval on the plan
+
+```
+Advise on the interface for this work, before any code is written: <what will be built>
+Files involved: <paths>
+Behaviors to test: <list>
+Return, in under 300 words:
+1. The interface you recommend, and what it hides (module depth)
+2. What would make it hard to test through that interface alone, and how to avoid it
+3. Any existing module that should be extended instead
+```
 
 Ask: "What should the public interface look like? Which behaviors are most important to test?"
 
