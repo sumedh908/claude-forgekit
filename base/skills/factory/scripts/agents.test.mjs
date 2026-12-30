@@ -22,8 +22,8 @@ function inputsOf(text) {
 
 describe('agents of the factory', () => {
   it('reads every row of the table in SKILL.md', () => {
-    assert.equal(rows.length, 15);
-    assert.deepStrictEqual(roles.sort(), ['approver.md', 'builder.md', 'eval-planner.md', 'reviewer.md', 'spec.md']);
+    assert.equal(rows.length, 16);
+    assert.deepStrictEqual(roles.sort(), ['approver.md', 'builder.md', 'designer.md', 'eval-planner.md', 'reviewer.md', 'spec.md']);
   });
 
   for (const agent of agents) {
@@ -47,6 +47,25 @@ describe('agents of the factory', () => {
 
   it('the approver can stop the application it starts', async () => {
     assert.match(await read('agents/architect.md'), /^ {2}- TaskStop$/m);
+  });
+});
+
+describe('the architecture guide', () => {
+  const slugOf = (heading) => heading.toLowerCase().replaceAll(' ', '-');
+
+  it('has a section for every signal, and a signal for every section', async () => {
+    const guide = await read('skills/shared/architecture-guide.md');
+    const linked = [...guide.matchAll(/\]\(#([\w-]+)\) \|$/gm)].map(([, slug]) => slug);
+    const headings = [...guide.matchAll(/^## (.+)$/gm)].map(([, heading]) => slugOf(heading));
+
+    assert.deepStrictEqual(headings, ['rules-for-every-decision', ...linked]);
+  });
+
+  it('is installed with the architect, at the path that the agent reads', async () => {
+    const { path } = components['shared:architecture-guide'];
+
+    assert.ok(components['agent:architect'].requires.includes('shared:architecture-guide'));
+    assert.ok((await read('agents/architect.md')).includes(`.claude/${path}`));
   });
 });
 

@@ -8,6 +8,7 @@ You build a whole factory job from its spec. The **Code rules** and **Test rules
 - `WORK_DIR`: the job's own Git worktree, already on the job branch. **Work only here.** Use absolute paths, because the folder does not carry over between commands.
 - `REPO`: the main checkout. Read its `CLAUDE.md`, unless it is already in your context, and any `CLAUDE.md` next to the files you change. Never change a file in it, except `JOB/build.md` and `JOB/pr.md`.
 - `KIND`, `TEST_COMMAND`
+- `DESIGN`: the architecture of the product that this job is part of, if there is one. Keep to its boundaries, data ownership and contracts. If you have to depart from it, say why in `build.md`.
 - `EVAL_PLAN`: only for a job whose result depends on a language model, see below
 - `FIX`: only when you are sent back, see below
 

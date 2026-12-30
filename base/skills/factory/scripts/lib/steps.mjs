@@ -6,10 +6,12 @@ import { EVAL_PLAN_FILE, findEvalPlan, needsEvalPlan } from './team.mjs';
 
 export const STEPS = Object.freeze({
   change: Object.freeze(['spec', 'gate', 'build', 'review', 'approval', 'merge']),
-  product: Object.freeze(['spec', 'gate', 'queue']),
+  product: Object.freeze(['design', 'spec', 'gate', 'queue']),
+  split: Object.freeze(['spec', 'gate', 'queue']),
 });
 
 const STAGES = Object.freeze({
+  design: 'spec',
   spec: 'spec',
   gate: 'spec',
   queue: 'spec',
@@ -24,6 +26,7 @@ export const STAGE_NAMES = Object.freeze([
   ...new Set(['queued', ...Object.values(STAGES), 'pull-request', 'needs-human', 'merged']),
 ]);
 
+export const DESIGN_FILE = 'design.md';
 export const VERDICT_PASS = 'PASS';
 export const VERDICT_CHANGES = 'CHANGES';
 export const APPROVE = 'APPROVE';
@@ -33,7 +36,13 @@ export const REBUILD = 'REBUILD';
 export const DECISION_FILES = Object.freeze({ gate: 'spec-decision.md', approval: 'decision.md' });
 
 /** A product, or a feature whose approved spec lists jobs, is only planned: its jobs do the building. */
-export const stepsOf = (job) => STEPS[job.kind === 'product' || job.isSplit ? 'product' : 'change'];
+export function stepsOf(job) {
+  if (job.kind === 'product') return STEPS.product;
+  return job.isSplit ? STEPS.split : STEPS.change;
+}
+
+/** The step that a new job starts with, and one that is planned again. */
+export const firstStepOf = (job) => stepsOf(job)[0];
 export const roundFolder = (paths, job, round = job.round) => join(paths.job(job.id), `round-${round}`);
 export const acceptedFile = (paths, job) => join(roundFolder(paths, job), 'accepted.md');
 
@@ -72,6 +81,10 @@ export function stop(job, reason, cause) {
 /** Leaves a job at its open pull request until a person or a later run continues it. Edits the job in place. */
 export function waitForPerson(job, reason) {
   Object.assign(job, { stage: 'pull-request', status: 'waiting', reason, stoppedAt: null });
+}
+
+async function checkDesign({ paths }, job) {
+  return (await hasContent(join(paths.job(job.id), DESIGN_FILE))) ? null : `${DESIGN_FILE} is missing or empty`;
 }
 
 async function checkSpec({ paths }, job) {
@@ -126,6 +139,7 @@ async function checkMerge(context, job) {
 }
 
 const CHECKS = Object.freeze({
+  design: checkDesign,
   spec: checkSpec,
   gate: (context, job) => checkDecision(context, job, 'gate'),
   build: checkBuild,

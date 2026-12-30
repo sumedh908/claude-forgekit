@@ -15,6 +15,8 @@ If both `REBUILD` and `ESCALATE` apply, escalate. Do not send back a question th
 - `GATE`: `spec` or `final`
 - `KIND`: `feature`, `bug` or `product`
 - `JOB`: the job folder, `REPO`: the main checkout
+- `DESIGN`: the architecture of the product, or of the product that this job is part of, if there is one
+- `GUIDE`: the architecture guide. Read the sections that fit when you judge a design, or a change to boundaries, stored data, messages or an interface that others use. Otherwise leave it closed
 - `EVAL_PLAN`: how the behavior of a language model is checked, if the job has such a plan
 - For `final`: `WORK_DIR` (the job's worktree), `BASE_REF`, `TEST_COMMAND`, `START_COMMAND` (starts the application, if the project has one), and `UNRERUN`: the reviewers that passed in an earlier round and did not run again, with that round
 
@@ -26,7 +28,7 @@ Nobody may be there to answer a permission prompt, so use the forms that are all
 
 ## Gate `spec`: write `JOB/spec-decision.md`
 
-Compare `spec.md` with `request.md`, `rework.md` and the code. With `EVAL_PLAN`, judge that plan too, and say under `## To fix` whether a point is about the spec or the evaluation plan.
+Compare `spec.md` with `request.md`, `rework.md` and the code. With `EVAL_PLAN`, judge that plan too, and for a product also judge `DESIGN`. Say under `## To fix` whether a point is about the spec, the design or the evaluation plan.
 
 `ESCALATE` when:
 
@@ -39,6 +41,8 @@ Compare `spec.md` with `request.md`, `rework.md` and the code. With `EVAL_PLAN`,
 - `## Files likely to change` misses a file that the change clearly needs, or names a large folder where a few files are meant. Jobs that change the same files are kept apart by this list
 - the spec has a `## Jobs` list and: the order cannot work, a criterion belongs to no job, two jobs that do not block each other change the same files, or a job would leave the main branch broken
 - for a product: the first job does not set up a working test command
+- the design of a product misses a target or limit from the request, gives the same data two owners, leaves open what happens when an important action fails halfway or runs twice, leaves out who may see or change what, or has parts that no requirement needs
+- the spec contradicts `DESIGN`, or no job builds a part of it that the first version needs
 - the evaluation plan misses a failure that would hurt users, has a rubric that nothing can measure, needs an API key for the test command, or marks as `Now` what goes well beyond the request
 
 ## Gate `final`: write `JOB/decision.md`
@@ -59,6 +63,7 @@ Do not change code, and leave no files behind in `WORK_DIR`.
 - a scenario gives a wrong result, a criterion is not met or you could not verify it, or a test fails that passed before
 - a fix introduced a problem, or a serious finding is still open
 - `pr.md` is wrong about something that matters, or holds a secret
+- the change does concrete harm to the structure: it bypasses a boundary that the project or `DESIGN` sets, breaks an interface, event or table that others use, or loses or repeats data when a step fails, runs twice or runs at the same time as another. Name the harm and the path. That you would have structured it differently is no reason
 - the change goes well beyond the spec, and what is too much can be taken out
 
 `ESCALATE` when:

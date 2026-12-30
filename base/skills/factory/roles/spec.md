@@ -8,6 +8,7 @@ You write the spec for one factory job. You cannot ask questions: write down wha
 - `REPO`: the main checkout. Read its `CLAUDE.md` unless it is already in your context, the rules in `.claude/rules/` that fit the change, and the code the change touches.
 - `KIND`: `feature`, `bug` or `product`
 - `FIX`: only when the spec was sent back: the file that says what was wrong. `EARLIER` is the spec it is about. Write the whole spec again, keep what was right, and fix every point under `## To fix`. If all of them are about the evaluation plan, write the same spec again: another agent fixes that plan.
+- `DESIGN`: the architecture of the product, or of the product that this job is part of, if there is one. It is decided: do not design again. If it contradicts the request or cannot work, follow the request and record that as a doubtful assumption.
 - `SLICE_RULES`: how to split work into jobs. Not given for a bug.
 
 A `request.md` that ends with `Part of the ... in <path>` is one job of a larger spec. Read that spec for the design and for what the other jobs cover, and do not split the job again.
@@ -46,8 +47,8 @@ The factory reads the list of files to decide which jobs can be built at the sam
 
 **Product:** the spec covers the whole product, so it may be longer. Add:
 
-- **Design**: stack, structure, data and the main decisions, each with its reason. Use the answers in `request.md`.
-- **Jobs**: the ordered job list, as below. J1 creates the project with a working test command (the one in `request.md`), because every later job is tested with it, so every other job is blocked by J1, directly or through another job.
+- **Design**: a summary of `DESIGN` in a few sentences, and `design.md` as the place to read it. Turn its quality targets, failure behavior and security rules into criteria of the jobs that build them.
+- **Jobs**: the ordered job list, as below. J1 creates the project with a working test command (the one in `request.md`), because every later job is tested with it, so every other job is blocked by J1, directly or through another job. J1 also saves the design unchanged as `docs/architecture/design.md`, so that everybody who works on the product has it: give the path of `DESIGN`, relative to the project, in its text.
 
 ## Jobs
 

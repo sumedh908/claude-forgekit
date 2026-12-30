@@ -16,7 +16,7 @@ For a job of kind `product`. The person answers questions once, before the loop 
 
 ## Plan
 
-`spec` produces the product spec with its job list, and `gate` judges both. If the product uses a language model, `spec` also produces its evaluation plan (**Choose the team** in `SKILL.md`). With `--signoff` the person approves them instead. `F queue <id>` then creates one queued job per item, with its order. The plan job is finished and shows as done.
+`design` produces the architecture, `design.md`. `spec` turns it into the product spec with its job list, and `gate` judges all of it. If it is sent back, it starts again at `design`. If the product uses a language model, `spec` also produces its evaluation plan (**Choose the team** in `SKILL.md`). With `--signoff` the person approves them instead: point them to `design.md` and `spec.md`. `F queue <id>` then creates one queued job per item, with its order. The plan job is finished and shows as done.
 
 ## Build
 

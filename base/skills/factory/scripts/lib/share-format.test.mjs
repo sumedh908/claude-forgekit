@@ -35,7 +35,7 @@ describe('paths in shared text', () => {
 
 describe('isSharedFile', () => {
   const CASES = [
-    ['spec.md', true], ['round-1/review-code.md', true], ['attempt-1/round-2/review-code.md', true],
+    ['spec.md', true], ['design.md', true], ['round-1/review-code.md', true], ['attempt-1/round-2/review-code.md', true],
     ['logs/baseline.log', true], ['logs/setup.log', false], ['../board.md', false], ['a/../b.md', false],
     ['.hidden.md', false], ['run.mjs', false], ['/etc/x.md', false], ['a\\b.md', false],
   ];

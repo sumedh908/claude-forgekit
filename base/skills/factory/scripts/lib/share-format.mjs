@@ -94,7 +94,7 @@ function isValidJob(job, id) {
     reviewers.flatMap(Object.keys).every((name) => REVIEWER_NAMES.includes(name)) &&
     commits.every((commit) => COMMIT.test(commit)) &&
     isPullRequest(job.pr) &&
-    [job.evalPlan, job.fix?.earlier, job.fix?.earlierPlan].every(isJobPath)
+    [job.evalPlan, job.fix?.earlier, job.fix?.earlierPlan, job.fix?.earlierDesign].every(isJobPath)
   );
 }
 

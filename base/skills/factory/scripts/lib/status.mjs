@@ -6,7 +6,7 @@ const TIMELINE = '## Timeline';
 
 const STAGE_TEXT = Object.freeze({
   queued: 'Waiting in the queue',
-  spec: 'Writing and checking the spec',
+  spec: 'Planning the work and checking the plan',
   build: 'Building the change',
   review: 'Being reviewed',
   approval: 'In final approval and merge',
@@ -16,6 +16,7 @@ const STAGE_TEXT = Object.freeze({
 });
 
 const NEXT_TEXT = Object.freeze({
+  design: 'The architect designs the product.',
   spec: 'The spec writer writes the spec.',
   gate: 'The spec is judged against the request and the codebase.',
   build: 'The builder works on the job branch.',

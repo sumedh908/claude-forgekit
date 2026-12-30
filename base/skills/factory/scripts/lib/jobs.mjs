@@ -5,7 +5,7 @@ import { FactoryError } from './errors.mjs';
 import { hasContent, readText, writeAtomic } from './files.mjs';
 import { git } from './git.mjs';
 import { blockersOf, hasRoom, own, parsePaths, runningJobs } from './schedule.mjs';
-import { KINDS, complete, goTo } from './steps.mjs';
+import { KINDS, complete, firstStepOf, goTo } from './steps.mjs';
 
 const MAX_SLUG_LENGTH = 40;
 const ID_DIGITS = 3;
@@ -45,7 +45,7 @@ async function addJob(paths, board, { title, kind, signoff = false, after = [], 
     checkout: '',
     updated: '',
     reason: '',
-    next: 'spec',
+    next: firstStepOf({ kind }),
     stoppedAt: null,
     signoff,
     team: {},

@@ -5,6 +5,7 @@ import { createServer, request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createDashboardServer, findDashboard, listen, stopDashboard } from './serve.mjs';
+import { STEPS } from './lib/steps.mjs';
 
 let folder;
 let server;
@@ -160,7 +161,7 @@ describe('dashboard page', () => {
     );
     const list = page.match(/const STEP_AGENTS = \{(.*?)\};/s)[1];
     const shown = Object.fromEntries([...list.matchAll(/(\w+): '([\w-]+)'/g)].map(([, step, agent]) => [step, agent]));
-    const rows = skill.split('\n').filter((line) => /^\| `(spec|gate|build)`(, `approval`)? +\|/.test(line));
+    const rows = skill.split('\n').filter((line) => /^\| `(design|spec|gate|build)`(, `approval`)? +\|/.test(line));
     const documented = Object.fromEntries(
       rows.flatMap((row) => {
         const [, steps, agent] = row.split('|');
@@ -169,5 +170,15 @@ describe('dashboard page', () => {
     );
 
     assert.deepEqual(shown, documented);
+  });
+
+  it('shows the progress of the planning with the steps of the factory', async () => {
+    const page = await readFile(new URL('../assets/dashboard.html', import.meta.url), 'utf8');
+    const list = page.match(/const PLAN_STEPS = \{(.*?)\};/s)[1];
+    const shown = Object.fromEntries(
+      [...list.matchAll(/(\w+): \[(.*?)\]/g)].map(([, kind, names]) => [kind, [...names.matchAll(/\w+/g)].map(String)]),
+    );
+
+    assert.deepEqual(shown, { ...STEPS, change: STEPS.change.slice(0, STEPS.change.indexOf('build')) });
   });
 });

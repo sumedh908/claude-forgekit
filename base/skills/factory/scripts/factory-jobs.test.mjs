@@ -124,6 +124,8 @@ describe('product plan', CONCURRENT, () => {
 
   async function plan(spec) {
     const { job } = await factory('new', '--title', 'App', '--kind', 'product');
+    await put(jobFile(job.id, 'design.md'), '# Design');
+    await factory('done', job.id, '--step', 'design');
     await put(jobFile(job.id, 'spec.md'), spec);
     await factory('done', job.id, '--step', 'spec');
     await put(jobFile(job.id, 'spec-decision.md'), 'APPROVE\n\nFine.');
