@@ -9,6 +9,7 @@ This is a personal, experimental project, free to use and open to contributions.
 | [`base/`](base/)                 | The kit: `skills/`, `agents/`, `commands/`, `hooks/`, `rules/claude/`  |
 | [`manifest.json`](manifest.json) | Every component, what it requires, and hook registrations              |
 | `bin/`, `src/`                   | The installer and its tests                                            |
+| [`sandbox/`](sandbox/README.md)  | Test project with planted defects, to try the kit with real runs       |
 | [`docs/`](docs/)                 | The [backlog](docs/enhanced-kit-backlog.md)                            |
 | `.claude/`                       | Rules and skills for work on this repository itself                    |
 
@@ -35,10 +36,10 @@ npm test
    Use `requires` for what it cannot work without, and `recommends` for optional companions. A hook that goes into `settings.json` also needs `register` (`event`, `matcher`, `timeout` in seconds) and a `description`.
 3. Do not reuse the name of a built-in Claude Code command, skill or agent.
 4. Run `npm test`. It fails if a file is missing from the manifest.
-5. Try it in a throwaway project:
+5. Try it in the [sandbox](sandbox/README.md), a throwaway project with planted defects:
 
    ```bash
-   node bin/forgekit.mjs --dir /path/to/scratch-project
+   node sandbox/sandbox.mjs create
    ```
 
 ## Before you open a pull request

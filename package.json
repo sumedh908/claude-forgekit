@@ -23,7 +23,7 @@
     "url": "git+https://github.com/sumedh908/claude-forgekit.git"
   },
   "scripts": {
-    "test": "node --test \"src/**/*.test.mjs\" \"base/hooks/*.test.mjs\" \"base/skills/**/*.test.mjs\""
+    "test": "node --test \"src/**/*.test.mjs\" \"sandbox/*.test.mjs\" \"base/hooks/*.test.mjs\" \"base/skills/**/*.test.mjs\""
   },
   "dependencies": {
     "@clack/prompts": "1.9.0"

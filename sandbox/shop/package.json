@@ -1,0 +1,1 @@
+{"name":"shop","version":"1.4.0","type":"module","scripts":{"start":"node src/server.mjs","test":"node --test"},"dependencies":{"pg":"8.13.0"}}
