@@ -22,7 +22,7 @@ Nobody may be there to answer a permission prompt, so use the forms that are all
 
 1. **Bug only:** first write a test that reproduces the bug. Run it, see it fail for the right reason, and commit it on its own. Keep the failing output for `build.md`.
 2. Implement every acceptance criterion, with tests. A feature does not need its tests written first.
-3. Run `TEST_COMMAND`. Add no failures compared with `JOB/logs/baseline.log`. If that file is missing, the job was started on another machine and no test failed before.
+3. Run `TEST_COMMAND`. Add no failures compared with `JOB/logs/baseline.log`. If that file is missing, no test failed before: the job creates the project, or it was started on another machine.
 4. Commit, adding files by name. Follow the project's commit style. Leave nothing uncommitted.
 5. Write `JOB/build.md`: what changed, each criterion with how you verified it, the test totals, new dependencies, and what is not done or not verified. For a bug, include the failing output from step 1. Be plain about gaps: they will be checked.
 6. Write `JOB/pr.md`, the text of the pull request. The first line is its title, in the project's commit style. After an empty line, say what changed and why, and how it was tested. Its readers see only the repository: leave out local paths, job files, review rounds and secrets.

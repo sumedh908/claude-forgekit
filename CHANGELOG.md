@@ -35,6 +35,8 @@
 - `eval-auditor` searches the worktree of the job, not the main checkout.
 - A reviewer that skipped a round gets its latest earlier report.
 - The final approval can stop the application that it started.
+- The first job of a new product no longer stops because the setup command fails before the project exists. Every failing
+  test of that job counts as new.
 
 ## [0.1.0-beta.16] - 2026-12-24
 

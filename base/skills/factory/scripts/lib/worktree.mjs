@@ -79,16 +79,30 @@ async function addWorktree(context, job) {
   ];
 }
 
-async function prepare({ paths, project }, job) {
+/** Whether the job still has to create the project: it is part of a product of which nothing is built or merged. */
+async function isBeforeProject(paths, job, base) {
+  if (!job.parent || (await git(paths.worktree(job.id), ['rev-parse', 'HEAD'])) !== base) return false;
+  const { jobs } = await readBoard(paths);
+  return !jobs.some(({ parent, stage }) => parent === job.parent && stage === 'merged');
+}
+
+async function prepare({ paths, project }, job, base) {
   const cwd = paths.worktree(job.id);
   const log = (name) => join(paths.job(job.id), 'logs', `${name}.log`);
   await copyIncludedFiles(paths.root, cwd);
   if (project.setup) {
     const code = await runProjectCommand(project.setup, { cwd, log: log('setup') });
+    // No test could fail before, so a failing test of this job is never taken for an old one
+    if (code !== 0 && (await isBeforeProject(paths, job, base))) return { code: 0, isBeforeProject: true };
     if (code !== 0) throw new FactoryError(`The setup command failed with exit code ${code}. See ${log('setup')}.`);
   }
   if (job.baseline || !project.test) return job.baseline;
   return { code: await runProjectCommand(project.test, { cwd, log: log('baseline') }) };
+}
+
+function describeBaseline({ code, isBeforeProject: isNew }) {
+  if (isNew) return 'The project cannot be set up yet, because this job creates it. Every failing test counts as new.';
+  return `Tests ${code === 0 ? 'pass' : 'already fail'} before the change.`;
 }
 
 /**
@@ -103,8 +117,8 @@ export async function ensureWorktree(context, id) {
   const isReady = await isWorktreeOn(paths.worktree(id), job.branch);
   const notes = isReady ? ['Worktree reused.'] : await addWorktree(context, job);
   const base = await git(paths.root, ['merge-base', await baseRefOf(context), job.branch]);
-  const baseline = await prepare(context, job);
-  const result = baseline && `Tests ${baseline.code === 0 ? 'pass' : 'already fail'} before the change.`;
+  const baseline = await prepare(context, job, base);
+  const result = baseline && describeBaseline(baseline);
   await updateJob(context, id, (current) => {
     Object.assign(current, { base, baseline });
     return [...notes, ...(result && !job.baseline ? [result] : [])];

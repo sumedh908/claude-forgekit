@@ -11,7 +11,7 @@ For a job of kind `product`. The person answers questions once, before the loop 
    - where data is kept, whether people sign in, where it will run
    - if it uses a language model: which provider and model, what a good answer and an unacceptable answer look like, with an example of each, and which data the model may see. Never ask for an API key, only for the name of the variable that will hold it
    - anything that would change the job list if you guessed wrong
-3. **Commands.** Agree on the setup, test and start commands that the project will have, and save them with `F configure`. They do not work until the first job has created the project, so its baseline fails. That is expected.
+3. **Commands.** Agree on the setup, test and start commands that the project will have, and save them with `F configure`. They do not work until the first job has created the project. The factory expects that: it goes on, and counts every failing test of that job as new.
 4. `F new --kind product --title '<name>'`, then write `request.md`: the brief unchanged, followed by a section `## Answers` with each question and answer, and the agreed commands.
 
 ## Plan
