@@ -6,6 +6,7 @@ import { hasContent, readText, writeAtomic } from './files.mjs';
 import { git } from './git.mjs';
 import { blockersOf, hasRoom, own, parsePaths, runningJobs } from './schedule.mjs';
 import { KINDS, complete, firstStepOf, goTo } from './steps.mjs';
+import { discardPlanWorktree } from './worktree.mjs';
 
 const MAX_SLUG_LENGTH = 40;
 const ID_DIGITS = 3;
@@ -228,9 +229,10 @@ export function assertJobList(job, spec) {
 }
 
 /** Turns the approved job list of a spec into queued jobs and finishes the planning job. */
-export async function queueJobs({ paths, session }, id) {
+export async function queueJobs(context, id) {
+  const { paths, session } = context;
   const items = parseJobList((await readText(join(paths.job(id), 'spec.md'))) ?? '');
-  return updateBoard(paths, async (board) => {
+  const { plan: finished, queued } = await updateBoard(paths, async (board) => {
     const plan = findJob(board, id);
     assertOwner(plan, session);
     if (plan.next !== 'queue') throw new FactoryError(`Job ${id} has no approved job list to queue.`);
@@ -253,8 +255,10 @@ export async function queueJobs({ paths, session }, id) {
     }
     complete(plan, 'queue');
     await record(paths, plan, `Queued ${items.length} jobs: ${[...ids.values()].join(', ')}.`);
-    return { queued: [...ids.values()] };
+    return { plan, queued: [...ids.values()] };
   });
+  await discardPlanWorktree(context, finished);
+  return { queued };
 }
 
 /** Ticks the backlog line that a merging job came from, once no other job of that line is unmerged. */

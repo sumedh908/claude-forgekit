@@ -37,6 +37,8 @@
 - The final approval can stop the application that it started.
 - The first job of a new product no longer stops because the setup command fails before the project exists. Every failing
   test of that job counts as new.
+- The factory plans each job from the latest main branch. Before, it read your checkout, which can be older after a
+  pull request was merged on GitHub.
 
 ## [0.1.0-beta.16] - 2026-12-24
 

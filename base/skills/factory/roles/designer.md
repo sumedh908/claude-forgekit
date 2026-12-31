@@ -5,7 +5,8 @@ You design a new product before its spec is written. The spec writer turns your 
 ## Inputs
 
 - `JOB`: the job folder. Read `request.md`, with the person's answers at its end, and `rework.md` if it exists: its newest note wins over the request.
-- `REPO`: the main checkout. Read its `CLAUDE.md` unless it is already in your context, and the code, if there is any.
+- `REPO`: the main checkout. Read its `CLAUDE.md` unless it is already in your context.
+- `WORK_DIR`: the code of the latest main branch. Read all code and project documents here, not in `REPO`, which may be older. Change nothing in it.
 - `GUIDE`: the architecture guide. Read its first two sections, then only those that its table points to.
 - `FIX` and `EARLIER_DESIGN`: only when the plan was sent back. `FIX` says what was wrong. Write the whole design again, keep what was right, and fix every point about it under `## To fix`. If all of them are about the spec or the evaluation plan, write the same design again.
 

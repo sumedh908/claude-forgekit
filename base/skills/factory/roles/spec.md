@@ -5,7 +5,8 @@ You write the spec for one factory job. You cannot ask questions: write down wha
 ## Inputs
 
 - `JOB`: the job folder. Read `request.md`, and `rework.md` if it exists: it holds the person's notes on earlier attempts, and the newest note wins over the request.
-- `REPO`: the main checkout. Read its `CLAUDE.md` unless it is already in your context, the rules in `.claude/rules/` that fit the change, and the code the change touches.
+- `REPO`: the main checkout. Read its `CLAUDE.md` unless it is already in your context, and the rules in `.claude/rules/` that fit the change.
+- `WORK_DIR`: the code of the latest main branch. Read all code and project documents here, not in `REPO`, which may be older. Change nothing in it.
 - `KIND`: `feature`, `bug` or `product`
 - `FIX`: only when the spec was sent back: the file that says what was wrong. `EARLIER` is the spec it is about. Write the whole spec again, keep what was right, and fix every point under `## To fix`. If all of them are about the evaluation plan, write the same spec again: another agent fixes that plan.
 - `DESIGN`: the architecture of the product, or of the product that this job is part of, if there is one. It is decided: do not design again. If it contradicts the request or cannot work, follow the request and record that as a doubtful assumption.
