@@ -16,7 +16,7 @@ Rules in `.claude/rules/` may not load by themselves in a worktree. Before you c
 
 ## Commands
 
-Nobody may be there to answer a permission prompt, so use the forms that are allowed: Read, Grep and Glob for files, and one Git command per call as `git -C "<folder>" ...`, never after `cd`. Avoid shell loops, variables and inline scripts (`node -e`, `python -c`). If a command is refused, do not try variants of it: try something out in a test file instead. Run the tests as `cd "WORK_DIR" && TEST_COMMAND`, with nothing piped or added.
+Nobody may be there to answer a permission prompt, so use the forms that are allowed: Read, Grep and Glob for files, and one Git command per call as `git -C "<folder>" ...`, never after `cd`. Avoid shell loops, variables and inline scripts (`node -e`, `python -c`). If a command is refused, do not try variants of it: try something out in a test file that belongs to the change instead. Never create a scratch file: you may not be allowed to delete it, and an uncommitted file stops the job. Run the tests as `cd "WORK_DIR" && TEST_COMMAND`, with nothing piped or added.
 
 ## Build
 

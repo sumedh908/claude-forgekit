@@ -39,6 +39,7 @@
   test of that job counts as new.
 - The factory plans each job from the latest main branch. Before, it read your checkout, which can be older after a
   pull request was merged on GitHub.
+- The builder of a factory job no longer creates scratch files, which could stop a finished job.
 
 ## [0.1.0-beta.16] - 2026-12-24
 
