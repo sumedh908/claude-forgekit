@@ -98,11 +98,14 @@ const RESULTS = {
 };
 // The same agents as in the table of SKILL.md. The reviewers are on the board.
 const STEP_AGENTS = {
+  design: 'architect',
   spec: 'spec-writer',
   gate: 'architect',
   build: 'code-gen-agent',
   approval: 'architect',
 };
+// The steps in the Spec column, shown as one row, so that a person sees how far the planning is
+const PLAN_STEPS = { product: ['design', 'spec', 'gate', 'queue'], split: ['spec', 'gate', 'queue'], change: ['spec', 'gate'] };
 const EVAL_PLANNER = 'eval-planner';
 // Steps that the factory does without an agent
 const FACTORY_STEPS = {
@@ -179,6 +182,27 @@ function workRow(job) {
   return [row];
 }
 
+function planStepsOf(job) {
+  if (job.kind !== 'product') return job.isSplit ? PLAN_STEPS.split : PLAN_STEPS.change;
+  // A product that an earlier version planned has no design
+  const hasDesign = job.next === 'design' || job.completed?.includes('design');
+  return hasDesign ? PLAN_STEPS.product : PLAN_STEPS.split;
+}
+
+/** How far the planning of a job is: each step with its result. Empty before it starts and once it is built. */
+function planRow(job) {
+  const steps = planStepsOf(job);
+  if (!steps.includes(job.next) || !['spec', 'needs-human'].includes(job.stage)) return [];
+  const results = steps.map((name) => {
+    if (job.completed?.includes(name)) return { name, result: 'passed', note: 'finished' };
+    if (name === job.next && job.status === 'running') return { name, result: 'running', note: '' };
+    return { name, result: 'pending', note: '' };
+  });
+  const row = el('div', 'round');
+  row.append(el('span', 'small', 'Plan'), ...results.map(chip));
+  return [row];
+}
+
 /** The latest round comes from the board, which also knows the skipped and running reviewers. */
 function currentRound(job) {
   return Object.entries(job.reviews).map(([name, result]) => {
@@ -228,7 +252,7 @@ function card(job, rounds) {
   if (job.stage === 'needs-human') node.append(el('div', 'reason', job.reason));
   if (job.stage === 'pull-request') node.append(el('div', 'small', job.reason));
   if (job.stage === 'queued') node.append(...waitingLine(job));
-  node.append(...rounds.map(roundRow), ...workRow(job));
+  node.append(...planRow(job), ...rounds.map(roundRow), ...workRow(job));
   node.onclick = () => openJob(job, rounds);
   return node;
 }
@@ -236,7 +260,7 @@ function card(job, rounds) {
 function filesOf(job) {
   const rounds = Array.from({ length: job.round || 0 }, (_, i) => `round-${i + 1}`);
   return [
-    'status.md', 'request.md', 'spec.md', 'eval-plan.md', 'spec-decision.md', 'build.md',
+    'status.md', 'request.md', 'design.md', 'spec.md', 'eval-plan.md', 'spec-decision.md', 'build.md',
     ...rounds.flatMap((round) => [
       ...Object.keys(job.reviews).map((name) => `${round}/review-${name}.md`),
       `${round}/accepted.md`,
@@ -291,7 +315,7 @@ function renderDetail(job, rounds, files) {
   const wasOpen = new Map([...byId('content').querySelectorAll('details')].map((node) => [node.dataset.path, node.open]));
   const sections = files.map((file) => fileSection(file, wasOpen.get(file.path) ?? file.path === 'status.md'));
   byId('title').textContent = job.title;
-  byId('content').replaceChildren(...pullRequestLink(job), ...rounds.map(roundRow), ...workRow(job), ...skippedList(rounds), ...sections);
+  byId('content').replaceChildren(...pullRequestLink(job), ...planRow(job), ...rounds.map(roundRow), ...workRow(job), ...skippedList(rounds), ...sections);
   dialog.scrollTop = scrollTop;
   sections.find((section) => section.dataset.path === focused)?.querySelector('summary').focus({ preventScroll: true });
 }

@@ -2,6 +2,8 @@ import { describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { appendFile, rm } from 'node:fs/promises';
 import {
+  at,
+  board,
   build,
   commit,
   CONCURRENT,
@@ -78,6 +80,31 @@ describe('review', CONCURRENT, () => {
     assert.equal(last.stage, 'needs-human');
     assert.equal((await jobOf(id)).passedRound.code, 1);
     assert.equal(await mainHead(), await git(root(), 'merge-base', 'main', `factory/${id}`));
+  });
+
+  projectTest('names the latest earlier report of a reviewer, also when it skipped a round', async () => {
+    const id = await newJob('Earlier');
+    await passSpec(id);
+    await build(id, { 'src/b.mjs': 'const b = 1;\n' });
+    const first = await factory('round', id);
+    await report(id, first, { security: 'CHANGES' });
+    await factory('verdicts', id);
+    await appendFile(jobFile(id, 'build.md'), '\n## Round 1\n');
+    await factory('done', id, '--step', 'build');
+    await report(id, await factory('round', id), { security: 'CHANGES' });
+    await factory('verdicts', id);
+    await appendFile(jobFile(id, 'build.md'), '\n## Round 2\n');
+    await factory('done', id, '--step', 'build');
+    const saved = await board();
+    saved.jobs.find((job) => job.id === id).needsFullReview = true;
+    await put(at('docs/factory/board.json'), JSON.stringify(saved));
+
+    const third = await factory('round', id);
+
+    const earlier = Object.fromEntries(third.reviewers.map(({ name, earlierReport }) => [name, earlierReport]));
+    assert.ok(first.reviewers.every(({ earlierReport }) => earlierReport === null));
+    assert.equal(earlier.security, jobFile(id, 'round-2/review-security.md'));
+    assert.equal(earlier.code, jobFile(id, 'round-1/review-code.md'));
   });
 
   projectTest('lets the orchestrator add a reviewer or leave one out with a reason', async () => {

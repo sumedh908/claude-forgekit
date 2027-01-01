@@ -172,7 +172,8 @@
     "agent:architect": {
       "path": "agents/architect.md",
       "requires": [
-        "hook:validate-memory-write"
+        "hook:validate-memory-write",
+        "shared:architecture-guide"
       ]
     },
     "agent:clean-code-auditor": {
@@ -226,11 +227,15 @@
     "agent:eval-auditor": {
       "path": "agents/eval-auditor.md",
       "requires": [
+        "hook:validate-memory-write",
         "shared:review-protocol"
       ]
     },
     "agent:eval-planner": {
-      "path": "agents/eval-planner.md"
+      "path": "agents/eval-planner.md",
+      "requires": [
+        "hook:validate-memory-write"
+      ]
     },
     "agent:i18n-agent": {
       "path": "agents/i18n-agent.md"
@@ -377,6 +382,9 @@
     },
     "rule:vue": {
       "path": "rules/claude/vue.md"
+    },
+    "shared:architecture-guide": {
+      "path": "skills/shared/architecture-guide.md"
     },
     "shared:pr-review-workflow": {
       "path": "skills/shared/pr-review-workflow.md"

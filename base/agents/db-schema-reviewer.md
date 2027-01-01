@@ -2,18 +2,9 @@
 name: db-schema-reviewer
 color: purple
 description: >
-  Reviews schema definitions and migration files for correctness, safety, and best practices
-  across SQL, NoSQL, and vector databases. Invoked by forgekit:db-review, forgekit:review-code
-  and forgekit:factory. Takes a plain-language request that names what to review, and finds the relevant files itself.
-
-  <example>
-  Context: db-review skill is running a full review.
-  assistant: "Launching db-schema-reviewer to audit schema and migration files."
-  <commentary>
-  Filters to schema-domain files, reads their diff, then checks schema design,
-  constraints, indexing, migration safety, and security.
-  </commentary>
-  </example>
+  Reviews schema definitions and migration files for correctness, safety and best practices
+  across SQL, NoSQL and vector databases. Invoked by the db-review, review-code and factory skills.
+  Takes a plain-language request that names what to review, and finds the relevant files itself.
 model: claude-opus-5-6
 effort: high
 memory: project

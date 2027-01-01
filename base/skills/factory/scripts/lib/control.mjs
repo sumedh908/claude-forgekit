@@ -13,11 +13,13 @@ import { oneLine } from './status.mjs';
 import {
   APPROVE,
   DECISION_FILES,
+  DESIGN_FILE,
   ESCALATE,
   REBUILD,
   acceptedFile,
   complete,
   count as countInHistory,
+  firstStepOf,
   goTo,
   missingEvidence,
   stepsOf,
@@ -126,20 +128,21 @@ const readSpec = async ({ paths }, job) => (await readText(join(paths.job(job.id
 const isSplitBy = async (context, job, step) =>
   step === 'gate' && job.kind === 'feature' && !job.parent && hasJobList(await readSpec(context, job));
 
-/** Where a gate sends a job back to, and the file that holds what was wrong. */
+/** Where a gate sends a job back to, and what kind of fix that is. */
 const SENT_BACK = Object.freeze({
-  gate: { to: 'spec', kind: 'spec' },
-  approval: { to: 'build', kind: 'approval' },
+  gate: { to: firstStepOf, kind: 'spec' },
+  approval: { to: () => 'build', kind: 'approval' },
 });
 
 /** Retires what the spec gate judged, so that the next attempt has to leave new files. */
 async function retireSpec(paths, job) {
   const folder = paths.job(job.id);
   const earlier = await retireFile(folder, 'spec.md');
-  if (!needsEvalPlan(job)) return { earlier };
+  const earlierDesign = await retireFile(folder, DESIGN_FILE);
+  if (!needsEvalPlan(job)) return { earlier, earlierDesign };
   // The plan of a parent job stays where it is, because other jobs use it too
   const earlierPlan = (await retireFile(folder, EVAL_PLAN_FILE)) ?? (await findEvalPlan(paths, job));
-  return { earlier, earlierPlan };
+  return { earlier, earlierDesign, earlierPlan };
 }
 
 /** Sends a job back to the agent that can fix it, or stops it after the last time. */
@@ -152,7 +155,8 @@ async function sendBack({ paths, project }, job, step, reason) {
       return `Escalated to a person, because it was already sent back ${limit} times: ${reason}`;
     };
   }
-  const { to, kind } = SENT_BACK[step];
+  const { to: stepAfter, kind } = SENT_BACK[step];
+  const to = stepAfter(job);
   const detail = await retireFile(paths.job(job.id), DECISION_FILES[step]);
   const retired = step === 'gate' ? await retireSpec(paths, job) : {};
   return (current) => {
@@ -248,13 +252,25 @@ async function isEvalPlanChanged(paths, job) {
   return now !== earlier;
 }
 
+async function isDesignChanged(paths, job) {
+  if (!job.fix.earlierDesign) return false;
+  const [now, earlier] = await Promise.all([join(paths.job(job.id), DESIGN_FILE), job.fix.earlierDesign].map(readOptional));
+  return now !== earlier;
+}
+
 async function assertSpecChanged({ paths }, job) {
   if (job.fix?.kind !== 'spec') return;
   const [now, earlier] = await Promise.all([join(paths.job(job.id), 'spec.md'), job.fix.earlier].map(readText));
-  if (now.trim() === earlier?.trim() && !(await isEvalPlanChanged(paths, job))) {
+  if (now.trim() !== earlier?.trim()) return;
+  if (!(await isDesignChanged(paths, job)) && !(await isEvalPlanChanged(paths, job))) {
     throw new FactoryError(`spec.md is the same as before. Fix what ${job.fix.detail} says.`);
   }
 }
+
+const finishDesign = () => (current) => {
+  complete(current, 'design');
+  return 'Design written.';
+};
 
 async function finishSpec(context, job) {
   const { paths } = context;
@@ -271,6 +287,9 @@ async function finishSpec(context, job) {
     return 'Spec written. It waits for sign-off.';
   };
 }
+
+/** The steps that an agent ends by leaving files. Each function returns what changes on the job. */
+const FINISH = Object.freeze({ design: finishDesign, spec: finishSpec, build: finishBuild });
 
 /**
  * Puts a job back in the queue when its spec is approved but others change the same files. Its spec is judged again
@@ -300,14 +319,14 @@ export async function finishStep(context, id, step) {
   }
   let change;
   if (DECISION_FILES[step]) change = await finishDecision(context, job, step);
-  else if (step === 'spec' || step === 'build') {
+  else if (FINISH[step]) {
     const problem = await missingEvidence(context, job, step);
     if (problem) throw new FactoryError(`The ${step} step is not finished: ${problem}.`);
     if (step === 'spec') {
       assertJobList(job, await readSpec(context, job));
       await assertSpecChanged(context, job);
     }
-    change = await (step === 'spec' ? finishSpec : finishBuild)(context, job);
+    change = await FINISH[step](context, job);
   } else throw new FactoryError(`The ${step} step has its own command.`);
   const finished = await updateJob(context, id, async (current, board) => {
     const note = change(current);
@@ -464,7 +483,7 @@ function reset(job, attempt) {
     isMergeAsked: false,
     attempts: { steps: {}, rounds: 0, merges: 0, reworks: attempt },
   });
-  goTo(job, 'spec');
+  goTo(job, firstStepOf(job));
 }
 
 /** Starts a job again from the current main branch. The earlier branch and files are kept. */

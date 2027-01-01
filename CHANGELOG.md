@@ -2,6 +2,45 @@
 
 ## [Unreleased]
 
+## [0.1.0-beta.17] - 2026-12-30
+
+### Added
+
+- `architect` designs whole applications and large components, in the factory or when you ask for it in any session. It
+  can save a design in `docs/architecture/`.
+- An architecture guide for monoliths, monorepos, microservices, serverless, queues, message brokers, frontends, data
+  pipelines, multi-tenant and LLM systems. The architect reads the sections that fit.
+- The factory has a `design` step for a new product: an architect designs it before the spec is written. Products that
+  are planned already continue without it.
+- The dashboard shows how far the planning of a job is.
+
+### Changed
+
+- `architect` has five explicit roles: factory role, researcher, plan reviewer, designer and adviser. As an approver it
+  no longer reads instructions to ask you questions, which nobody could answer.
+- Both approvals of a factory job also judge the architecture: data with two owners, bypassed boundaries, broken
+  contracts, and work that is lost or done twice when a step fails.
+- `/task-planner` also checks a plan for structural gaps, and `/tdd` asks the architect a precise question about the
+  interface.
+- The factory uses less context: shorter descriptions of the database reviewers, and setup instructions that load only
+  for `/forgekit:factory init`.
+- `eval-planner` and `eval-auditor` can write only their own reports: in the job folder and as Markdown in `docs/evals/`.
+  An `output_path` elsewhere is blocked.
+- `spec-writer` runs on Sonnet instead of Opus. The approval of the spec stays on Opus.
+- The factory uses the model that each agent file names. Only the builder still gets Opus from the factory.
+
+### Fixed
+
+- The final approval of a factory job takes your rework notes into account when it writes its scenarios.
+- `eval-auditor` searches the worktree of the job, not the main checkout.
+- A reviewer that skipped a round gets its latest earlier report.
+- The final approval can stop the application that it started.
+- The first job of a new product no longer stops because the setup command fails before the project exists. Every failing
+  test of that job counts as new.
+- The factory plans each job from the latest main branch. Before, it read your checkout, which can be older after a
+  pull request was merged on GitHub.
+- The builder of a factory job no longer creates scratch files, which could stop a finished job.
+
 ## [0.1.0-beta.16] - 2026-12-24
 
 ### Added

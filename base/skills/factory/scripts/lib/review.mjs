@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { findJob, readBoard, updateJob } from './board.mjs';
 import { readChange } from './change.mjs';
 import { FactoryError } from './errors.mjs';
-import { firstLine } from './files.mjs';
+import { firstLine, hasContent } from './files.mjs';
 import { REVIEWER_NAMES, reviewersFor } from './scope.mjs';
 import { VERDICT_CHANGES, VERDICT_PASS, complete, count, goTo, roundFolder, stop } from './steps.mjs';
 import { assertReviewers, parseReasons, teamOf } from './team.mjs';
@@ -43,16 +43,32 @@ function adjust({ applies, skipped }, { include, excluded }) {
 /** A reviewer that passed in an earlier round does not run again, unless main was merged in. */
 const hasPassed = (job, name) => !job.needsFullReview && job.reviews[name] === VERDICT_PASS;
 
-function describeRound(paths, job, change) {
+const reportFile = (paths, job, name, round = job.round) => join(roundFolder(paths, job, round), `review-${name}.md`);
+
+/** @returns {Promise<string|null>} the newest report of a reviewer before the current round. It may have skipped rounds. */
+async function findEarlierReport(paths, job, name) {
+  for (let round = job.round - 1; round >= 1; round--) {
+    const path = reportFile(paths, job, name, round);
+    if (await hasContent(path)) return path;
+  }
+  return null;
+}
+
+async function describeRound(paths, job, change) {
   const folder = roundFolder(paths, job);
   const pending = Object.keys(job.reviews).filter((name) => job.reviews[name] === PENDING);
+  const describeReviewer = async (name) => ({
+    name,
+    report: reportFile(paths, job, name),
+    earlierReport: await findEarlierReport(paths, job, name),
+  });
   return {
     round: job.round,
     folder,
     base: change.base,
     files: change.files,
     deleted: change.deleted,
-    reviewers: pending.map((name) => ({ name, report: join(folder, `review-${name}.md`) })),
+    reviewers: await Promise.all(pending.map(describeReviewer)),
     skipped: job.skipReasons,
   };
 }
@@ -112,7 +128,7 @@ export async function showRound(context, id) {
 
 async function readVerdicts(paths, job) {
   const running = Object.keys(job.reviews).filter((name) => ![SKIPPED, VERDICT_PASS].includes(job.reviews[name]));
-  const lines = await Promise.all(running.map((name) => firstLine(join(roundFolder(paths, job), `review-${name}.md`))));
+  const lines = await Promise.all(running.map((name) => firstLine(reportFile(paths, job, name))));
   const found = {};
   const problems = {};
   running.forEach((name, index) => {

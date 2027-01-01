@@ -2,19 +2,10 @@
 name: db-query-reviewer
 color: cyan
 description: >
-  Reviews application-layer database code — queries, ORM calls, repository methods, and
-  transaction handling — for safety, correctness, and performance across any database engine.
-  Invoked by the forgekit:db-review and forgekit:factory skills when repository, service, or ORM files are in scope.
-  Takes a plain-language request that names what to review, and finds the relevant files itself.
-
-  <example>
-  Context: db-review skill is running a full PR review.
-  assistant: "Launching db-query-reviewer alongside db-schema-reviewer in parallel."
-  <commentary>
-  The skill fans out to both reviewers. This agent filters for query/repository/ORM files,
-  fetches their diff, then inspects SQL safety, N+1 patterns, transactions, and ORM hygiene.
-  </commentary>
-  </example>
+  Reviews application-layer database code (queries, ORM calls, repository methods, transactions)
+  for safety, correctness and performance on any database engine. Invoked by the db-review and
+  factory skills. Takes a plain-language request that names what to review, and finds the relevant
+  files itself.
 model: claude-sonnet-5-6
 effort: high
 memory: project

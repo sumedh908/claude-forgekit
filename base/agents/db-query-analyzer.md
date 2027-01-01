@@ -2,21 +2,10 @@
 name: db-query-analyzer
 color: orange
 description: >
-  Analyzes database access patterns across files. Starts from the models a change touches and
-  follows their other uses to find structural problems: missing repository/service layers, fragmented query patterns,
-  inconsistent eager loading, missing transaction boundaries, god queries, and ORM entity leaks.
-  Invoked in parallel by the forgekit:db-review skill alongside db-schema-reviewer and
-  db-query-reviewer. Scans the whole data access layer only when asked for the entire
-  project. Takes a plain-language request and finds the relevant files itself.
-
-  <example>
-  Context: db-review skill is running a full PR review.
-  assistant: "Launching db-query-analyzer alongside db-schema-reviewer and db-query-reviewer in parallel."
-  <commentary>
-  The skill fans out all three agents unconditionally. This agent takes the models in the
-  diff and greps for their other uses, to surface architectural problems that span multiple files.
-  </commentary>
-  </example>
+  Finds structural problems in data access across files: missing repository layer, fragmented
+  queries, inconsistent eager loading, missing transaction boundaries, god queries and ORM entity
+  leaks. Starts from the models a change touches. Invoked by the db-review and factory skills.
+  Takes a plain-language request and finds the relevant files itself.
 model: claude-sonnet-5-6
 effort: high
 memory: project

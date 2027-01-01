@@ -171,6 +171,7 @@ What it does is described in [The software factory](#the-software-factory).
 | `/forgekit:factory rework <job-id> <note>`   | Start a job again from the main branch. The earlier attempt is kept              |
 | `/forgekit:factory dashboard`                | Open the dashboard. Add `stop` to stop it                                        |
 
+- **New products:** an architect designs the application first: parts, data, failures, security and operations, in `design.md`. The spec and its jobs follow from that, and the first job saves the design in your repository.
 - **Reviews:** a critical or high finding sends the job back to the builder, for two rounds at most. A fresh builder then gets one more round.
 - **Jobs at the same time:** at most 3 over all your sessions. Before a job is built, the files in its spec are compared with those of the jobs that are not merged yet. If both change the same file, the second waits in the queue until the first is merged. `run <job-id>` starts it anyway if you agree. In `docs/factory/project.json`, `"parallel": { "max": 3, "ignore": [] }` lowers the limit, for example if tests share a database, and lists files that must not make jobs wait, such as `CHANGELOG.md`.
 - **Team:** `init` asks whether to share the state. The factory then keeps the board, specs and reviews on the branch `factory-state`, and pushes the branches of unfinished jobs. Everyone who can read the repository can read them, and everyone who can push can change them, so protect your main branch if a person's review must be certain. Teammates install the kit, run `init`, and then `resume`. See [Work as a team](base/skills/factory/team.md).
@@ -181,7 +182,7 @@ What it does is described in [The software factory](#the-software-factory).
 - **Container, optional:** `init` asks whether jobs run on your machine as usual, or in a [dev container](base/skills/factory/isolation.md) that keeps agents away from your other files and sign-ins.
 - **When GitHub does not allow the merge yet**, for example because a review is required, the job waits at its pull request. Merge it yourself, or run the job again after the review.
 - **Your checkout is never changed.** Jobs start from the main branch on GitHub, so push your own commits first, and pull to get what was merged.
-- **Dashboard:** it starts and opens in your browser before the first job of a session, and updates by itself. Each running job shows the agent that works on it. It is reachable from your machine only. Stop it with `/forgekit:factory dashboard stop` when you no longer need it. To run it without Claude Code, use `node .claude/skills/factory/scripts/serve.mjs`.
+- **Dashboard:** it starts and opens in your browser before the first job of a session, and updates by itself. Each running job shows the agent that works on it, and while it is planned, which steps are done. It is reachable from your machine only. Stop it with `/forgekit:factory dashboard stop` when you no longer need it. To run it without Claude Code, use `node .claude/skills/factory/scripts/serve.mjs`.
 - **State** is in `docs/factory/`, also when it is shared, and the worktrees in `.worktrees/`. Both ignore themselves in Git. Tools that do not read `.gitignore` may need `.worktrees/` excluded. To copy ignored files such as `.env` into each worktree, list them in `.worktreeinclude`.
 - **Permissions:** `init` offers to add the rules that let a job run without stopping to ask.
 - **Cost:** each job runs several agents, about half of them on Opus. Setting `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` overrides the model of each role.
@@ -198,6 +199,8 @@ None of these need the factory or its `init`. A typical feature goes like this:
 | 4. Review it         | `/review-code` (`/review-code lite` for bugs only) | Findings by severity            |
 | 5. Open the PR       | `/pull-request`                                    | A commit, push and pull request |
 | 6. Answer the review | `/address-pr-comments <PR number>`                 | Fixes for the review comments   |
+
+**Design a system.** The `architect` agent needs no command. Ask for it in any session, for example "Ask the architect to design the order service", "... whether we should split billing off" or "... to check docs/plans/orders.md". It covers monoliths, monorepos, microservices, serverless, queues, message brokers, data and LLM systems. It never changes code, and saves a design in `docs/architecture/` if you ask for a file.
 
 Other common tasks:
 
@@ -227,7 +230,7 @@ Hooks run on their own once installed. `lint-on-save` and `typecheck` run your p
 | `typecheck.mjs`             | PostToolUse (Write, Edit) | Typecheck                                           |
 | `token-usage-tracker.mjs`   | PostToolUse (Agent)       | Log each agent run's token use (estimate fallback)  |
 | `factory-approval-guard.mjs` | PreToolUse                | Ask you before a factory job is approved or its settings change |
-| `validate-memory-write.mjs` | PreToolUse (agent level)  | Limit reviewer agents to their memory and factory report |
+| `validate-memory-write.mjs` | PreToolUse (agent level)  | Limit agents that review, plan or design to their memory and own documents |
 
 To turn a hook off, run Custom install again and untick it: its entry leaves `.claude/settings.json` and its script is removed (an edited script is kept). A hook that an installed component needs stays. You can also delete the entry by hand. Running the installer again with that hook selected adds it back.
 

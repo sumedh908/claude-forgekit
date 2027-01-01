@@ -8,6 +8,7 @@ An AI dev kit: Claude Code skills, subagents, slash commands, path-scoped rules 
 | -------------- | --------------------------------------------------------------------------------------------------- |
 | `base/`        | The product: `skills/`, `agents/`, `commands/`, `hooks/` (library in `hooks/lib/`), `rules/claude/` |
 | `bin/`, `src/` | The `npx` installer. `manifest.json` lists every `base/` file and what it requires                  |
+| `sandbox/`     | Test project with planted defects for real runs of the kit (`sandbox/README.md`)                    |
 | `docs/`        | Backlog for the enhanced kit (`enhanced-kit-backlog.md`)                                            |
 | `.claude/`     | Rules and skills for work on this repo itself                                                       |
 
